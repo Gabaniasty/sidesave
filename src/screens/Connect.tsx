@@ -41,11 +41,26 @@ export function Connect({ onBack, onNext }: { onBack: () => void; onNext: () => 
     setSearching(false);
   }, [pick, state?.console]);
 
+  const [netChecking, setNetChecking] = useState(false);
+  const checkNet = useCallback(async () => {
+    setNetChecking(true);
+    await act('/api/network', {});
+    setNetChecking(false);
+  }, [act]);
+
   useEffect(() => {
-    void act('/api/network', {});
+    void checkNet();
     void scan();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A single failed GarlicSaves check (a hiccup right after starting) shouldn't stay red: try again every 10 s.
+  const netDown = state?.network ? !state.network.ok : false;
+  useEffect(() => {
+    if (!netDown) return;
+    const t = setInterval(() => void checkNet(), 10_000);
+    return () => clearInterval(t);
+  }, [netDown, checkNet]);
 
   const list = [...found];
   if (state?.console && !list.some((c) => c.host === state.console!.host)) list.push(state.console);
@@ -61,7 +76,7 @@ export function Connect({ onBack, onNext }: { onBack: () => void; onNext: () => 
   const checks = [
     { label: 'PS5 found on your network', ok: state?.console ? true : searching || picking ? null : false },
     { label: 'Same network as this computer', ok: state?.console ? state.console.sameSubnet !== false : null },
-    { label: 'GarlicSaves can be reached', ok: state?.network ? state.network.ok : null },
+    { label: 'GarlicSaves can be reached', ok: netChecking || !state?.network ? null : state.network.ok, retry: true },
   ];
 
   return (
@@ -165,6 +180,11 @@ export function Connect({ onBack, onNext }: { onBack: () => void; onNext: () => 
                 {c.ok === false && <X className="size-4 text-bad" strokeWidth={2.5} />}
                 {c.ok === null && <span className="size-4 rounded-full border border-line-strong" />}
                 <span className={c.ok ? '' : 'text-muted-foreground'}>{c.label}</span>
+                {'retry' in c && c.ok === false && (
+                  <button type="button" onClick={() => void checkNet()} className="ml-auto rounded-md px-2 py-0.5 text-[12.5px] text-primary hover:bg-white/[0.07]">
+                    Check again
+                  </button>
+                )}
               </div>
             ))}
             <p className="pt-1 text-[13px] leading-relaxed text-muted-foreground">

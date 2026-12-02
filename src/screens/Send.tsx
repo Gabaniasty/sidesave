@@ -61,7 +61,9 @@ export function Send({
   const uploadJob = job?.kind === 'upload' ? job : null;
   const saved = !!state?.readyToUpload && !(patchJob?.status === 'running');
   const sent = uploadJob?.status === 'done';
-  const waitingForPs5 = sending && uploadJob?.status === 'running' && ['preparing', 'waiting_console', 'waiting_receipts'].includes(uploadJob.stage);
+  const waitingForPs5 = sending && uploadJob?.status === 'running' && ['preparing', 'waiting_console', 'console_connected', 'waiting_receipts'].includes(uploadJob.stage);
+  // The PS5 has connected and now shows "Select what to transfer": the moment the player has to choose.
+  const choosing = waitingForPs5 && uploadJob?.stage === 'console_connected';
 
   useEffect(() => {
     if (sending && sent) onDone();
@@ -105,6 +107,16 @@ export function Send({
                 <Gamepad2 className="size-5 text-select" />
                 Now on your PS5
               </span>
+              {choosing && (
+                <div className="flex flex-col gap-2 rounded-xl bg-select-soft px-4 py-3 text-[14.5px] leading-relaxed">
+                  <strong className="font-medium">Your PS5 is connected and asks what to transfer. Do this now:</strong>
+                  <span>
+                    Tick <strong className="font-medium">User data</strong> only. Do <strong className="font-medium">not</strong> tick Console settings. Press{' '}
+                    <strong className="font-medium">Start transfer</strong>, then <strong className="font-medium">Yes</strong>. Then leave the PS5 alone and wait: this app does
+                    the rest.
+                  </span>
+                </div>
+              )}
               <Numbered
                 items={[
                   <div className="flex flex-col gap-2">
@@ -116,16 +128,21 @@ export function Send({
                   </>,
                   <div className="flex flex-col gap-2">
                     <span>
-                      On <strong className="font-medium">Select what to transfer</strong>: tick <strong className="font-medium">User data</strong> only. Leave{' '}
-                      <strong className="font-medium">Console settings</strong> unticked.
+                      On <strong className="font-medium">Select what to transfer</strong>: tick <strong className="font-medium">User data</strong> only. Do{' '}
+                      <strong className="font-medium">not</strong> select <strong className="font-medium">Console settings</strong>.
                     </span>
-                    <PathChips parts={['User data ✓', 'Console settings ✗', 'Start transfer']} />
+                    <PathChips parts={['User data ✓', 'Console settings ✗']} />
+                  </div>,
+                  <div className="flex flex-col gap-2">
+                    <span>
+                      Press <strong className="font-medium">Start transfer</strong>, then <strong className="font-medium">Yes</strong> when the PS5 asks to confirm.
+                    </span>
+                    <PathChips parts={['Start transfer', 'Yes']} />
                   </div>,
                   <>
-                    Press <strong className="font-medium">Start transfer</strong>. The PS5 shows Preparing, counts to 100% and then restarts by itself.
-                    That's normal.
+                    Now just wait. The PS5 shows Preparing, counts to 100% and restarts by itself. That's normal. Don't touch the PS5 and keep this window
+                    open: the app does the rest and tells you when your saves are back.
                   </>,
-                  <>Don't touch the PS5, and keep this window open until it says your saves are back.</>,
                 ]}
               />
             </Panel>

@@ -3,7 +3,7 @@
   "productName": "Sidesave",
   "description": "Edit a copy of your GTA VI story save on PS5. Based on Save Garage by NotHGM.",
   "private": true,
-  "version": "0.1.16",
+  "version": "0.1.17",
   "license": "GPL-3.0-only",
   "repository": "github:Gabaniasty/sidesave",
   "author": "Sidesave",

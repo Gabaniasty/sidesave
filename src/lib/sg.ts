@@ -144,7 +144,7 @@ const STAGE: Record<string, string> = {
   preparing: 'Preparing the transfer',
   waiting_console: 'Waiting for Data Transfer on your PS5',
   waiting_receipts: 'Waiting for the last files',
-  console_connected: 'PS5 connected. Keep this window open.',
+  console_connected: 'PS5 connected: tick User data only, then Start transfer and Yes',
   transferring: 'Sending to your PS5',
   uploaded: 'Your saves are back on the PS5',
   recover_check: 'Checking the backup',

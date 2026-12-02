@@ -1,7 +1,7 @@
 /**
  * Background music, made live with the Web Audio API: a slow, warm synthwave loop (pads, a soft bass and a
  * delayed arpeggio over a four-chord progression in A minor). Nothing is downloaded, so there's no licence
- * to worry about. Volume is low by design; the top bar's speaker button turns it on and off.
+ * to worry about. Volume is low by design; the player in the sidebar (src/lib/player.ts) starts and stops it.
  */
 const BPM = 84;
 const BEAT = 60 / BPM;
@@ -26,6 +26,17 @@ class Music {
   private nextBar = 0;
   private bar = 0;
   playing = false;
+  /** 0 to 1, set from the player's volume slider. */
+  volume = 1;
+
+  setVolume(v: number) {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (!this.ctx || !this.master || !this.playing) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(t);
+    this.master.gain.setValueAtTime(this.master.gain.value, t);
+    this.master.gain.linearRampToValueAtTime(0.5 * this.volume, t + 0.15);
+  }
 
   private build() {
     const ctx = new AudioContext();
@@ -136,7 +147,7 @@ class Music {
     this.timer = window.setInterval(this.tick, 200);
     this.master!.gain.cancelScheduledValues(ctx.currentTime);
     this.master!.gain.setValueAtTime(this.master!.gain.value, ctx.currentTime);
-    this.master!.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 2.5);
+    this.master!.gain.linearRampToValueAtTime(0.5 * this.volume, ctx.currentTime + 2.5);
   }
 
   stop() {

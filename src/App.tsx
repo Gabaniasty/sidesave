@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
-import { Scene, TopBar } from './components/layout';
+import { Boot } from './components/Boot';
+import { Header, Scene } from './components/layout';
+import { Sidebar } from './components/Sidebar';
 import { WhatsNew } from './components/WhatsNew';
-import { emptyDraft, type Draft } from './lib/draft';
+import { emptyDraft, lines, type Draft } from './lib/draft';
 import { EngineProvider, useEngine } from './lib/engine';
-import { enterDemo, isDemo } from './lib/sg';
+import { enterDemo, isDemo, missionName, slotTitle } from './lib/sg';
+import { stepInfo, type StepId } from './lib/steps';
 import { ChooseSave } from './screens/ChooseSave';
 import { Connect } from './screens/Connect';
 import { CopySaves } from './screens/CopySaves';
@@ -20,7 +24,23 @@ import { Welcome } from './screens/Welcome';
 const DRAFTS_KEY = 'sidesave-drafts-v1';
 
 type Screen = 'welcome' | 'offline' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'done';
-const STEP_OF: Partial<Record<Screen, number>> = { connect: 0, signin: 1, pair: 2, copy: 3, choose: 4, edit: 5, send: 6, restore: 6 };
+const STEP_OF: Partial<Record<Screen, StepId>> = { connect: 'connect', signin: 'signin', pair: 'pair', copy: 'copy', choose: 'choose', edit: 'edit', send: 'send', restore: 'send' };
+const ORDER: StepId[] = ['connect', 'signin', 'pair', 'copy', 'choose', 'edit', 'send'];
+
+/** The header's title and a few words of context for each screen. */
+const HEAD: Record<Screen, [string, string]> = {
+  welcome: ['Welcome', 'Edit a spare copy of your GTA VI story save'],
+  offline: ['Start the engine', 'The part that talks to your PS5'],
+  connect: ['Connect', 'Find your PS5 on this network'],
+  signin: ['Sign in', 'GarlicSaves unlocks the copy for editing'],
+  pair: ['Pair', 'Let your PS5 trust this computer'],
+  copy: ['Copy', 'Every save comes over, with a backup'],
+  choose: ['Choose', 'Pick the spare to edit'],
+  edit: ['Edit', 'Pick your changes, then review and send'],
+  send: ['Send', 'Back to your PS5'],
+  restore: ['Restore', 'Put your original saves back'],
+  done: ['Done', 'Load it from the game’s menu'],
+};
 
 /** The still from the game behind each step (public/art, from the engine; (c) Rockstar Games). */
 const SCENE: Record<Screen, string> = {
@@ -40,11 +60,13 @@ const SCENE: Record<Screen, string> = {
 export function App() {
   return (
     <EngineProvider>
-      <TooltipProvider delayDuration={300}>
-        <Flow />
-        <Toaster position="bottom-right" />
-        <WhatsNew />
-      </TooltipProvider>
+      <MotionConfig reducedMotion="user">
+        <TooltipProvider delayDuration={300}>
+          <Flow />
+          <Toaster position="bottom-right" />
+          <WhatsNew />
+        </TooltipProvider>
+      </MotionConfig>
     </EngineProvider>
   );
 }
@@ -103,12 +125,55 @@ function Flow() {
     [file],
   );
 
-  const step = STEP_OF[screen];
+  const current = STEP_OF[screen] ?? null;
+  const changes = slot ? lines(draft).length : 0;
+  const steps = useMemo(() => stepInfo(state, slot, changes, offline && !isDemo()), [state, slot, changes, offline]);
+  const locked = state?.job?.status === 'running';
+  const go = (id: StepId) => {
+    if (id === 'edit' && !slot) return;
+    setScreen(id);
+  };
+  const [title, sub] = HEAD[screen];
+  const showSave = slot && ['choose', 'edit', 'send', 'restore', 'done'].includes(screen);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full">
       <Scene image={SCENE[screen]} />
-      <TopBar step={step} />
+      <Boot ready={!!state || offline} />
+      <Sidebar steps={steps} current={current} locked={locked} onGo={go} />
+      <main className="flex min-w-0 flex-1 flex-col">
+        <Header
+          index={current ? ORDER.indexOf(current) : undefined}
+          title={title}
+          sub={sub}
+          right={
+            showSave && slot ? (
+              <span className="flex min-w-0 items-center gap-2 rounded-full border border-line bg-white/[0.04] py-1 pr-3 pl-1.5 text-[12.5px]">
+                <span className="rounded-full bg-select-soft px-2 py-0.5 font-medium text-select">{slotTitle(slot)}</span>
+                <span className="truncate text-muted-foreground">{missionName(slot)}</span>
+              </span>
+            ) : undefined
+          }
+        />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={screen}
+            className="flex min-h-0 flex-1 flex-col"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
+          >
+            {screens()}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+    </div>
+  );
+
+  function screens() {
+    return (
+      <>
       {screen === 'welcome' && <Welcome onStart={resume} />}
       {screen === 'offline' && (
         <Offline
@@ -147,6 +212,7 @@ function Flow() {
       {screen === 'done' && slot && (
         <Done slot={slot} restored={restored} onMore={() => setScreen('edit')} onRestore={() => setScreen('restore')} />
       )}
-    </div>
-  );
+      </>
+    );
+  }
 }

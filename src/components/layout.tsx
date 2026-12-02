@@ -1,34 +1,14 @@
-import { ArrowLeft, Check, ChevronRight, Download, Gamepad2, Link2, ListChecks, LogIn, Pencil, Upload } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
-import { useEngine } from '../lib/engine';
-import { isDemo } from '../lib/sg';
-import { Credits } from './Credits';
-import { MusicToggle } from './MusicToggle';
-import { UpdateButton } from './UpdateButton';
 import { Button } from './ui';
 
 export const APP_NAME = 'Sidesave';
 
-export const STEPS = [
-  { label: 'Connect', icon: Gamepad2 },
-  { label: 'Sign in', icon: LogIn },
-  { label: 'Pair', icon: Link2 },
-  { label: 'Copy', icon: Download },
-  { label: 'Choose', icon: ListChecks },
-  { label: 'Edit', icon: Pencil },
-  { label: 'Send', icon: Upload },
-] as const;
-
+/** The app's own icon (build-resources/icon.png, copied to public/icon.png): your save and the copy beside it. */
 export function Mark({ className }: { className?: string }) {
-  // Two stacked slots: your save stays put, the copy sits beside it.
-  return (
-    <svg viewBox="0 0 24 24" className={cn('size-[22px]', className)} aria-hidden="true">
-      <rect x="3" y="5.5" width="11" height="14" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.75" />
-      <rect x="10" y="3.5" width="11" height="14" rx="2.5" fill="var(--primary)" />
-    </svg>
-  );
+  return <img src="icon.png" alt="" draggable={false} className={cn('size-[24px] rounded-[7px] ring-1 ring-white/10', className)} />;
 }
 
 /** Full-window still from the game behind each step, slowly drifting, darkened toward the content side. */
@@ -54,78 +34,21 @@ export function Scene({ image }: { image: string }) {
   );
 }
 
-function Stepper({ step }: { step: number }) {
+/** The slim bar over the content: where you are, and the context that matters on this screen. */
+export function Header({ index, title, sub, right }: { index?: number; title: string; sub?: ReactNode; right?: ReactNode }) {
   return (
-    <ol className="hidden items-center gap-1 lg:flex" aria-label="Steps">
-      {STEPS.map(({ label, icon: Icon }, i) => {
-        const done = i < step;
-        const now = i === step;
-        return (
-          <li key={label} className="flex items-center gap-1" aria-current={now ? 'step' : undefined}>
-            <span
-              className={cn(
-                'relative flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] transition-colors',
-                now ? 'text-primary-foreground' : done ? 'text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {now && (
-                <motion.span
-                  layoutId="step-pill"
-                  className="absolute inset-0 rounded-full bg-primary shadow-[0_6px_22px_-8px_rgb(255_122_77/0.9)]"
-                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                />
-              )}
-              <span className="relative flex items-center gap-1.5">
-                {done ? <Check className="size-3.5 text-ok" strokeWidth={3} /> : <Icon className="size-3.5" />}
-                <span className={cn(!now && 'hidden xl:inline')}>{label}</span>
-              </span>
-            </span>
-            {i < STEPS.length - 1 && <span className={cn('h-px w-3', i < step ? 'bg-ok/60' : 'bg-line-strong')} />}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-export function TopBar({ step }: { step?: number }) {
-  const { state, offline } = useEngine();
-  const [credits, setCredits] = useState(false);
-  const ps5 = state?.console;
-  return (
-    <header className="relative z-10 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] bg-background/40 px-5 backdrop-blur-xl">
-      <Credits open={credits} onClose={() => setCredits(false)} />
-      <div className="flex min-w-0 items-center gap-2.5">
-        <Mark />
-        <span className="font-heading text-[17px] font-semibold tracking-[-0.01em]">{APP_NAME}</span>
-        {isDemo() && (
-          <span className="ml-1 rounded-md border border-dashed border-line-strong px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-            demo
+    <header className="relative z-10 flex h-14 shrink-0 items-center gap-4 border-b border-white/[0.06] bg-background/35 px-6 backdrop-blur-xl sm:px-8">
+      <div className="flex min-w-0 items-center gap-3">
+        {index !== undefined && (
+          <span className="tabular rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+            {String(index + 1).padStart(2, '0')}
+            <span className="opacity-50">/07</span>
           </span>
         )}
+        <span className="font-heading text-[15px] font-semibold tracking-[-0.01em] whitespace-nowrap">{title}</span>
+        {sub && <span className="hidden truncate text-[13px] text-muted-foreground md:inline">{sub}</span>}
       </div>
-
-      {step !== undefined && <Stepper step={step} />}
-
-      <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-        <UpdateButton />
-        <span
-          className={cn(
-            'hidden items-center gap-2 rounded-full border px-3 py-1.5 sm:flex',
-            ps5 ? 'border-ok/25 bg-ok-soft text-foreground' : 'border-line bg-white/[0.04]',
-          )}
-        >
-          <span className="relative flex size-2">
-            {ps5 && <span className="absolute inset-0 animate-ping rounded-full bg-ok/70" />}
-            <span className={cn('relative size-2 rounded-full', offline ? 'bg-bad' : ps5 ? 'bg-ok' : 'bg-line-strong')} />
-          </span>
-          {offline ? 'Engine not running' : ps5 ? `${ps5.name}` : 'No PS5'}
-        </span>
-        <MusicToggle />
-        <button type="button" onClick={() => setCredits(true)} className="rounded-full px-3 py-1.5 hover:bg-white/[0.07] hover:text-foreground">
-          Credits
-        </button>
-      </div>
+      {right && <div className="ml-auto flex min-w-0 items-center gap-2">{right}</div>}
     </header>
   );
 }
@@ -140,6 +63,10 @@ type StepProps = {
   primary?: ReactNode;
   footerNote?: ReactNode;
   wide?: boolean;
+  /** Dashboard screens: a smaller title and less space above it, so the content starts higher. */
+  compact?: boolean;
+  /** Something that sits on the title's line, at the right (a switch that changes the whole screen). */
+  titleAside?: ReactNode;
 };
 
 const rise = {
@@ -149,22 +76,33 @@ const rise = {
 };
 
 /** Words on the left over the scene, the thing you act on to the right on a frosted panel. */
-export function Step({ title, eyebrow, lead, children, aside, onBack, primary, footerNote, wide }: StepProps) {
+export function Step({ title, eyebrow, lead, children, aside, onBack, primary, footerNote, wide, compact, titleAside }: StepProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="@container min-h-0 flex-1 overflow-y-auto">
         <div
           className={cn(
-            'mx-auto grid w-full max-w-[1120px] gap-x-14 gap-y-10 px-6 py-10 sm:px-12 sm:py-14',
-            !wide && 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]',
-            wide && 'max-w-[1280px]',
+            'mx-auto grid w-full max-w-[1120px] gap-x-12 gap-y-10 px-6 sm:px-10',
+            compact ? 'py-7' : 'py-10 sm:py-12',
+            !wide && '@4xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]',
+            wide && 'max-w-[1360px]',
           )}
         >
           <motion.div {...rise} className="flex min-w-0 flex-col gap-4">
             {eyebrow && <span className="text-[12px] font-medium tracking-[0.14em] text-primary uppercase">{eyebrow}</span>}
-            <h1 className="text-[38px] leading-[1.05] font-semibold tracking-[-0.03em] drop-shadow-[0_2px_18px_rgb(0_0_0/0.6)]">{title}</h1>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <h1
+                className={cn(
+                  'leading-[1.05] font-semibold tracking-[-0.03em] drop-shadow-[0_2px_18px_rgb(0_0_0/0.6)]',
+                  compact ? 'text-[26px]' : 'text-[34px]',
+                )}
+              >
+                {title}
+              </h1>
+              {titleAside}
+            </div>
             {lead && <p className="max-w-[54ch] text-[16px] leading-relaxed text-foreground/75">{lead}</p>}
-            {children && <div className="mt-4 min-w-0">{children}</div>}
+            {children && <div className={cn('min-w-0', compact ? 'mt-1' : 'mt-4')}>{children}</div>}
           </motion.div>
           {aside && (
             <motion.div {...rise} transition={{ ...rise.transition, delay: 0.08 }} className="min-w-0">
@@ -174,7 +112,7 @@ export function Step({ title, eyebrow, lead, children, aside, onBack, primary, f
         </div>
       </div>
       <footer className="shrink-0 border-t border-white/[0.06] bg-background/55 backdrop-blur-xl">
-        <div className={cn('mx-auto flex w-full max-w-[1120px] items-center justify-between gap-4 px-6 py-4 sm:px-12', wide && 'max-w-[1280px]')}>
+        <div className={cn('mx-auto flex w-full max-w-[1120px] items-center justify-between gap-4 px-6 py-3.5 sm:px-10', wide && 'max-w-[1360px]')}>
           <div className="flex min-w-0 items-center gap-4">
             {onBack ? (
               <Button variant="ghost" onClick={onBack} className="-ml-3 px-3">

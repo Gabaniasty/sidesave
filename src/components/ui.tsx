@@ -2,7 +2,7 @@
  * The app's building blocks, on top of shadcn/ui (src/components/ui/*): the same small API the screens use,
  * with the new look. Motion gives the state changes a little life.
  */
-import { Check } from 'lucide-react';
+import { Check, LoaderCircle } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -39,10 +39,7 @@ export function Button({ className, variant = 'primary', size = 'md', type = 'bu
 
 export function Spinner({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={cn('size-5 animate-spin', className)} aria-hidden="true">
-      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.18" strokeWidth="2.5" />
-      <path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
+    <LoaderCircle className={cn('size-5 animate-spin', className)} strokeWidth={2.25} aria-hidden="true" />
   );
 }
 
@@ -87,7 +84,7 @@ export function Switch({ id, checked, onChange }: { id: string; checked: boolean
   return <UiSwitch id={id} checked={checked} onCheckedChange={onChange} className="data-[state=checked]:bg-primary" />;
 }
 
-/** A check that draws itself in. */
+/** A check that pops in. */
 export function DoneMark({ size = 20 }: { size?: number }) {
   return (
     <motion.span
@@ -97,19 +94,14 @@ export function DoneMark({ size = 20 }: { size?: number }) {
       className="grid shrink-0 place-items-center rounded-full bg-ok text-[#06140c]"
       style={{ width: size, height: size }}
     >
-      <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} aria-hidden="true">
-        <motion.path
-          d="M5 12.5l4.5 4.5L19 7.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={3.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          initial={{ pathLength: 0 }}
-          animate={{ pathLength: 1 }}
-          transition={{ duration: 0.35, delay: 0.08 }}
-        />
-      </svg>
+      <motion.span
+        className="grid place-items-center"
+        initial={{ scale: 0.4, opacity: 0, rotate: -20 }}
+        animate={{ scale: 1, opacity: 1, rotate: 0 }}
+        transition={{ type: 'spring', stiffness: 520, damping: 20, delay: 0.06 }}
+      >
+        <Check style={{ width: size * 0.62, height: size * 0.62 }} strokeWidth={3.2} aria-hidden="true" />
+      </motion.span>
     </motion.span>
   );
 }

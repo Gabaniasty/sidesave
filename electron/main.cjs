@@ -1,7 +1,7 @@
 // Sidesave desktop shell: starts the save engine hidden in the background, opens the app in its own window,
 // and stops the engine when the window closes. The engine serves the app and its API on 127.0.0.1 only,
 // on a random port, and only answers requests that carry this session's token.
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -126,9 +126,43 @@ async function waitReady(port, token, ms) {
   return false;
 }
 
+// The app's icon (electron/icon.png, a copy of build-resources/icon.png) as a data URL for the loading screen.
+let ICON = '';
+try {
+  ICON = `data:image/png;base64,${fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64')}`;
+} catch {
+  /* no icon: the screen shows the name and status without it */
+}
+
+// The window's first screen while the engine starts: the app's icon, the name and what is
+// happening right now (setLoading() below updates the line as each phase starts). Same colours as the app.
 const LOADING = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html><head><meta charset="utf-8"><title>Sidesave</title>
-<style>html,body{height:100%;margin:0}body{display:grid;place-items:center;font:15px system-ui,sans-serif;background:#f6f6f5;color:#62625c}
-@media (prefers-color-scheme:dark){body{background:#0c0c0d;color:#9e9e98}}</style></head><body>Starting Sidesave…</body></html>`)}`;
+<style>
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:#07080a;color:#f3f1ec;font:14px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(60% 50% at 50% 42%,rgba(255,122,77,.11),transparent 70%)}
+main{position:relative;display:flex;flex-direction:column;align-items:center;gap:22px}
+img{width:64px;height:64px;border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 20px 50px -20px #000;opacity:0;transform:translateY(8px) scale(.92);animation:rise .7s cubic-bezier(.2,.7,.2,1) forwards}
+h1{margin:0;font:600 21px "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.02em}
+#status{color:#a9a69e;font-size:13px;min-height:18px;text-align:center;max-width:340px;line-height:1.45}
+.bar{position:relative;width:168px;height:2px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;width:34%;border-radius:2px;background:#ff7a4d;animation:sweep 1.3s cubic-bezier(.6,0,.3,1) infinite}
+small{position:fixed;bottom:18px;color:rgba(169,166,158,.6);font-size:11.5px}
+@keyframes rise{to{opacity:1;transform:none}}
+@keyframes sweep{from{left:-35%}to{left:100%}}
+@media (prefers-reduced-motion:reduce){img{animation:none;opacity:1;transform:none}.bar i{animation:none;left:33%}}
+</style></head><body><main>
+${ICON ? `<img src="${ICON}" alt="">` : ''}
+<h1>Sidesave</h1><div id="status" role="status">Opening…</div><div class="bar"><i></i></div>
+</main><small>Edits a spare copy of your GTA VI story save</small></body></html>`)}`;
+
+/** Change the loading screen's line (the phase that's starting). Ignored once the app itself has loaded. */
+function setLoading(text) {
+  if (!win || win.isDestroyed()) return;
+  const url = win.webContents.getURL();
+  if (!url.startsWith('data:')) return;
+  win.webContents.executeJavaScript(`(() => { const s = document.getElementById('status'); if (s) s.textContent = ${JSON.stringify(text)}; })()`).catch(() => {});
+}
 
 async function start() {
   win = new BrowserWindow({
@@ -137,7 +171,7 @@ async function start() {
     minWidth: 900,
     minHeight: 640,
     title: 'Sidesave',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0c0c0d' : '#f6f6f5',
+    backgroundColor: '#07080a',
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -156,6 +190,7 @@ async function start() {
     win = null;
   });
   await win.loadURL(LOADING);
+  setLoading('Starting the save engine…');
 
   const port = await freePort();
   const token = crypto.randomBytes(32).toString('base64url');
@@ -186,7 +221,15 @@ async function start() {
     if (!quitting) fail(`The save engine stopped unexpectedly (code ${code}).\n\nOpen Sidesave again. Your saves and backups are safe.\nDetails: ${LOG}`);
   });
 
-  if (!(await waitReady(port, token, 30_000))) {
+  // Say so when the engine takes a while (the first start after an install unpacks it), with the real time waited.
+  const began = Date.now();
+  const slow = setInterval(() => {
+    const secs = Math.round((Date.now() - began) / 1000);
+    if (secs >= 4) setLoading(`Waiting for the save engine to answer (${secs} s). The first start after an update takes longest.`);
+  }, 1000);
+  const ready = await waitReady(port, token, 30_000);
+  clearInterval(slow);
+  if (!ready) {
     return fail('The save engine didn’t answer in time.\n\nCheck that your antivirus isn’t blocking SidesaveEngine.exe, then open Sidesave again.');
   }
 
@@ -202,6 +245,7 @@ async function start() {
     }
   });
 
+  setLoading('Engine ready. Opening Sidesave…');
   // ?sg_token sets the session cookie, then the engine redirects to the app.
   await win.loadURL(`${origin}/?sg_token=${token}`);
 }

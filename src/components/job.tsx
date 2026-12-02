@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { cn } from '../lib/cn';
 import { errorText, slotTitle, stageText, type Job } from '../lib/sg';
+import { CountUp } from './stats';
 import { DoneMark, Spinner } from './ui';
 
 type LogEntry = { t?: number; m?: string };
@@ -58,28 +59,52 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
   const started = running && job.stage ? stageStart(entries, job.stage) : null;
   const elapsed = started ? Math.max(0, Date.now() / 1000 - started) : null;
 
+  const failed = job.status === 'error';
+  const segs = Math.max(1, stages.length - 1);
+  const fillOf = (i: number) => (job.status === 'done' ? 1 : at > i ? 1 : at === i ? (running ? within : failed ? 0.5 : 0) : 0);
+  const pctNow = Math.round(overall * 100);
+
   return (
     <div className="flex flex-col gap-5" aria-live="polite">
-      <div className="flex flex-col gap-2">
-        <div className="relative h-2 overflow-hidden rounded-full bg-white/[0.07]">
-          <motion.div
-            className={cn('absolute inset-y-0 left-0 rounded-full', job.status === 'error' ? 'bg-bad' : 'bg-primary')}
-            initial={false}
-            animate={{ width: `${Math.round(overall * 100)}%` }}
-            transition={{ type: 'spring', stiffness: 120, damping: 24 }}
-          />
-          {running && <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-transparent via-white/10 to-transparent" />}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-end justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className={cn('text-[11px] font-medium tracking-[0.12em] uppercase', failed ? 'text-bad' : job.status === 'done' ? 'text-ok' : 'text-muted-foreground')}>
+              {job.status === 'done' ? 'Done' : failed ? 'Stopped' : `Step ${Math.max(1, at + 1)} of ${stages.length}`}
+            </span>
+            <span className="truncate text-[15px] font-medium">{stageText(job.stage)}</span>
+          </div>
+          <div className="flex shrink-0 items-baseline gap-3">
+            {elapsed !== null && <span className="tabular font-mono text-[12px] text-muted-foreground">{clock(elapsed)}</span>}
+            <span className="font-heading text-[28px] leading-none font-semibold tracking-[-0.03em]">
+              <CountUp value={pctNow} />
+              <span className="text-[15px] text-muted-foreground">%</span>
+            </span>
+          </div>
         </div>
-        <div className="flex justify-between text-[12.5px] text-muted-foreground">
-          <span>{job.status === 'done' ? 'Done' : job.status === 'error' ? 'Stopped' : `Step ${Math.max(1, at + 1)} of ${stages.length}`}</span>
-          <span className="tabular">{Math.round(overall * 100)}%</span>
+        <div className="flex gap-1" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctNow} aria-label="Progress">
+          {Array.from({ length: segs }, (_, i) => {
+            const f = fillOf(i);
+            const live = running && at === i;
+            return (
+              <div key={i} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+                <motion.div
+                  className={cn('absolute inset-y-0 left-0 rounded-full', failed && at === i ? 'bg-bad' : job.status === 'done' ? 'bg-ok' : 'bg-primary', live && 'bar-flow')}
+                  initial={false}
+                  animate={{ width: `${Math.round(f * 100)}%` }}
+                  transition={{ type: 'spring', stiffness: 120, damping: 24 }}
+                />
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      <ol className="flex flex-col gap-3">
+      <ol className="flex flex-col">
         {stages.map((s, i) => {
           const done = job.status === 'done' ? true : at > i;
           const now = running && at === i;
+          const stopped = failed && at === i;
           let detail: string | null = null;
           if (now) {
             if (dec) {
@@ -90,19 +115,35 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
             else if (typeof p?.files === 'number' && s === 'downloading') detail = `${p.files} files copied`;
             if (job.wait) detail = `trying again in ${job.wait}s`;
           }
+          const last = i === stages.length - 1;
           return (
-            <li key={s} className="flex flex-col gap-1.5">
-              <div className={cn('flex items-center gap-3 text-[14px]', !done && !now && 'text-muted-foreground')}>
-                {done ? <DoneMark /> : now ? <Spinner className="text-primary" /> : <span className="size-5 shrink-0 rounded-full border border-line-strong" />}
-                <span className={cn(now && 'font-medium')}>{stageText(s)}</span>
-                {now && elapsed !== null && <span className="tabular ml-auto text-[12.5px] text-muted-foreground">{clock(elapsed)}</span>}
-              </div>
-              {now && detail && <span className="pl-8 text-[13px] text-muted-foreground">{detail}</span>}
-              {now && ratio !== null && (
-                <div className="ml-8 h-1 overflow-hidden rounded-full bg-white/[0.07]">
-                  <motion.div className="h-full rounded-full bg-primary/80" animate={{ width: `${Math.round(ratio * 100)}%` }} />
+            <li key={s} className="relative flex gap-3 pb-3 last:pb-0">
+              {!last && <span aria-hidden="true" className={cn('absolute top-6 bottom-0 left-[9.5px] w-px', done ? 'bg-ok/40' : 'bg-white/[0.08]')} />}
+              <span className="relative z-[1] mt-px grid size-5 shrink-0 place-items-center">
+                {done ? (
+                  <DoneMark />
+                ) : now ? (
+                  <span className="relative grid size-5 place-items-center">
+                    <Spinner className="absolute inset-0 size-5 text-primary" />
+                    <span className="size-1.5 rounded-full bg-primary" />
+                  </span>
+                ) : stopped ? (
+                  <span className="grid size-5 place-items-center rounded-full bg-bad text-[11px] font-bold text-background">!</span>
+                ) : (
+                  <span className="size-2 rounded-full bg-white/[0.16]" />
+                )}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className={cn('flex items-center gap-3 text-[14px]', !done && !now && !stopped && 'text-muted-foreground', stopped && 'text-bad')}>
+                  <span className={cn(now && 'font-medium')}>{stageText(s)}</span>
                 </div>
-              )}
+                {now && detail && <span className="text-[12.5px] text-muted-foreground">{detail}</span>}
+                {now && ratio !== null && (
+                  <div className="h-1 overflow-hidden rounded-full bg-white/[0.07]">
+                    <motion.div className="bar-flow h-full rounded-full bg-primary/80" animate={{ width: `${Math.round(ratio * 100)}%` }} />
+                  </div>
+                )}
+              </div>
             </li>
           );
         })}

@@ -1,5 +1,6 @@
 import { RotateCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { cn } from '../lib/cn';
 import { Spinner } from './ui';
 
 type Status = { state: 'idle' | 'checking' | 'latest' | 'downloading' | 'ready'; version: string | null; percent?: number };
@@ -16,7 +17,7 @@ declare global {
 }
 
 /** Shown only in the desktop app. A new version downloads in the background; this offers the restart. */
-export function UpdateButton() {
+export function UpdateButton({ collapsed = false }: { collapsed?: boolean }) {
   const [s, setS] = useState<Status | null>(null);
   const [version, setVersion] = useState<string | null>(null);
   useEffect(() => {
@@ -31,19 +32,30 @@ export function UpdateButton() {
       <button
         type="button"
         onClick={() => window.sidesave!.restartToUpdate()}
-        className="inline-flex h-8 items-center gap-2 rounded-lg bg-primary px-3 text-[13px] font-medium text-on-primary hover:opacity-90"
+        title={collapsed ? `Restart to update to ${s.version}` : undefined}
+        className={cn(
+          'flex h-9 items-center gap-2 rounded-xl bg-primary text-[12.5px] font-medium text-on-primary shadow-[0_8px_24px_-12px_rgb(255_122_77/0.9)] hover:opacity-90',
+          collapsed ? 'w-10 justify-center' : 'w-full px-3',
+        )}
       >
-        <RotateCw className="size-3.5" />
-        Restart to update to {s.version}
+        <RotateCw className="size-3.5 shrink-0" />
+        {!collapsed && <span className="truncate">Restart to update to {s.version}</span>}
       </button>
     );
   if (s?.state === 'downloading')
     return (
-      <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
-        <Spinner className="size-3.5" />
-        Downloading {s.version}
-        {s.percent != null ? ` · ${s.percent}%` : ''}
+      <span className="flex flex-col gap-1.5 px-1" title={collapsed ? `Downloading ${s.version}` : undefined}>
+        {!collapsed && (
+          <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
+            <Spinner className="size-3" />
+            <span className="truncate">Downloading {s.version}</span>
+            {s.percent != null && <span className="tabular ml-auto font-mono">{s.percent}%</span>}
+          </span>
+        )}
+        <span className="h-[3px] overflow-hidden rounded-full bg-white/[0.08]">
+          <span className="block h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${s.percent ?? 0}%` }} />
+        </span>
       </span>
     );
-  return version ? <span className="hidden text-[13px] text-muted-foreground md:inline">v{version}</span> : null;
+  return version ? <span className="tabular font-mono text-[11.5px] text-muted-foreground">v{version}</span> : null;
 }

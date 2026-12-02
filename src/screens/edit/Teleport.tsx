@@ -1,12 +1,14 @@
-import { MapPin, Navigation } from 'lucide-react';
+import { Navigation, Star, Trash2 } from 'lucide-react';
+import { loadSpots, mergeSpots, saveSpots, type Spot } from '../../lib/spots';
 import { useEffect, useState } from 'react';
 import { Button, Tag } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { rawKey, withRaw, type RawEdit } from '../../lib/draft';
 import { useEngine } from '../../lib/engine';
 import { POSITION, readPosition, type Position } from '../../lib/savedata';
-import { isAutosave, missionName, slotTitle, type Slot } from '../../lib/sg';
-import { Explain, Loading, Section, Unavailable, Why, type TabProps } from './common';
+import { missionName, slotTitle, type Slot } from '../../lib/sg';
+import { Explain, Loading, SearchBox, Section, Unavailable, Why, type TabProps } from './common';
+import { SpotMap } from './SpotMap';
 
 const AXES = ['x', 'y', 'z'] as const;
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -21,6 +23,15 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
   const [here, setHere] = useState<Position | null | undefined>(undefined);
   const [others, setOthers] = useState<{ slot: Slot; pos: Position }[]>([]);
   const [typed, setTyped] = useState({ x: '', y: '', z: '' });
+  const [spots, setSpots] = useState<Spot[]>(loadSpots);
+  const [find, setFind] = useState('');
+  const update = (next: Spot[]) => {
+    setSpots(next);
+    saveSpots(next);
+  };
+  const shownSpots = spots
+    .filter((s) => !find || s.name.toLowerCase().includes(find.toLowerCase()))
+    .sort((a, b) => Number(!!b.fav) - Number(!!a.fav) || a.name.localeCompare(b.name));
 
   useEffect(() => {
     let live = true;
@@ -33,6 +44,17 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
       live = false;
     };
   }, [slot.file, state?.slots]);
+
+  // Every position read is a real place: keep it in the player's spot library, named after the mission it was saved in.
+  useEffect(() => {
+    if (!here) return;
+    const found = [{ name: missionName(slot) || slotTitle(slot), ...here }, ...others.map((o) => ({ name: missionName(o.slot) || slotTitle(o.slot), ...o.pos }))];
+    setSpots((cur) => {
+      const next = mergeSpots(cur, found.map(({ name, x, y, z }) => ({ name, x, y, z })));
+      if (next !== cur) saveSpots(next);
+      return next;
+    });
+  }, [here, others, slot]);
 
   if (here === undefined) return <Loading />;
   if (!here)

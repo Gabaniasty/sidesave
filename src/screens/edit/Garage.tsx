@@ -25,6 +25,7 @@ type GarageData = {
 const NEVER = new Set(['Aircraft', 'Watercraft', 'Trains', 'Trailers']);
 /** Special vehicles a PS5 has shown spawning from a garage (Rhino, Brigade, '20 Marshall). */
 const PS5_TESTED = new Set(['0x2ea68690', '0x5a9ec131', '0x49863e9c']);
+const TESTED = 'Tested on PS5';
 /** True when the engine takes this model only with experimental: true (see garage.py model_not_garageable). */
 export const isUnseen = (m: { tag: string; special?: boolean; edition?: unknown }) => !m.edition && m.tag !== 'garage_seen' && !m.special;
 
@@ -50,7 +51,7 @@ function spawnWhy(m: Model) {
       : c === 'Trains' || c === 'Trailers'
         ? 'It isn’t a vehicle you drive on its own (a train, trailer or prop).'
         : c === 'Military' || c === 'Emergency' || c === 'Other land vehicles'
-          ? 'Police, emergency and military vehicles have never been seen in a player’s garage.'
+          ? 'Police, emergency and military vehicles have never been seen in a player’s garage, and the editor has no real record to copy for them, so none is confirmed on a PS5. It may arrive without tyres or a plate.'
           : 'This kind of vehicle has never been seen parked in a garage in a real save.';
   return why + ' It may not show up in the game. If it doesn’t, nothing else is affected.';
 }
@@ -69,9 +70,12 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
 
   const models = useMemo(() => {
     if (!data) return [];
-    return data.catalogue.filter((m) => !m.edition && !NEVER.has(m.class) && (!safe || m.tag === 'garage_seen'));
+    return data.catalogue.filter((m) => !m.edition && !NEVER.has(m.class) && (!safe || m.tag === 'garage_seen' || (!!m.special && PS5_TESTED.has(m.model))));
   }, [data, safe]);
-  const classes = useMemo(() => ['All', ...Array.from(new Set(models.map((m) => m.class))).sort()], [models]);
+  const classes = useMemo(
+    () => ['All', ...(models.some((m) => m.special && PS5_TESTED.has(m.model)) ? [TESTED] : []), ...Array.from(new Set(models.map((m) => m.class))).sort()],
+    [models],
+  );
 
   // A parked car's model in the catalogue (by id or name, else by the name the game shows), for its picture and class.
   const modelOf = useMemo(() => {
@@ -100,7 +104,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
   const free = data.freeSpots + extraSpots - draft.garageAdd.length;
   const vehicleRoom = data.maxVehicles - data.vehicles.length - draft.garageAdd.length;
   const canAdd = free > 0 && vehicleRoom > 0;
-  const shown = models.filter((m) => (cls === 'All' || m.class === cls) && (!find || m.label.toLowerCase().includes(find.toLowerCase())));
+  const shown = models.filter((m) => (cls === 'All' || m.class === cls || (cls === TESTED && !!m.special && PS5_TESTED.has(m.model))) && (!find || m.label.toLowerCase().includes(find.toLowerCase())));
 
   const toggle = (m: Model) =>
     setDraft((d) =>

@@ -135,7 +135,7 @@ function Row({
                 ? 'To go higher, turn on Experimental features for extra stacks, or raise your BuckMe card tier in the game.'
                 : stacksMax == null
                   ? 'A higher BuckMe card tier in the game raises the limit.'
-                  : ''
+                  : 'That is 1,000 extra stacks, or as many as the save has room for. Far more stacks once made the game freeze when paying, so it stops there.'
               : item.kind === 'cash'
                 ? 'Put the rest in the bank or savings instead.'
                 : ''}
@@ -144,8 +144,10 @@ function Row({
         {inStacks && (
           <span className="text-[13px] leading-relaxed text-warn">
             <ExperimentalTag className="mr-2 align-[-3px]" />
-            Everything above {money(item.max)} goes into extra $85,000 stacks. The game may not let you spend it,
-            and very many stacks have made it freeze when paying.
+            Everything above {money(item.max)} goes into extra $85,000 stacks.{' '}
+            {edit != null && edit <= item.max! + 100 * 85_000
+              ? 'A PS5 has spent a BuckMe balance of $10.5M made this way.'
+              : 'Past about $10.5M is untested: a $273M bank once made the game nearly freeze whenever it paid. If buying lags, set it lower.'}
           </span>
         )}
         <span className="flex flex-wrap gap-2">

@@ -248,8 +248,8 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
                 {safe && hidden > 0 && (
                   <>
                     {' '}
-                    {hidden.toLocaleString('en-US')} more {hidden === 1 ? 'is' : 'are'} hidden because {hidden === 1 ? 'it was' : 'they were'} only seen in edited saves or are story items. Turn off “Only PS5-tested
-                    edits” at the top to see them.
+                    {hidden.toLocaleString('en-US')} more {hidden === 1 ? 'is' : 'are'} hidden because {hidden === 1 ? 'it was' : 'they were'} only seen in edited saves or are story items. Turn on Experimental
+                    features at the top to see them.
                   </>
                 )}
               </>

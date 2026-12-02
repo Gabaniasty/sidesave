@@ -1,20 +1,19 @@
 [
-  {
-    "version": "0.1.10",
-    "date": "2026-12-02",
-    "notes": [
-      "Teleport tab: jump to where any of your other saves stood, or type exact coordinates",
-      "Advanced tab: every value in the save, editable within the engine's safety rules",
-      "Bank can go above the card limit with experimental extra stacks when safe mode is off"
-    ]
-  },
-  {
-    "version": "0.1.9",
-    "date": "2026-12-02",
-    "notes": [
-      "Fixed the Wardrobe tab going blank",
-      "A problem in one tab no longer wipes the editor, and your picks survive a restart",
-      "Real pictures for the cars already in your garages, and a Leonida number-plate editor"
-    ]
-  }
+    {
+        "version":  "0.1.11",
+        "date":  "2026-12-02",
+        "notes":  [
+                      "New dashboard look: a sidebar with every step\u0027s live status, a slim header and smooth transitions",
+                      "Overview tab: real stats from your save (money, cars, properties, completion, trophies, outfit slots, strength levels, map) with charts",
+                      "Experimental features switch (replaces safe mode): unlocks every edit the engine can do that isn\u0027t PS5-tested yet, clearly tagged, and remembered between launches",
+                      "100% completion: one \u0027Max out everything\u0027 button, plus gang operations, optional tasks, WAiNK, underwater, cocaine flamingos, Kenton, animals and weapons (experimental where marked), with each checklist line showing where your picks take it",
+                      "Trophies tab: all 55 trophies with your save\u0027s progress, one button sets every settable one, and what to play for the rest",
+                      "Saved outfits: see all 11 slots (the ones your car trunk shows), remove any, replace a used slot, or clear all, and add any preset outfit for Lucia or Jason",
+                      "Wardrobe: readable clothing names grouped by category",
+                      "Garage: real pictures for 281 of 334 vehicles and a clean card for the rest",
+                      "Play your own music: pick music files from your PC (kept for next time), or the built-in track, or off",
+                      "New loading screens, skeleton loading in every tab, and a stage-by-stage progress bar for copying and sending",
+                      "Every greyed-out option now says why and what to do; a \u0027How to fix it\u0027 card if saving fails; clearer PS5 transfer steps"
+                  ]
+    }
 ]

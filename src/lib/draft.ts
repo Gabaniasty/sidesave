@@ -187,7 +187,7 @@ export function lines(d: Draft): Line[] {
   for (const k of Object.keys(d.completion))
     out.push({
       group: 'Completion',
-      label: d.completionLabels[k] ?? k,
+      label: d.completionLabels[k] ?? (k === 'stuntDiscovery' ? 'Stunt jumps discovered' : k),
       value: 'Complete',
       remove: (x) => ({ ...x, completion: omit(x.completion, k) }),
     });
@@ -195,7 +195,7 @@ export function lines(d: Draft): Line[] {
     out.push({
       group: 'Completion',
       label: d.statsLabel ?? 'Stats',
-      value: `${Object.keys(d.stats).length} values`,
+      value: (n => `${n} ${n === 1 ? 'value' : 'values'}`)(Object.keys(d.stats).length),
       remove: (x) => {
         const { stuntDiscovery: _, ...completion } = x.completion;
         return { ...x, stats: {}, statsLabel: undefined, completion };

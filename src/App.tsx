@@ -76,7 +76,22 @@ function Flow() {
   const [screen, setScreen] = useState<Screen>('welcome');
   const [file, setFile] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [safe, setSafe] = useState(true);
+  // The Experimental features switch (safe = off), remembered between launches.
+  const [safe, setSafeState] = useState(() => {
+    try {
+      return localStorage.getItem('sidesave-experimental') !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const setSafe = (v: boolean) => {
+    setSafeState(v);
+    try {
+      localStorage.setItem('sidesave-experimental', v ? '0' : '1');
+    } catch {
+      /* not saved: it starts off next time */
+    }
+  };
   const [restored, setRestored] = useState(false);
 
   /** The first step that isn't done yet. */

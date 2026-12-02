@@ -91,10 +91,10 @@ export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: P
         </AnimatePresence>
 
         <Tabs.Root value={tab} onValueChange={setTab} className="-mt-2 flex min-w-0 flex-col gap-2">
-          <div className="sticky top-0 z-20 -mx-6 flex items-center gap-2 bg-[linear-gradient(to_bottom,rgb(7_8_10/0.92)_60%,rgb(7_8_10/0))] px-6 pt-2 pb-4 sm:-mx-10 sm:px-10">
+          <div className="sticky top-0 z-20 flex items-center gap-2 pt-2 pb-4">
             <Tabs.List
               aria-label="What to change"
-              className="glass flex min-w-0 flex-1 gap-0.5 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="glass flex min-w-0 flex-1 gap-0.5 overflow-x-auto rounded-2xl !bg-[rgb(14_15_19/0.72)] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {NAV.map((t) => {
                 const active = tab === t.id;

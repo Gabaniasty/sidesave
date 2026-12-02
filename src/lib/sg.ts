@@ -149,6 +149,12 @@ const STAGE: Record<string, string> = {
 export const stageText = (s: string | undefined) => (s && STAGE[s]) || 'Working';
 
 const ERR: Record<string, string> = {
+  save_unproven_format:
+    'One of your Completion picks asks for a collectible type that hasn’t been confirmed on a PS5, so nothing was written. Remove Completion › Collectibles under Changes (or update the app), then save again. Your other picks are kept.',
+  unproven_format:
+    'One of your Completion picks asks for a collectible type that hasn’t been confirmed on a PS5, so nothing was written. Remove Completion › Collectibles under Changes (or update the app), then save again. Your other picks are kept.',
+  save_slot_in_use: 'That outfit slot already holds one of your own outfits, so it was left alone. Pick an outfit whose slot is free.',
+  save_item_limit_reached: 'That’s more than this character’s inventory can hold. Pick fewer items.',
   engine_offline: 'The save engine isn’t running. Start it with start.bat and keep its window open.',
   not_signed_in: 'Sign in to GarlicSaves first.',
   not_paired: 'Pair your PS5 first.',

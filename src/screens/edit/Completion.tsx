@@ -41,9 +41,12 @@ const PARTS: { key: string; label: string; note: string; choice: (C: Comp) => un
   {
     key: 'collectibles',
     label: 'Collectibles',
-    note: 'Cards, magazines and the other sets the 100% screen counts.',
+    note: 'Magazines, collectible cards and watches: the sets confirmed on a PS5. Other collectible types aren’t offered yet.',
+    // Only the engine's proven categories (collectibles2.WRITABLE). Aliases such as "underwater", "waink" or
+    // "playlists" pull in experimental types, and the engine then refuses the whole save (save_unproven_format).
     choice: (C) => {
-      const cats = keysOf(C.collectibles?.categories).filter((k) => !EXP_COLL.has(k));
+      const have = new Set(keysOf(C.collectibles?.categories));
+      const cats = ['magazines', 'cards', 'watches'].filter((k) => have.size === 0 || have.has(k));
       return cats.length ? { categories: cats, card_items: 'skip', watch_items: 'skip' } : null;
     },
   },

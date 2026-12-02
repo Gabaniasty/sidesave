@@ -60,11 +60,12 @@ export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: P
           <p className="text-[15px] text-muted-foreground">
             <span className="text-ink">{slotTitle(slot)}</span> · {missionName(slot)}
           </p>
-          <label htmlFor="safe-mode" className="flex cursor-pointer items-center gap-3 text-[14px]">
-            <span className="flex flex-col items-end">
-              <span className="font-medium">Safe mode</span>
-              <span className="text-[12px] text-muted-foreground">Hides what hasn't been tested on a PS5</span>
-            </span>
+          <label
+            htmlFor="safe-mode"
+            title="On: only edits confirmed on a real PS5. Off: also experimental ones (vehicles that may not spawn, items only seen in edited saves)."
+            className="flex cursor-pointer items-center gap-2.5 rounded-full bg-white/[0.04] py-1.5 pr-2 pl-3.5 text-[13px] text-muted-foreground"
+          >
+            {safe ? 'Only PS5-tested edits' : 'Showing experimental edits'}
             <Switch id="safe-mode" checked={safe} onChange={setSafe} />
           </label>
         </div>

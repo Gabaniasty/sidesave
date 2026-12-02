@@ -1,9 +1,9 @@
 import * as RadioGroup from '@radix-ui/react-radio-group';
 import { ArrowRight, Clock, ShieldCheck, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Step } from '../components/layout';
-import { Button, Checkbox, Tag } from '../components/ui';
+import { Button, Tag } from '../components/ui';
 import { cn } from '../lib/cn';
 import { money } from '../lib/draft';
 import { useEngine } from '../lib/engine';
@@ -42,7 +42,10 @@ export function ChooseSave({
   const { state } = useEngine();
   const slots = state?.slots ?? [];
   const spare = useMemo(() => likelySpare(slots), [slots]);
-  const [sure, setSure] = useState(false);
+
+  // Saves that are the same moment of the game (same mission, same save time, same money): copies of each other.
+  const sig = (s: Slot) => `${missionName(s)}|${s.savedAt?.slice(0, 16)}|${s.items.map((x) => x.value).join(',')}`;
+  const twinOf = (s: Slot) => slots.find((o) => o.file !== s.file && !isAutosave(o) && !isAutosave(s) && sig(o) === sig(s));
 
   useEffect(() => {
     if (!file && spare) onFile(spare.file);
@@ -63,7 +66,7 @@ export function ChooseSave({
       onBack={onBack}
       footerNote={chosen ? `Editing ${slotTitle(chosen)} · ${missionName(chosen)}` : undefined}
       primary={
-        <Button disabled={!file || !sure} onClick={onNext}>
+        <Button disabled={!file || (chosen ? isAutosave(chosen) : true)} onClick={onNext}>
           Edit {chosen ? slotTitle(chosen) : 'this save'}
           <ArrowRight className="size-4" />
         </Button>
@@ -97,6 +100,7 @@ export function ChooseSave({
                         <span className="font-heading text-[17px] leading-tight font-semibold">{missionName(s)}</span>
                         {spare?.file === s.file && <Tag tone="select">Newest · your spare?</Tag>}
                         {auto && <Tag>Never edited</Tag>}
+                        {!auto && twinOf(s) && <Tag tone="ok">Same as {slotTitle(twinOf(s)!)}</Tag>}
                       </span>
                       <span className="text-[13px] text-muted-foreground">{slotTitle(s)}</span>
                     </span>
@@ -129,31 +133,22 @@ export function ChooseSave({
           </p>
         )}
 
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-          <label htmlFor="sure" className="glass flex cursor-pointer items-start gap-3 rounded-2xl p-4">
-            <Checkbox id="sure" checked={sure} onChange={setSure} />
-            <span className="text-[14.5px] leading-relaxed">
-              {chosen ? (
-                <>
-                  <strong className="font-medium">{slotTitle(chosen)}</strong> ({missionName(chosen)}, saved {fullTime(chosen.savedAt)}) is my spare. My real
-                  progress is in another save.
-                </>
-              ) : (
-                'This is a spare save I made for editing. My real progress is in another save.'
-              )}
-            </span>
-          </label>
-          <div className="glass flex items-start gap-3 rounded-2xl p-4 text-[13.5px] leading-relaxed text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" />
-            <span>
-              Goes back unchanged:{' '}
-              {slots
-                .filter((s) => s.file !== file)
-                .map((s) => slotTitle(s))
-                .join(', ') || 'none'}
-              . A backup of every save is already on this PC.
-            </span>
-          </div>
+        <div className="glass flex items-start gap-3 rounded-2xl p-4 text-[13.5px] leading-relaxed text-muted-foreground">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" />
+          <span>
+            {chosen && twinOf(chosen) && (
+              <>
+                <strong className="font-medium text-foreground">{slotTitle(twinOf(chosen)!)}</strong> is an identical copy, so it stays your playable
+                original.{' '}
+              </>
+            )}
+            Goes back unchanged:{' '}
+            {slots
+              .filter((s) => s.file !== file)
+              .map((s) => slotTitle(s))
+              .join(', ') || 'none'}
+            . A backup of every save is already on this PC.
+          </span>
         </div>
       </div>
     </Step>

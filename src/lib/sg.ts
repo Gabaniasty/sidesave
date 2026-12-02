@@ -175,6 +175,10 @@ const ERR: Record<string, string> = {
 };
 export const errorText = (code: string | undefined, detail?: string) => {
   const known = code && (ERR[code] ?? ERR['save_' + code]);
+  // The PS5 drops the connection when GarlicSaves' key service keeps it waiting too long (seen with
+  // download_failed / pair_failed after "Key service: no answer after 30 s").
+  if ((code === 'download_failed' || code === 'pair_failed' || code === 'upload_failed') && /ConnectionReset|10054|TimeoutError|timed out/i.test(detail ?? ''))
+    return 'Your PS5 stopped waiting because GarlicSaves’ key service was too slow to answer. GarlicSaves is busy right now, not your setup. Wait a minute or two, keep the PS5 on its home screen, and press Try again.';
   if (code === 'internal' || code === 'tool_failed') return `The engine hit an error it didn’t expect${detail ? `: ${detail}` : '.'}`;
   return known || (detail ? `Something went wrong (${code ?? 'error'}): ${detail}` : 'Something went wrong. Try again.');
 };

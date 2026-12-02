@@ -90,11 +90,11 @@ export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: P
           )}
         </AnimatePresence>
 
-        <Tabs.Root value={tab} onValueChange={setTab} className="flex min-w-0 flex-col gap-4">
-          <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 px-1 py-1">
+        <Tabs.Root value={tab} onValueChange={setTab} className="-mt-2 flex min-w-0 flex-col gap-2">
+          <div className="sticky top-0 z-20 -mx-6 flex items-center gap-2 bg-[linear-gradient(to_bottom,rgb(7_8_10/0.92)_60%,rgb(7_8_10/0))] px-6 pt-2 pb-4 sm:-mx-10 sm:px-10">
             <Tabs.List
               aria-label="What to change"
-              className="glass flex min-w-0 flex-1 gap-0.5 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none]"
+              className="glass flex min-w-0 flex-1 gap-0.5 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {NAV.map((t) => {
                 const active = tab === t.id;
@@ -105,7 +105,7 @@ export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: P
                     value={t.id}
                     title={t.label}
                     className={cn(
-                      'relative flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[13px] whitespace-nowrap transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+                      'relative flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[13px] whitespace-nowrap transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
                       active ? 'text-foreground' : 'text-muted-foreground',
                     )}
                   >
@@ -196,10 +196,11 @@ function ChangesButton({ draft, setDraft, target }: { draft: Draft; setDraft: (f
       <Popover.Trigger asChild>
         <button
           type="button"
-          className="glass flex h-11 shrink-0 items-center gap-2 rounded-2xl px-3.5 text-[13px] transition-colors hover:border-line-strong @6xl:hidden"
+          aria-label={`Changes (${n})`}
+          title="Changes"
+          className="glass flex h-11 shrink-0 items-center gap-2 rounded-2xl px-3 text-[13px] transition-colors hover:border-line-strong @6xl:hidden"
         >
           <ListTodo className="size-4 text-muted-foreground" />
-          Changes
           <span className={cn('tabular grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold', n ? 'bg-primary text-primary-foreground' : 'bg-white/[0.08] text-muted-foreground')}>
             {n}
           </span>

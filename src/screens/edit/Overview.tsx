@@ -410,7 +410,7 @@ function CharacterBody({ data, error, loading }: Loaded<World>) {
               <BarChart data={rows} barGap={4} barCategoryGap="28%" margin={{ top: 6, right: 4, bottom: 0, left: -28 }}>
                 <CartesianGrid vertical={false} stroke="rgb(255 255 255 / 0.06)" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: '#a9a69e', fontSize: 11.5 }} />
-                <YAxis domain={[0, top]} allowDecimals={false} tickCount={top + 1} tickLine={false} axisLine={false} tick={{ fill: '#a9a69e', fontSize: 11 }} />
+                <YAxis domain={[0, top]} allowDecimals={false} ticks={Array.from({ length: top + 1 }, (_, i) => i)} tickLine={false} axisLine={false} tick={{ fill: '#a9a69e', fontSize: 11 }} />
                 <ChartTip
                   cursor={{ fill: 'rgb(255 255 255 / 0.04)' }}
                   contentStyle={{ background: '#121318', border: '1px solid rgb(255 255 255 / 0.09)', borderRadius: 10, fontSize: 12 }}

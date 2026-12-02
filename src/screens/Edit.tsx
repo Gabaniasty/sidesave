@@ -3,6 +3,7 @@ import { ArrowRight, Car, Crosshair, Shirt, Trophy, User, Wallet, X } from 'luci
 import { motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Step } from '../components/layout';
+import { TabBoundary } from '../components/TabBoundary';
 import { Button, Panel, Switch } from '../components/ui';
 import { loadArt, type ArtMap } from '../lib/art';
 import { lines, type Draft } from '../lib/draft';
@@ -87,7 +88,9 @@ export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: P
                   transition={{ duration: 0.3 }}
                   className="glass rounded-2xl p-6 sm:p-7"
                 >
-                  <t.C slot={slot} draft={draft} setDraft={setDraft} safe={safe} art={art} />
+                  <TabBoundary name={t.label}>
+                    <t.C slot={slot} draft={draft} setDraft={setDraft} safe={safe} art={art} />
+                  </TabBoundary>
                 </motion.div>
               </Tabs.Content>
             ))}

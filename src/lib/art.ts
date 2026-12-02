@@ -32,6 +32,14 @@ export function vehiclePic(art: ArtMap | null, name?: string, model?: string): s
   return p ? `art/vehicles/${p[1]}` : null;
 }
 
+/** A vehicle's picture by the name the game shows (when no model id matches). */
+export function vehiclePicByLabel(art: ArtMap | null, label?: string): string | null {
+  if (!art || !label) return null;
+  const want = label.trim().toLowerCase();
+  const p = Object.values(art.vehicles).find((v) => v[0].trim().toLowerCase() === want);
+  return p ? `art/vehicles/${p[1]}` : null;
+}
+
 export function weaponPic(art: ArtMap | null, spec?: string, label?: string): string | null {
   if (!art) return null;
   let p = spec ? art.weapons[spec] : undefined;

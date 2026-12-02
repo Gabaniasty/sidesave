@@ -57,7 +57,8 @@ export function Money({ slot, draft, setDraft, safe }: TabProps) {
 function Row({ item, edit, onEdit }: { item: MoneyItem; edit?: number; onEdit: (v: number | undefined) => void }) {
   const [text, setText] = useState(edit != null ? edit.toLocaleString('en-US') : '');
   const max = item.max ?? Infinity;
-  const over = edit != null && edit > max;
+  const typed = parse(text);
+  const over = typed != null && typed > max;
   const set = (v: number | undefined) => {
     setText(v != null ? v.toLocaleString('en-US') : '');
     onEdit(v);
@@ -85,7 +86,7 @@ function Row({ item, edit, onEdit }: { item: MoneyItem; edit?: number; onEdit: (
             value={text}
             onChange={(e) => {
               setText(e.target.value);
-              onEdit(parse(e.target.value));
+              { const v = parse(e.target.value); onEdit(v != null ? Math.min(v, max) : v); }
             }}
             onBlur={() => edit != null && setText(edit.toLocaleString('en-US'))}
             className="tabular h-full min-w-0 flex-1 bg-transparent pl-1.5 font-mono text-[15px] outline-none"
@@ -96,7 +97,7 @@ function Row({ item, edit, onEdit }: { item: MoneyItem; edit?: number; onEdit: (
             </button>
           )}
         </div>
-        {over && <span className="text-[13px] text-warn">The engine writes at most {money(max)} here.</span>}
+        {over && <span className="text-[13px] text-warn">Capped at {money(max)}, the most this can hold. That amount is what gets saved.</span>}
         {item.max != null && (
           <button
             type="button"

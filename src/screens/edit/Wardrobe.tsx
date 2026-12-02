@@ -7,7 +7,7 @@ import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
 import { Chips, Loading, SearchBox, Section, Unavailable, WhoSwitch, type TabProps } from './common';
 
-type CatItem = { id: string; k: string; c: string; cat: string; tg: string[]; n: string; t?: string };
+type CatItem = { id: string; k: string; c?: string; cat?: string; tg?: string[]; n?: string; t?: string };
 type Catalog = { items: CatItem[]; itemMax: number };
 type Outfit = { id: string; name: string | null; number: number; state: 'add' | 'has' | 'slot_in_use' | null };
 type ItemsData = {
@@ -18,14 +18,27 @@ type ItemsData = {
 
 const LOOKS = new Set(['clothing', 'piercing', 'nail_polish', 'makeup', 'toenail_polish', 'grillz', 'hair', 'tattoo', 'phone_case', 'phone_tint', 'phone_wallpaper', 'phone_ringtone']);
 
-/** "garment_s01_tshirtcrewneck_fr1_004_027" → "Tshirtcrewneck 004 027" when the game gives no text. */
-const nice = (i: CatItem) =>
-  i.t ||
-  i.n
-    .replace(/^(garment|clothing|item)_/, '')
-    .replace(/_s\d+_|_fr\d+_/g, ' ')
-    .replace(/_/g, ' ')
-    .replace(/^\w/, (c) => c.toUpperCase());
+const KIND_NAME: Record<string, string> = {
+  clothing: 'Clothing', piercing: 'Piercing', nail_polish: 'Nail polish', makeup: 'Makeup', toenail_polish: 'Toenail polish',
+  grillz: 'Grillz', hair: 'Hairstyle', tattoo: 'Tattoo', phone_case: 'Phone case', phone_tint: 'Phone tint',
+  phone_wallpaper: 'Phone wallpaper', phone_ringtone: 'Ringtone',
+};
+
+/**
+ * The game's own text when it has one; else a readable form of the item's internal name
+ * ("garment_s01_tshirtcrewneck_fr1_004_027" → "Tshirtcrewneck 004 027"); else its kind and id.
+ * (1,872 of the catalogue's 4,873 items have no name at all, which used to crash this tab.)
+ */
+const nice = (i: CatItem) => {
+  if (i.t) return i.t;
+  if (i.n)
+    return i.n
+      .replace(/^(garment|clothing|item)_/, '')
+      .replace(/_s\d+_|_fr\d+_/g, ' ')
+      .replace(/_/g, ' ')
+      .replace(/^\w/, (c) => c.toUpperCase());
+  return `${KIND_NAME[i.k] ?? 'Item'} ${i.id}`;
+};
 
 const catName = (c: string) => (c ? c.charAt(0).toUpperCase() + c.slice(1).replace(/_/g, ' ') : 'Other');
 
@@ -41,17 +54,18 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
 
   const offered = useMemo(() => {
     if (!cat.data || !ch) return [];
-    const have = new Set(ch.have);
-    return cat.data.items.filter(
-      (i) => LOOKS.has(i.k) && i.c.includes(letter) && !have.has(i.id) && (!safe || (!i.tg.includes('edited') && !i.tg.includes('story'))),
-    );
+    const have = new Set(ch.have ?? []);
+    return cat.data.items.filter((i) => {
+      const tg = i.tg ?? [];
+      return LOOKS.has(i.k) && (i.c ?? 'LJ').includes(letter) && !have.has(i.id) && (!safe || (!tg.includes('edited') && !tg.includes('story')));
+    });
   }, [cat.data, ch, letter, safe]);
 
   if (cat.loading || mine.loading) return <Loading />;
   if (cat.error || mine.error || !cat.data || !mine.data) return <Unavailable why={cat.error || mine.error} />;
 
-  const groups = ['All', ...Array.from(new Set(offered.map((i) => i.cat))).sort()];
-  const list = offered.filter((i) => (group === 'All' || i.cat === group) && (!find || nice(i).toLowerCase().includes(find.toLowerCase())));
+  const groups = ['All', ...Array.from(new Set(offered.map((i) => i.cat ?? 'other'))).sort()];
+  const list = offered.filter((i) => (group === 'All' || (i.cat ?? 'other') === group) && (!find || nice(i).toLowerCase().includes(find.toLowerCase())));
   const key = (id: string) => `${who}:${id}`;
   const picked = Object.values(draft.items).filter((i) => i.owner === who).length;
   const room = cat.data.itemMax - (ch?.items ?? 0) - picked;
@@ -166,9 +180,9 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-[14px]">{nice(i)}</span>
                         <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
-                          {catName(i.cat)}
-                          {i.tg.includes('edition') && <Tag>Edition</Tag>}
-                          {i.tg.includes('edited') && <Tag tone="warn">May drop</Tag>}
+                          {catName(i.cat ?? '')}
+                          {i.tg?.includes('edition') && <Tag>Edition</Tag>}
+                          {i.tg?.includes('edited') && <Tag tone="warn">May drop</Tag>}
                         </span>
                       </span>
                       {on ? <Check className="size-4 text-select" strokeWidth={2.5} /> : <Plus className="size-4 text-muted-foreground" />}

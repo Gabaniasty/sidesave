@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
 import { Scene, TopBar } from './components/layout';
@@ -15,6 +15,8 @@ import { Pair } from './screens/Pair';
 import { Send } from './screens/Send';
 import { SignIn } from './screens/SignIn';
 import { Welcome } from './screens/Welcome';
+
+const DRAFTS_KEY = 'sidesave-drafts-v1';
 
 type Screen = 'welcome' | 'offline' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'done';
 const STEP_OF: Partial<Record<Screen, number>> = { connect: 0, signin: 1, pair: 2, copy: 3, choose: 4, edit: 5, send: 6, restore: 6 };
@@ -67,6 +69,30 @@ function Flow() {
   useEffect(() => {
     if (screen === 'offline' && !offline && state) resume();
   }, [screen, offline, state, resume]);
+
+  // Picks survive a crash, a restart or an update: kept on this PC per copied-saves session (selectionId),
+  // and brought back when the same session is open again.
+  const selectionId = state?.selectionId;
+  const loadedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectionId || loadedFor.current === selectionId) return;
+    loadedFor.current = selectionId;
+    try {
+      const saved = JSON.parse(localStorage.getItem(DRAFTS_KEY) ?? '{}')[selectionId];
+      if (saved?.drafts) setDrafts((now) => (Object.keys(now).length ? now : saved.drafts));
+      if (saved?.file) setFile((now) => now ?? saved.file);
+    } catch {
+      /* nothing saved, or storage unavailable */
+    }
+  }, [selectionId]);
+  useEffect(() => {
+    if (!selectionId || loadedFor.current !== selectionId) return;
+    try {
+      localStorage.setItem(DRAFTS_KEY, JSON.stringify({ [selectionId]: { file, drafts } }));
+    } catch {
+      /* storage full or unavailable: picks stay in memory */
+    }
+  }, [selectionId, file, drafts]);
 
   const slot = state?.slots.find((s) => s.file === file) ?? null;
   const draft = (file && drafts[file]) || emptyDraft();

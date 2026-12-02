@@ -25,9 +25,9 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
                 <span className="size-5 rounded-full border border-line-strong" />
               )}
               <span className={cn(now && 'font-medium')}>{stageText(s)}</span>
-              {now && job.progress && (
-                <span className="tabular ml-auto font-mono text-[12px] text-muted-foreground">
-                  {job.progress.files} / {job.progress.total}
+              {now && typeof job.progress?.files === 'number' && typeof job.progress?.total === 'number' && job.progress.total > 0 && (
+                <span className="tabular ml-auto text-[12.5px] text-muted-foreground">
+                  {Math.min(job.progress.files, job.progress.total)} of {job.progress.total} files
                 </span>
               )}
               {now && job.wait ? <span className="tabular ml-auto font-mono text-[12px] text-muted-foreground">{job.wait}s</span> : null}

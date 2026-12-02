@@ -13,14 +13,9 @@ try {
   $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
   $lines = @($Notes -split '\s*\|\s*' | Where-Object { $_.Trim() })
 
-  # The in-app changelog: newest first, one entry per version (replaced if this version is released again).
-  $logPath = Join-Path $root 'src\changelog.json'
-  $log = @()
-  if (Test-Path $logPath) { $log = @(Get-Content $logPath -Raw -Encoding UTF8 | ConvertFrom-Json) }
-  $entry = [pscustomobject]@{ version = $version; date = (Get-Date -Format 'yyyy-MM-dd'); notes = $lines }
-  $log = @($entry) + @($log | Where-Object { $_.version -ne $version })
-  $json = ConvertTo-Json -InputObject $log -Depth 5
-  [IO.File]::WriteAllText($logPath, $json + "`n", (New-Object Text.UTF8Encoding($false)))
+  # The in-app changelog (src/changelog.json), written by Node: PowerShell 5.1's JSON cmdlets nested old entries.
+  node (Join-Path $PSScriptRoot 'changelog.cjs') $version ($lines -join ' | ')
+  if ($LASTEXITCODE) { throw 'Could not write the changelog.' }
 
   npm run installer
   if ($LASTEXITCODE) { throw 'Build failed.' }

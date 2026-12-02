@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Gamepad2, LoaderCircle, PanelLeftClose, PanelLeftOpen, ScrollText } from 'lucide-react';
+import { AlertTriangle, Check, Gamepad2, LoaderCircle, PanelLeftClose, PanelLeftOpen, ScrollText, History } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -8,7 +8,7 @@ import { isDemo } from '../lib/sg';
 import type { StepId, StepInfo } from '../lib/steps';
 import { Credits } from './Credits';
 import { APP_NAME, Mark } from './layout';
-import { MusicControl } from './MusicToggle';
+import { Changelog } from './WhatsNew';
 import { UpdateButton } from './UpdateButton';
 
 const COLLAPSE_KEY = 'sidesave-sidebar-collapsed';
@@ -81,6 +81,7 @@ export function Sidebar({ steps, current, locked, onGo }: { steps: StepInfo[]; c
     }
   });
   const [credits, setCredits] = useState(false);
+  const [log, setLog] = useState(false);
   const collapsed = narrow || folded;
   const fold = () => {
     setFolded(!folded);
@@ -103,6 +104,7 @@ export function Sidebar({ steps, current, locked, onGo }: { steps: StepInfo[]; c
       aria-label="Sidesave"
     >
       <Credits open={credits} onClose={() => setCredits(false)} />
+      <Changelog open={log} onClose={() => setLog(false)} />
 
       <div className={cn('flex h-14 shrink-0 items-center gap-2.5', collapsed ? 'justify-center px-0' : 'px-4')}>
         <Mark className="shrink-0" />
@@ -244,7 +246,25 @@ export function Sidebar({ steps, current, locked, onGo }: { steps: StepInfo[]; c
           </div>
         </Tip>
 
-        <MusicControl collapsed={collapsed} />
+        <Tip show={collapsed} label="Changelog">
+          <button
+            type="button"
+            onClick={() => setLog(true)}
+            aria-label="Changelog"
+            className={cn(
+              'flex items-center gap-3 rounded-xl border border-line bg-white/[0.03] text-left transition-colors hover:border-line-strong hover:bg-white/[0.06]',
+              collapsed ? 'size-10 justify-center' : 'px-3 py-2.5',
+            )}
+          >
+            <History className="size-4 shrink-0 text-primary" />
+            {!collapsed && (
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[13px] font-medium">Changelog</span>
+                <span className="truncate text-[11.5px] text-muted-foreground">Every update and what it changed</span>
+              </span>
+            )}
+          </button>
+        </Tip>
 
         <div className={cn('flex items-center gap-2', collapsed ? 'flex-col' : 'flex-wrap justify-between pt-1')}>
           <Tip show={collapsed} label="Credits">

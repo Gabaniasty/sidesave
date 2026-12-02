@@ -1,41 +1,117 @@
 [
-    {
-        "version":  "0.1.15",
-        "date":  "2026-12-02",
-        "notes":  [
-                      "Copying saves no longer gets stuck on \u0027Preparing to transfer\u0027: when GarlicSaves\u0027 keys come too late after the power-button restart, the app reconnects to the waiting PS5 by itself (up to 3 times), with no power button and no restart",
-                      "New \u0027Reconnect to the waiting PS5\u0027 button picks up a copy where it stopped, for a PS5 left on \u0027Preparing to transfer\u0027"
-                  ]
-    },
-    {
-        "value":  [
-                      {
-                          "version":  "0.1.14",
-                          "date":  "2026-12-02",
-                          "notes":  [
-                                        "Copy screen: a live GarlicSaves status shows when their key service is slow, busy or limiting your sign-in, so you know before you start a copy"
-                                    ]
-                      },
-                      {
-                          "value":  [
-                                        {
-                                            "version":  "0.1.13",
-                                            "date":  "2026-12-02",
-                                            "notes":  [
-                                                          "If a copy stops after the power-button restart, the app now shows how to get the PS5 out of \u0027Preparing to transfer\u0027 (it\u0027s never changed by a copy)",
-                                                          "The key-service error no longer tells you to close GTA: it says plainly that GarlicSaves\u0027 key consoles were busy and to wait 2-3 minutes"
-                                                      ]
-                                        },
-                                        {
-                                            "value":  [
-                                                          "@{version=0.1.12; date=2026-12-02; notes=System.Object[]}"
-                                                      ],
-                                            "Count":  1
-                                        }
-                                    ],
-                          "Count":  2
-                      }
-                  ],
-        "Count":  2
-    }
+  {
+    "version": "0.1.16",
+    "date": "2026-12-02",
+    "notes": [
+      "Music is gone: no background track and no music player",
+      "New Changelog button in the sidebar: every Sidesave version and what it changed, who makes it, and which version you're on",
+      "Fixed the What's new list, which could miss older versions"
+    ]
+  },
+  {
+    "version": "0.1.15",
+    "date": "2026-12-02",
+    "notes": [
+      "Copying saves no longer gets stuck on 'Preparing to transfer': when GarlicSaves' keys come too late after the power-button restart, the app reconnects to the waiting PS5 by itself (up to 3 times), with no power button and no restart",
+      "New 'Reconnect to the waiting PS5' button picks up a copy where it stopped, for a PS5 left on 'Preparing to transfer'"
+    ]
+  },
+  {
+    "version": "0.1.14",
+    "date": "2026-12-02",
+    "notes": [
+      "Copy screen: a live GarlicSaves status shows when their key service is slow, busy or limiting your sign-in, so you know before you start a copy"
+    ]
+  },
+  {
+    "version": "0.1.13",
+    "date": "2026-12-02",
+    "notes": [
+      "If a copy stops after the power-button restart, the app now shows how to get the PS5 out of 'Preparing to transfer' (it's never changed by a copy)",
+      "The key-service error no longer tells you to close GTA: it says plainly that GarlicSaves' key consoles were busy and to wait 2-3 minutes"
+    ]
+  },
+  {
+    "version": "0.1.12",
+    "date": "2026-12-02",
+    "notes": [
+      "Copying saves: when GarlicSaves is busy or the PS5 drops the connection before the copy starts, the app now tries again by itself (twice, with a 20-second countdown you can stop)",
+      "'GarlicSaves can't be reached' no longer blames your internet: one missed check from a busy GarlicSaves now retries by itself",
+      "Clearer error: it now says whether GarlicSaves' key service was slow or the PS5 was busy, read from the engine's own log",
+      "New step: close GTA VI completely before copying, so the PS5 is on its home screen with nothing open"
+    ]
+  },
+  {
+    "version": "0.1.11",
+    "date": "2026-12-02",
+    "notes": [
+      "New dashboard look: a sidebar with every step's live status, a slim header and smooth transitions",
+      "Overview tab: real stats from your save (money, cars, properties, completion, trophies, outfit slots, strength levels, map) with charts",
+      "Experimental features switch (replaces safe mode): unlocks every edit the engine can do that isn't PS5-tested yet, clearly tagged, and remembered between launches",
+      "100% completion: one 'Max out everything' button, plus gang operations, optional tasks, WAiNK, underwater, cocaine flamingos, Kenton, animals and weapons (experimental where marked), with each checklist line showing where your picks take it",
+      "Trophies tab: all 55 trophies with your save's progress, one button sets every settable one, and what to play for the rest",
+      "Saved outfits: see all 11 slots (the ones your car trunk shows), remove any, replace a used slot, or clear all, and add any preset outfit for Lucia or Jason",
+      "Wardrobe: readable clothing names grouped by category",
+      "Garage: real pictures for 281 of 334 vehicles and a clean card for the rest",
+      "Play your own music: pick music files from your PC (kept for next time), or the built-in track, or off",
+      "New loading screens, skeleton loading in every tab, and a stage-by-stage progress bar for copying and sending",
+      "Every greyed-out option now says why and what to do; a 'How to fix it' card if saving fails; clearer PS5 transfer steps"
+    ]
+  },
+  {
+    "version": "0.1.10",
+    "date": "2026-12-02",
+    "notes": [
+      "New Teleport tab: jump to where any of your other saves stood, or type exact coordinates. New Advanced tab: every value in the save, editable within the engine's rules. Bank can go above the card limit with experimental extra stacks when safe mode is off."
+    ]
+  },
+  {
+    "version": "0.1.9",
+    "date": "2026-12-02",
+    "notes": [
+      "Fixes the Wardrobe tab going blank. A problem in one tab no longer wipes the editor, and your picks are kept even if the app closes or updates. Real pictures for the cars already in your garages, a Leonida number-plate editor, clearer garage text, every vehicle listed, money capped at the real maximum."
+    ]
+  },
+  {
+    "version": "0.1.8",
+    "date": "2026-12-02",
+    "notes": [
+      "Save picker: just click the save you want to edit (no tick box). Identical saves are marked 'Same as Save N'. Quieter safe-mode switch. Fixes 'Save ?' for slot 0."
+    ]
+  },
+  {
+    "version": "0.1.7",
+    "date": "2026-12-02",
+    "notes": [
+      "Real progress on every step: overall bar with percent, timer per step, files copied, and which save is being unlocked. New save picker: every save with its mission, slot, date and time, money. GarlicSaves check retries by itself. Clearer pairing and power-button steps."
+    ]
+  },
+  {
+    "version": "0.1.6",
+    "date": "2026-12-02",
+    "notes": [
+      "Shows the engine's details under any failed step (pairing, copying, sending). Clearer GarlicSaves sign-in steps. Faster status updates while something is running."
+    ]
+  },
+  {
+    "version": "0.1.5",
+    "date": "2026-12-02",
+    "notes": [
+      "New look: game scenes behind every step, frosted panels, animated step tracker, Lucia and Jason in the editor, background music with a mute button (top bar). Connect screen shows checks as pending while searching."
+    ]
+  },
+  {
+    "version": "0.1.4",
+    "date": "2026-12-02",
+    "notes": [
+      "Fixes the PS5 search hanging (Looking for your PS5... forever)."
+    ]
+  },
+  {
+    "version": "0.1.3",
+    "date": "2026-12-02",
+    "notes": [
+      "Network fix for finding the PS5, real error messages, engine log and in-app updates. Download **Sidesave-Setup-0.1.3.exe** to install."
+    ]
+  }
 ]

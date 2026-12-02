@@ -1,0 +1,271 @@
+/**
+ * Demo mode: answers the engine's API from made-up data, so the app can be tried and
+ * filmed without a PS5. Nothing here talks to a console or to GarlicSaves.
+ */
+import { loadArt } from './art';
+import type { Job, SgState, Slot } from './sg';
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+
+const SLOTS: Slot[] = [
+  { file: 'sdimg_sce_sdmemory', subtitle: '(Autosave) Story mission 14', size: 1_300_000, sizeLimit: 2_080_000, savedAt: ago(0.2), modified: false, changes: [],
+    items: [{ inv: 0, idx: 384, kind: 'bank', value: 412_880, max: 500_000 }, { inv: 0, idx: 390, kind: 'savings', value: 35_000, max: 2_000_000 }, { inv: 0, idx: 12, kind: 'cash', value: 6_420, max: 20_000 }, { inv: 1, idx: 15, kind: 'cash', value: 2_110, max: 20_000 }] },
+  { file: 'sdimg_SAVEDATASARC0001', subtitle: 'Story mission 14', size: 1_290_000, sizeLimit: null, savedAt: ago(2), modified: false, changes: [],
+    items: [{ inv: 0, idx: 384, kind: 'bank', value: 398_100, max: 500_000 }, { inv: 0, idx: 390, kind: 'savings', value: 35_000, max: 2_000_000 }, { inv: 0, idx: 12, kind: 'cash', value: 3_900, max: 20_000 }, { inv: 1, idx: 15, kind: 'cash', value: 1_650, max: 20_000 }] },
+  { file: 'sdimg_SAVEDATASARC0002', subtitle: 'Story mission 14', size: 1_300_000, sizeLimit: null, savedAt: ago(0.1), modified: false, changes: [],
+    items: [{ inv: 0, idx: 384, kind: 'bank', value: 412_880, max: 500_000 }, { inv: 0, idx: 390, kind: 'savings', value: 35_000, max: 2_000_000 }, { inv: 0, idx: 12, kind: 'cash', value: 6_420, max: 20_000 }, { inv: 1, idx: 15, kind: 'cash', value: 2_110, max: 20_000 }] },
+  { file: 'sdimg_SAVEDATASARC0003', subtitle: 'Story mission 6', size: 980_000, sizeLimit: null, savedAt: ago(80), modified: false, changes: [],
+    items: [{ inv: 0, idx: 384, kind: 'bank', value: 88_250, max: 100_000 }, { inv: 0, idx: 12, kind: 'cash', value: 1_210, max: 20_000 }] },
+];
+
+const S: SgState = {
+  console: null,
+  paired: false,
+  network: null,
+  hasSession: false,
+  readyToUpload: false,
+  selectionId: 'demo-1',
+  slots: [],
+  job: null,
+  fileCount: 0,
+  version: 'demo',
+  garlic: { signedIn: false, signin: { status: 'idle', code: null, link: null, expiresIn: null, error: null } },
+  backupReady: true,
+};
+
+let jobId = 0;
+function runJob(kind: string, steps: [string, number, boolean?][], onDone?: () => void) {
+  const job: Job = { id: ++jobId, kind, status: 'running', stage: steps[0][0], progress: null };
+  S.job = job;
+  void (async () => {
+    for (const [stage, ms, counted] of steps) {
+      if (S.job !== job) return;
+      job.stage = stage;
+      job.needPower = stage === 'need_power';
+      if (counted) {
+        for (let i = 1; i <= 5; i++) {
+          job.progress = { files: i, total: 5 };
+          await wait(ms / 5);
+        }
+        job.progress = null;
+      } else await wait(ms);
+    }
+    if (S.job !== job) return;
+    job.status = 'done';
+    onDone?.();
+  })();
+}
+
+const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+
+export async function fakeApi(path: string, body?: any): Promise<unknown> {
+  await wait(120);
+  const [p, qs] = path.split('?');
+  const file = new URLSearchParams(qs).get('file') ?? '';
+
+  switch (p) {
+    case '/api/state':
+      return clone(S);
+    case '/api/network':
+      S.network = { ok: true };
+      return clone(S);
+    case '/api/discover':
+      await wait(1200);
+      return { consoles: [{ host: '192.168.1.42', name: 'PS5', hostId: 'A1B2C3D4E5F6', firmware: '14230000' }] };
+    case '/api/console':
+      S.console = { host: body.host, name: 'PS5', hostId: 'A1B2C3D4E5F6', firmware: '14230000', sameSubnet: true };
+      S.network = { ok: true };
+      return clone(S);
+    case '/api/signin':
+      S.garlic!.signin = { status: 'waiting', code: 'K7Q4MX', link: 'https://example.invalid/garlicsaves-sign-in', expiresIn: 600, error: null };
+      setTimeout(() => {
+        S.garlic!.signedIn = true;
+        S.garlic!.username = 'demo-player';
+        S.garlic!.signin = { status: 'idle', code: null, link: null, expiresIn: null, error: null };
+      }, 4500);
+      return clone(S.garlic);
+    case '/api/signin/cancel':
+      S.garlic!.signin.status = 'idle';
+      return clone(S.garlic);
+    case '/api/pair':
+      runJob('pair', [['pair_waiting_console', 3500], ['pair_reading', 900], ['paired', 300]], () => (S.paired = true));
+      return clone(S);
+    case '/api/download':
+      runJob('download', [['connecting', 1000], ['need_power', 3500], ['reading_list', 800], ['downloading', 2000, true], ['decrypting', 1500], ['ready', 300]], () => {
+        S.slots = clone(SLOTS);
+        S.hasSession = true;
+        S.fileCount = 11;
+      });
+      return clone(S);
+    case '/api/patch': {
+      const slot = S.slots.find((s) => s.file === body.slot);
+      runJob('patch', [['patching', 1200], ['encrypting', 1500], ['importing', 600], ['ready_to_upload', 200]], () => {
+        if (slot) {
+          slot.modified = true;
+          slot.changes = summarise(body);
+        }
+        S.readyToUpload = true;
+      });
+      return clone(S);
+    }
+    case '/api/upload':
+      runJob('upload', [['preparing', 900], ['waiting_console', 3500], ['console_connected', 800], ['transferring', 2000, true], ['uploaded', 200]], () => (S.readyToUpload = false));
+      return clone(S);
+    case '/api/restore':
+      for (const s of S.slots) {
+        s.modified = false;
+        s.changes = [];
+      }
+      S.readyToUpload = true;
+      return clone(S);
+    case '/api/cancel':
+      S.job = null;
+      return clone(S);
+    case '/api/slot':
+      return fakeSlot();
+    case '/api/garage':
+      return fakeGarage(file);
+    case '/api/items/catalog':
+      return FAKE_CATALOG;
+    case '/api/items':
+      return fakeItems();
+    case '/api/world':
+      return FAKE_WORLD;
+    case '/api/completion':
+      return FAKE_COMPLETION;
+    case '/api/preview':
+      return { ok: true, overall: { percent: 100 }, lines: [] };
+  }
+  throw Object.assign(new Error('not_in_demo'), { code: 'not_in_demo' });
+}
+
+function summarise(body: any) {
+  const out: Slot['changes'] = [];
+  for (const m of body.money ?? []) out.push({ kind: 'money', label: 'Money', from: m.value, to: m.newValue });
+  for (const a of body.garage?.add ?? []) out.push({ kind: 'garage', label: 'Car added', from: '', to: a.model });
+  for (const i of body.items?.add ?? []) out.push({ kind: 'items', label: 'Item added', from: '', to: i.item });
+  if (body.world && Object.keys(body.world).length) out.push({ kind: 'world', label: 'Character', from: '', to: 'changed' });
+  if (body.completion && Object.keys(body.completion).length) out.push({ kind: 'completion', label: 'Completion', from: '', to: 'changed' });
+  return out;
+}
+
+// ---------------------------------------------------------------- fake data
+
+async function fakeSlot() {
+  const art = await loadArt();
+  const guns = Object.entries(art.weapons).slice(0, 24).map(([name, p], i) => ({ id: (0x5ea6e528 + i).toString(16), name, label: p[0], kind: name.split('_')[1] ?? 'weapon', rows: 3 }));
+  const ch = (key: string, name: string, owned: number) => ({ key, name, problem: null, items: 1060, itemsFree: 3000, owned: guns.slice(0, owned), offered: guns.slice(owned), left: [], experimental: [], copyable: [] });
+  return {
+    guns: { characters: [ch('lucia', 'Lucia', 5), ch('jason', 'Jason', 3)], itemMax: 4422 },
+    consumables: {
+      characters: ['lucia', 'jason'].map((key) => ({ key, name: key === 'lucia' ? 'Lucia' : 'Jason', problem: null, consumables: [
+        { id: '11b52f05', key: 'adrenaline', label: 'Adrenaline', value: 1, max: 3, state: 'raise' },
+        { id: '2d06662e', key: 'zombix', label: 'Zombix', value: 0, max: 5, state: 'add' },
+        { id: '3c9c3511', key: 'cigarettes', label: 'Cigarettes', value: 12, max: 40, state: 'raise' },
+        { id: '2c9435b6', key: 'cigars', label: 'Macizo Cigar', value: 3, max: 3, state: 'full' },
+      ] })),
+    },
+    ammo: [
+      { inv: 0, idx: 120, type: 'rifle', label: 'Assault rifle ammo', value: 84, full: 300, max: 300 },
+      { inv: 0, idx: 121, type: 'pistol', label: 'Pistol ammo', value: 40, full: 250, max: 250 },
+      { inv: 1, idx: 140, type: 'shotgun', label: 'Shotgun ammo', value: 12, full: 80, max: 80 },
+    ],
+  };
+}
+
+async function fakeGarage(file: string) {
+  const art = await loadArt();
+  const all = Object.entries(art.vehicles);
+  const classes = ['Sports', 'Super', 'Muscle', 'Sedan', 'SUV', 'Off-road', 'Motorcycle', 'Aircraft', 'Boat'];
+  const catalogue = all.map(([model, p], i) => {
+    const cls = /police|swat|army|tank|rhino|heli|jet|boat|tow/i.test(p[0]) ? 'Special' : classes[i % 7];
+    return { model, name: model, label: p[0], class: cls, tag: cls === 'Special' ? 'garage_unseen' : 'garage_seen', seen: i % 3 === 0, edition: false, owned: i < 3, donor: i % 2 === 0 ? { source: 'demo' } : null };
+  });
+  const owned = catalogue.slice(0, 3);
+  return {
+    vehicles: owned.map((c, i) => ({ model: c.model, label: c.label, where: 'garage', property: 'g1', spot: i, spotId: `g1:${i}`, record: 'game', key: `k${i}`, plate: i === 0 ? 'EN4  76T' : null, plateEdit: i === 0, plateWhy: i === 0 ? null : 'not_parked' })),
+    spots: Array.from({ length: 10 }, (_, i) => ({ id: `g1:${i}`, property: 'g1', label: 'Little Havana garage', garage: 'garage_10', ambient: false, index: i, free: i >= 3, experimental: false })),
+    freeSpots: 7,
+    properties: [
+      { id: 'g1', kind: 'garage', label: 'Little Havana garage', name: 'garage_10', owned: true, experimental: false, garages: 1 },
+      { id: 'g2', kind: 'garage', label: 'Downtown garage', name: 'garage_06', owned: false, experimental: false, garages: 1 },
+      { id: 'g3', kind: 'garage', label: 'Port garage', name: 'garage_04', owned: false, experimental: false, garages: 1 },
+    ],
+    catalogue,
+    maxVehicles: 40,
+    sizeLimit: file === 'sdimg_sce_sdmemory' ? 2_080_000 : null,
+    problem: null,
+  };
+}
+
+const GARMENTS: [string, string, string, 'L' | 'J' | 'LJ', string[]][] = [
+  ['a1000001', 'tops', 'Linen shirt', 'J', ['game']],
+  ['a1000002', 'tops', 'Silk blouse', 'L', ['game']],
+  ['a1000003', 'tops', 'Track jacket', 'LJ', ['game']],
+  ['a1000004', 'tops', 'Cocktail dress', 'L', ['game']],
+  ['a1000005', 'bottoms', 'Cargo shorts', 'J', ['game']],
+  ['a1000006', 'bottoms', 'Denim jeans', 'L', ['game']],
+  ['a1000007', 'shoes', 'High tops', 'LJ', ['game']],
+  ['a1000008', 'shoes', 'Boat shoes', 'J', ['edited']],
+  ['a1000009', 'hats', 'Bucket hat', 'LJ', ['game']],
+  ['a1000010', 'glasses', 'Aviators', 'LJ', ['game']],
+  ['a1000011', 'jewelry', 'Gold chain', 'LJ', ['game', 'edition']],
+  ['a1000012', 'tops', 'Story jacket', 'J', ['game', 'story']],
+];
+const FAKE_CATALOG = {
+  tags: { game: 'seen in a game-written save', edited: 'only seen in edited saves', edition: 'edition or bonus item', story: 'story item' },
+  items: GARMENTS.map(([id, cat, t, c, tg]) => ({ id, k: 'clothing', l: 4, c, s: 'x', cat, tg, n: 'garment_' + t.toLowerCase().replace(/\W+/g, '_'), t })),
+  guns: {},
+  itemLimit: 4095,
+  itemMax: 4422,
+};
+const OUTFITS = {
+  lucia: ['Dirt Bike', 'Diver', 'Jumpsuit', 'Waitress', 'Police', 'Officer XXX'],
+  jason: ['Dirt Bike', 'Football', 'Mascot', 'SWAT', 'Diver', 'Police', 'Costume Party'],
+};
+function fakeItems() {
+  const ch = (key: 'lucia' | 'jason', name: string) => ({ key, name, problem: null, items: 247, have: key === 'lucia' ? ['a1000002'] : ['a1000001'] });
+  const oc = (key: 'lucia' | 'jason', name: string) => ({
+    key, name, problem: null, free: 10, inUse: 1,
+    outfits: OUTFITS[key].map((n, i) => ({ id: `${key[0]}-${i}`, name: n, number: i + 1, slot: `s${i}`, src: 'both', state: i === 0 && key === 'jason' ? 'has' : 'add', garments: [] })),
+  });
+  return { characters: [ch('lucia', 'Lucia'), ch('jason', 'Jason')], outfits: { characters: [oc('lucia', 'Lucia'), oc('jason', 'Jason')] }, errors: {} };
+}
+
+const FAKE_WORLD = {
+  clock: { hour: 14, minute: 20 },
+  health: 180,
+  healthMax: 250,
+  armour: 40,
+  armourMax: 150,
+  levels: { max: null, problem: null, characters: [
+    { key: 'lucia', name: 'Lucia', levels: { muscle: { value: 1, stat: 1, max: 4 }, cardio: { value: 2, stat: 2, max: 3 }, focus: { value: 0, stat: 0, max: 3 } } },
+    { key: 'jason', name: 'Jason', levels: { muscle: { value: 2, stat: 2, max: 4 }, cardio: { value: 0, stat: 0, max: 3 }, focus: { value: 1, stat: 1, max: 3 } } },
+  ] },
+  growth: { max: 100, problem: null, characters: ['lucia', 'jason'].map((key) => ({ key, name: key === 'lucia' ? 'Lucia' : 'Jason', capacities: {
+    healthmax: { value: 62, label: 'Health', max: 100, consistent: true },
+    staminamax: { value: 48, label: 'Stamina', max: 100, consistent: true },
+    meleestaminamax: { value: 35, label: 'Melee stamina', max: 100, consistent: true },
+    specialabilitymax: { value: 50, label: 'Focus', max: 100, consistent: true },
+  } })) },
+  player: { skillMin: 1, skillMax: 99, characters: ['lucia', 'jason'].map((key) => ({ key, name: key === 'lucia' ? 'Lucia' : 'Jason', meter: 40, skills: [12, 30, 8, 22, 5, 40, 18, 9], profile: -25, attributesProblem: null })) },
+  fog: { regions: { named: 20, cells: 310 }, mapTotal: 889, missing: 559, problem: null },
+  errors: {},
+};
+
+const FAKE_COMPLETION = {
+  checklist: {
+    overall: { percent: 38.4 },
+    lines: [
+      ['story', 'Story', 41, 100], ['optional', 'Optional tasks', 22, 100], ['bankjobs', 'Bank jobs', 3, 22], ['stickups', 'Stick ups', 10, 72],
+      ['shootingranges', 'Shooting ranges', 9, 42], ['races', 'Races', 4, 30], ['stunts', 'Stunt jumps', 12, 50], ['vehicles', 'Vehicle compendium', 40, 230],
+      ['cardsets', 'Collectible cards', 6, 24], ['hoops', 'Hoops', 2, 20],
+    ].map(([key, label, value, of]) => ({ key, label, section: 'Main', value, of, percent: Math.round(((value as number) / (of as number)) * 100), done: value === of })),
+  },
+  robberies: { lines: [] },
+  activities2: { lines: [{ key: 'shootingranges', confidence: 'verified' }, { key: 'races', confidence: 'inferred' }] },
+  collectibles: { categories: [{ key: 'cards' }, { key: 'magazines' }] },
+  cheats: { cheats: Array.from({ length: 62 }, (_, i) => ({ id: i.toString(16).padStart(8, '0'), name: `Cheat ${i + 1}`, unlocked: i < 4 })), unlocked: 4, storyFlag: { set: false } },
+  errors: {},
+};

@@ -1,0 +1,148 @@
+import * as Tabs from '@radix-ui/react-tabs';
+import { ArrowRight, Car, Crosshair, Shirt, Trophy, User, Wallet, X } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Step } from '../components/layout';
+import { Button, Panel, Switch } from '../components/ui';
+import { loadArt, type ArtMap } from '../lib/art';
+import { lines, type Draft } from '../lib/draft';
+import { missionName, slotTitle, type Slot } from '../lib/sg';
+import { Character } from './edit/Character';
+import { Completion } from './edit/Completion';
+import { Garage } from './edit/Garage';
+import { Money } from './edit/Money';
+import { Wardrobe } from './edit/Wardrobe';
+import { Weapons } from './edit/Weapons';
+
+type Props = {
+  slot: Slot;
+  draft: Draft;
+  setDraft: (fn: (d: Draft) => Draft) => void;
+  safe: boolean;
+  setSafe: (v: boolean) => void;
+  onBack: () => void;
+  onNext: () => void;
+};
+
+const TABS = [
+  { id: 'money', label: 'Money', icon: Wallet, C: Money },
+  { id: 'garage', label: 'Garage', icon: Car, C: Garage },
+  { id: 'wardrobe', label: 'Wardrobe', icon: Shirt, C: Wardrobe },
+  { id: 'weapons', label: 'Weapons', icon: Crosshair, C: Weapons },
+  { id: 'character', label: 'Character', icon: User, C: Character },
+  { id: 'completion', label: 'Completion', icon: Trophy, C: Completion },
+] as const;
+
+export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: Props) {
+  const [art, setArt] = useState<ArtMap | null>(null);
+  useEffect(() => {
+    void loadArt().then(setArt);
+  }, []);
+  const all = lines(draft);
+
+  return (
+    <Step
+      wide
+      title="Make changes"
+      onBack={onBack}
+      footerNote={`Editing ${slotTitle(slot)} only. Every other save goes back as it was.`}
+      primary={
+        <Button disabled={all.length === 0} onClick={onNext}>
+          Review and send
+          {all.length > 0 && <span className="tabular -ml-0.5 opacity-60">({all.length})</span>}
+          <ArrowRight className="size-4" />
+        </Button>
+      }
+    >
+      <div className="-mt-2 flex flex-col gap-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="text-[15px] text-muted">
+            <span className="text-ink">{slotTitle(slot)}</span> · {missionName(slot)}
+          </p>
+          <label htmlFor="safe-mode" className="flex cursor-pointer items-center gap-3 text-[14px]">
+            <span className="flex flex-col items-end">
+              <span className="font-medium">Safe mode</span>
+              <span className="text-[12px] text-muted">Hides what hasn't been tested on a PS5</span>
+            </span>
+            <Switch id="safe-mode" checked={safe} onChange={setSafe} />
+          </label>
+        </div>
+
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <Tabs.Root defaultValue="money" className="flex min-w-0 flex-col gap-8">
+            <Tabs.List aria-label="What to change" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
+              {TABS.map((t) => (
+                <TabTrigger key={t.id} value={t.id} icon={<t.icon className="size-4" />}>
+                  {t.label}
+                </TabTrigger>
+              ))}
+            </Tabs.List>
+            {TABS.map((t) => (
+              <Tabs.Content key={t.id} value={t.id} className="outline-none">
+                <t.C slot={slot} draft={draft} setDraft={setDraft} safe={safe} art={art} />
+              </Tabs.Content>
+            ))}
+          </Tabs.Root>
+          <Changes draft={draft} setDraft={setDraft} target={slotTitle(slot)} />
+        </div>
+      </div>
+    </Step>
+  );
+}
+
+function TabTrigger({ value, icon, children }: { value: string; icon: ReactNode; children: ReactNode }) {
+  return (
+    <Tabs.Trigger
+      value={value}
+      className="-mb-px flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-[14px] text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-select data-[state=active]:border-ink data-[state=active]:text-ink"
+    >
+      {icon}
+      {children}
+    </Tabs.Trigger>
+  );
+}
+
+function Changes({ draft, setDraft, target }: { draft: Draft; setDraft: (fn: (d: Draft) => Draft) => void; target: string }) {
+  const all = lines(draft);
+  const groups = Array.from(new Set(all.map((l) => l.group)));
+  return (
+    <aside className="lg:sticky lg:top-0 lg:self-start">
+      <Panel className="flex flex-col">
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+          <span className="text-[14px] font-medium">Changes</span>
+          <span className="text-[13px] text-muted">→ {target}</span>
+        </div>
+        {all.length === 0 ? (
+          <p className="px-5 py-8 text-[14px] leading-relaxed text-muted">Nothing yet. Pick something and it shows up here.</p>
+        ) : (
+          <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto py-3">
+            {groups.map((g) => (
+              <div key={g} className="flex flex-col">
+                <span className="px-5 pb-1 text-[11px] font-medium tracking-[0.06em] text-muted uppercase">{g}</span>
+                <ul>
+                  {all
+                    .filter((l) => l.group === g)
+                    .map((l, i) => (
+                      <li key={l.label + i} className="group flex items-center gap-3 px-5 py-1.5">
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-[13px] text-muted">{l.label}</span>
+                          <span className="tabular truncate text-[14px]">{l.value}</span>
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${l.label}`}
+                          onClick={() => setDraft(l.remove)}
+                          className="grid size-7 place-items-center rounded-md text-muted opacity-60 transition-opacity group-hover:opacity-100 hover:bg-subtle hover:text-ink focus-visible:opacity-100"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+    </aside>
+  );
+}

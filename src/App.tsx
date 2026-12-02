@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Progress, TopBar } from './components/layout';
+import { emptyDraft, type Draft } from './lib/draft';
+import { EngineProvider, useEngine } from './lib/engine';
+import { enterDemo, isDemo } from './lib/sg';
+import { ChooseSave } from './screens/ChooseSave';
+import { Connect } from './screens/Connect';
+import { CopySaves } from './screens/CopySaves';
+import { Done } from './screens/Done';
+import { Edit } from './screens/Edit';
+import { Offline } from './screens/Offline';
+import { Pair } from './screens/Pair';
+import { Send } from './screens/Send';
+import { SignIn } from './screens/SignIn';
+import { Welcome } from './screens/Welcome';
+
+type Screen = 'welcome' | 'offline' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'done';
+const STEP_OF: Partial<Record<Screen, number>> = { connect: 0, signin: 1, pair: 2, copy: 3, choose: 4, edit: 5, send: 6, restore: 6 };
+
+export function App() {
+  return (
+    <EngineProvider>
+      <Flow />
+    </EngineProvider>
+  );
+}
+
+function Flow() {
+  const { state, offline, refresh } = useEngine();
+  const [screen, setScreen] = useState<Screen>('welcome');
+  const [file, setFile] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [safe, setSafe] = useState(true);
+  const [restored, setRestored] = useState(false);
+
+  /** The first step that isn't done yet. */
+  const resume = useCallback(() => {
+    if (offline && !isDemo()) return setScreen('offline');
+    if (!state?.console) return setScreen('connect');
+    if (state.garlic && !state.garlic.signedIn) return setScreen('signin');
+    if (!state.paired) return setScreen('pair');
+    if (!state.hasSession) return setScreen('copy');
+    setScreen('choose');
+  }, [offline, state]);
+
+  // Leave the "start the engine" screen by itself once the engine answers.
+  useEffect(() => {
+    if (screen === 'offline' && !offline && state) resume();
+  }, [screen, offline, state, resume]);
+
+  const slot = state?.slots.find((s) => s.file === file) ?? null;
+  const draft = (file && drafts[file]) || emptyDraft();
+  const setDraft = useCallback(
+    (fn: (d: Draft) => Draft) => file && setDrafts((all) => ({ ...all, [file]: fn(all[file] ?? emptyDraft()) })),
+    [file],
+  );
+
+  const step = STEP_OF[screen];
+
+  return (
+    <div className="flex h-full flex-col">
+      <TopBar />
+      {step !== undefined && <Progress step={step} />}
+
+      {screen === 'welcome' && <Welcome onStart={resume} />}
+      {screen === 'offline' && (
+        <Offline
+          onBack={() => setScreen('welcome')}
+          onDemo={() => {
+            enterDemo();
+            void refresh().then(() => setScreen('connect'));
+          }}
+        />
+      )}
+      {screen === 'connect' && <Connect onBack={() => setScreen('welcome')} onNext={() => setScreen(state?.garlic?.signedIn ? 'pair' : 'signin')} />}
+      {screen === 'signin' && <SignIn onBack={() => setScreen('connect')} onNext={() => setScreen(state?.paired ? 'copy' : 'pair')} />}
+      {screen === 'pair' && <Pair onBack={() => setScreen('signin')} onNext={() => setScreen('copy')} />}
+      {screen === 'copy' && <CopySaves onBack={() => setScreen('pair')} onNext={() => setScreen('choose')} />}
+      {screen === 'choose' && <ChooseSave file={file} onFile={setFile} onBack={() => setScreen('copy')} onNext={() => setScreen('edit')} />}
+      {screen === 'edit' && slot && (
+        <Edit slot={slot} draft={draft} setDraft={setDraft} safe={safe} setSafe={setSafe} onBack={() => setScreen('choose')} onNext={() => setScreen('send')} />
+      )}
+      {(screen === 'send' || screen === 'restore') && slot && (
+        <Send
+          key={screen}
+          mode={screen === 'send' ? 'edits' : 'restore'}
+          slot={slot}
+          draft={draft}
+          onBack={() => setScreen(screen === 'send' ? 'edit' : 'done')}
+          onDone={() => {
+            setRestored(screen === 'restore');
+            setScreen('done');
+          }}
+        />
+      )}
+      {screen === 'done' && slot && (
+        <Done slot={slot} restored={restored} onMore={() => setScreen('edit')} onRestore={() => setScreen('restore')} />
+      )}
+    </div>
+  );
+}

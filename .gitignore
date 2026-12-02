@@ -1,0 +1,8 @@
+node_modules
+dist
+runtime
+build
+release
+public/art
+.claude/
+*.log

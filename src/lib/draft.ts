@@ -1,0 +1,183 @@
+/**
+ * The changes a player has picked for one save, kept on this side until they press
+ * Save. toPatch() turns them into the body of the engine's POST /api/patch.
+ */
+import { isAutosave, type Slot } from './sg';
+
+export type Who = 'lucia' | 'jason';
+export const WHO: Who[] = ['lucia', 'jason'];
+export const whoName = (w: Who) => (w === 'lucia' ? 'Lucia' : 'Jason');
+export const invOf = (w: Who) => (w === 'lucia' ? 0 : 1);
+
+export type ValueEdit = { inv: number; idx: number; value: number; newValue: number; label: string };
+
+export type LevelKey = 'muscle' | 'cardio' | 'focus';
+export type GrowthKey = 'healthmax' | 'staminamax' | 'meleestaminamax' | 'specialabilitymax';
+
+export type WorldEdit = {
+  time?: { hour: number; minute: number };
+  health?: number;
+  armour?: 'full';
+  fog?: 'known';
+  levels?: Partial<Record<Who, Partial<Record<LevelKey, number>>>>;
+  growth?: Partial<Record<Who, Partial<Record<GrowthKey, number>>>>;
+  lucia?: { skills?: number; meter?: 'full' };
+  jason?: { skills?: number; meter?: 'full' };
+};
+
+export type Draft = {
+  money: Record<string, ValueEdit>;
+  ammo: Record<string, ValueEdit>;
+  guns: Partial<Record<Who, { ids: string[]; labels: string[] }>>;
+  consumables: Partial<Record<Who, boolean>>;
+  items: Record<string, { owner: Who; item: string; label: string }>;
+  outfits: Partial<Record<Who, { ids: string[]; labels: string[] }>>;
+  garageAdd: { model: string; label: string }[];
+  garageGive: { id: string; label: string }[];
+  plates: Record<string, { key: string; from: string; to: string; label: string }>;
+  world: WorldEdit;
+  completion: Record<string, unknown>;
+  completionLabels: Record<string, string>;
+};
+
+export const emptyDraft = (): Draft => ({
+  money: {},
+  ammo: {},
+  guns: {},
+  consumables: {},
+  items: {},
+  outfits: {},
+  garageAdd: [],
+  garageGive: [],
+  plates: {},
+  world: {},
+  completion: {},
+  completionLabels: {},
+});
+
+const strip = (e: ValueEdit) => ({ inv: e.inv, idx: e.idx, value: e.value, newValue: e.newValue });
+
+export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
+  const body: Record<string, unknown> = { slot: slot.file, ...(selectionId ? { selectionId } : {}) };
+  body.money = Object.values(d.money).map(strip);
+  body.ammo = Object.values(d.ammo).map(strip);
+  body.stats = [];
+  body.raw = [];
+  body.world = d.world;
+  body.completion = d.completion;
+  const guns = Object.fromEntries(Object.entries(d.guns).filter(([, v]) => v && v.ids.length).map(([k, v]) => [k, v!.ids]));
+  body.guns = guns;
+  const cons = Object.fromEntries(Object.entries(d.consumables).filter(([, v]) => v).map(([k]) => [k, 'all']));
+  if (Object.keys(cons).length) body.consumables = cons;
+  const items = Object.values(d.items).map(({ owner, item }) => ({ owner, item }));
+  if (items.length) body.items = { add: items };
+  const outfits = Object.fromEntries(Object.entries(d.outfits).filter(([, v]) => v && v.ids.length).map(([k, v]) => [k, v!.ids]));
+  if (Object.keys(outfits).length) body.outfits = outfits;
+  if (d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length) {
+    body.garage = {
+      add: d.garageAdd.map((a) => ({ model: a.model })),
+      ...(d.garageGive.length ? { properties: { give: d.garageGive.map((g) => g.id), ledger: true } } : {}),
+      ...(Object.keys(d.plates).length ? { plates: Object.values(d.plates).map(({ key, from, to }) => ({ key, from, to })) } : {}),
+      experimental: false,
+      ...(isAutosave(slot) ? { autosave: true } : {}),
+    };
+  }
+  return body;
+}
+
+export type Line = { group: string; label: string; value: string; remove: (d: Draft) => Draft };
+
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+export const money = (n: number | undefined | null) => (n == null ? '—' : usd.format(n));
+
+const LEVEL_NAME: Record<LevelKey, string> = { muscle: 'Strength', cardio: 'Cardio', focus: 'Focus' };
+export const levelName = (k: LevelKey) => LEVEL_NAME[k];
+
+/** One readable line per change, each able to undo itself. */
+export function lines(d: Draft): Line[] {
+  const out: Line[] = [];
+  for (const [k, e] of Object.entries(d.money))
+    out.push({ group: 'Money', label: e.label, value: money(e.newValue), remove: (x) => ({ ...x, money: omit(x.money, k) }) });
+  for (const [k, e] of Object.entries(d.ammo))
+    out.push({ group: 'Ammo', label: e.label, value: `${e.newValue}`, remove: (x) => ({ ...x, ammo: omit(x.ammo, k) }) });
+  for (const w of WHO) {
+    const g = d.guns[w];
+    if (g?.ids.length)
+      out.push({ group: 'Weapons', label: `${whoName(w)} · guns`, value: `+${g.ids.length}`, remove: (x) => ({ ...x, guns: { ...x.guns, [w]: undefined } }) });
+    if (d.consumables[w])
+      out.push({ group: 'Weapons', label: `${whoName(w)} · consumables`, value: 'Fill up', remove: (x) => ({ ...x, consumables: { ...x.consumables, [w]: false } }) });
+    const o = d.outfits[w];
+    if (o?.ids.length)
+      out.push({ group: 'Wardrobe', label: `${whoName(w)} · saved outfits`, value: o.labels.join(', '), remove: (x) => ({ ...x, outfits: { ...x.outfits, [w]: undefined } }) });
+  }
+  const itemCount: Partial<Record<Who, number>> = {};
+  for (const i of Object.values(d.items)) itemCount[i.owner] = (itemCount[i.owner] ?? 0) + 1;
+  for (const w of WHO)
+    if (itemCount[w])
+      out.push({
+        group: 'Wardrobe',
+        label: `${whoName(w)} · clothes and gear`,
+        value: `+${itemCount[w]}`,
+        remove: (x) => ({ ...x, items: Object.fromEntries(Object.entries(x.items).filter(([, v]) => v.owner !== w)) }),
+      });
+  d.garageAdd.forEach((a, i) =>
+    out.push({ group: 'Garage', label: 'Add car', value: a.label, remove: (x) => ({ ...x, garageAdd: x.garageAdd.filter((_, j) => j !== i) }) }),
+  );
+  for (const g of d.garageGive)
+    out.push({ group: 'Garage', label: 'Get property', value: g.label, remove: (x) => ({ ...x, garageGive: x.garageGive.filter((y) => y.id !== g.id) }) });
+  for (const [k, p] of Object.entries(d.plates))
+    out.push({ group: 'Garage', label: `Plate · ${p.label}`, value: p.to, remove: (x) => ({ ...x, plates: omit(x.plates, k) }) });
+
+  const w = d.world;
+  const setW = (x: Draft, wk: keyof WorldEdit) => ({ ...x, world: omit(x.world as Record<string, unknown>, wk) as WorldEdit });
+  for (const who of WHO) {
+    const lv = w.levels?.[who];
+    if (lv)
+      for (const [k, v] of Object.entries(lv))
+        out.push({
+          group: 'Character',
+          label: `${whoName(who)} · ${levelName(k as LevelKey)}`,
+          value: `Level ${(v as number) + 1}`,
+          remove: (x) => ({ ...x, world: { ...x.world, levels: { ...x.world.levels, [who]: omit(x.world.levels?.[who] ?? {}, k) } } }),
+        });
+    const gr = w.growth?.[who];
+    if (gr)
+      for (const [k, v] of Object.entries(gr))
+        out.push({
+          group: 'Character',
+          label: `${whoName(who)} · ${GROWTH_NAME[k as GrowthKey]} bar`,
+          value: `${v}`,
+          remove: (x) => ({ ...x, world: { ...x.world, growth: { ...x.world.growth, [who]: omit(x.world.growth?.[who] ?? {}, k) } } }),
+        });
+    if (w[who]?.skills)
+      out.push({ group: 'Character', label: `${whoName(who)} · skills`, value: `${w[who]!.skills}`, remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], skills: undefined } } }) });
+    if (w[who]?.meter)
+      out.push({ group: 'Character', label: `${whoName(who)} · special meter`, value: 'Full', remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], meter: undefined } } }) });
+  }
+  if (w.health) out.push({ group: 'Character', label: 'Health', value: `${w.health}`, remove: (x) => setW(x, 'health') });
+  if (w.armour) out.push({ group: 'Character', label: 'Armour', value: 'Full', remove: (x) => setW(x, 'armour') });
+  if (w.time) out.push({ group: 'World', label: 'Time of day', value: `${pad(w.time.hour)}:${pad(w.time.minute)}`, remove: (x) => setW(x, 'time') });
+  if (w.fog) out.push({ group: 'World', label: 'Map', value: 'Reveal all', remove: (x) => setW(x, 'fog') });
+  for (const k of Object.keys(d.completion))
+    out.push({
+      group: 'Completion',
+      label: d.completionLabels[k] ?? k,
+      value: 'Complete',
+      remove: (x) => ({ ...x, completion: omit(x.completion, k) }),
+    });
+  return out;
+}
+
+export const GROWTH_NAME: Record<GrowthKey, string> = {
+  healthmax: 'Health',
+  staminamax: 'Stamina',
+  meleestaminamax: 'Melee stamina',
+  specialabilitymax: 'Focus',
+};
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function omit<T extends Record<string, unknown>>(o: T, k: string): T {
+  const { [k]: _, ...rest } = o;
+  return rest as T;
+}

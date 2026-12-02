@@ -1,0 +1,125 @@
+import { Check, Crosshair, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '../../components/ui';
+import { weaponPic } from '../../lib/art';
+import { cn } from '../../lib/cn';
+import { whoName, WHO, type Who } from '../../lib/draft';
+import { useLoad } from '../../lib/engine';
+import { q } from '../../lib/sg';
+import { Loading, PickRow, Section, Unavailable, WhoSwitch, type TabProps } from './common';
+
+type Gun = { id: string; name: string; label: string; kind: string };
+type SlotDetail = {
+  guns: { characters: { key: Who; name: string; problem: string | null; offered: Gun[]; owned: Gun[] }[] } | null;
+  consumables: { characters: { key: Who; problem: string | null; consumables: { id: string; label: string; value: number; max: number; state: string }[] }[] } | null;
+  ammo: { inv: number; idx: number; label: string; value: number; full: number | null; max: number }[];
+};
+
+export function Weapons({ slot, draft, setDraft, art }: TabProps) {
+  const { data, error, loading } = useLoad<SlotDetail>('/api/slot' + q(slot.file));
+  const [who, setWho] = useState<Who>('lucia');
+  if (loading) return <Loading />;
+  if (error || !data) return <Unavailable why={error} />;
+
+  const g = data.guns?.characters.find((c) => c.key === who);
+  const picked = new Set(draft.guns[who]?.ids ?? []);
+  const setGuns = (ids: string[]) =>
+    setDraft((d) => ({ ...d, guns: { ...d.guns, [who]: { ids, labels: ids.map((id) => g?.offered.find((x) => x.id === id)?.label ?? id) } } }));
+
+  const ammoLow = (data.ammo ?? []).filter((a) => a.value < (a.full ?? a.max));
+  const ammoOn = ammoLow.length > 0 && ammoLow.every((a) => draft.ammo[`${a.inv}:${a.idx}`]);
+
+  return (
+    <div className="flex flex-col gap-10">
+      <Section title="Ammo and consumables">
+        <div className="flex flex-col">
+          <PickRow
+            title="Refill all ammo"
+            note={ammoLow.length ? `${ammoLow.length} ammo types below a full load, for both characters.` : 'All ammo is already full.'}
+            on={ammoOn}
+            disabled={!ammoLow.length}
+            onToggle={() =>
+              setDraft((d) => {
+                const ammo = { ...d.ammo };
+                for (const a of ammoLow) {
+                  const k = `${a.inv}:${a.idx}`;
+                  if (ammoOn) delete ammo[k];
+                  else ammo[k] = { inv: a.inv, idx: a.idx, value: a.value, newValue: a.full ?? a.max, label: `${a.label} (${a.inv === 0 ? 'Lucia' : 'Jason'})` };
+                }
+                return { ...d, ammo };
+              })
+            }
+          />
+          {WHO.map((w) => {
+            const c = data.consumables?.characters.find((x) => x.key === w);
+            const room = c?.consumables.filter((x) => x.state === 'add' || x.state === 'raise') ?? [];
+            return (
+              <PickRow
+                key={w}
+                title={`Fill ${whoName(w)}'s pockets`}
+                note={c?.problem ? 'Can’t be changed in this save.' : room.length ? room.map((x) => `${x.label} ${x.value} → ${x.max}`).join(' · ') : 'Already full.'}
+                on={!!draft.consumables[w]}
+                disabled={!!c?.problem || !room.length}
+                onToggle={() => setDraft((d) => ({ ...d, consumables: { ...d.consumables, [w]: !d.consumables[w] } }))}
+              />
+            );
+          })}
+        </div>
+      </Section>
+
+      <Section
+        title="Guns"
+        note="Added the way the game adds a gun you buy, with its standard parts. Guns come without ammo: refill it here next time, or buy some."
+        action={<WhoSwitch who={who} onWho={setWho} />}
+      >
+        {!g || g.problem ? (
+          <Unavailable why={g?.problem ? 'This character’s inventory can’t take new guns in this save.' : null} />
+        ) : g.offered.length === 0 ? (
+          <p className="text-[14px] text-muted">{whoName(who)} already has every gun the editor can add.</p>
+        ) : (
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-start"
+              onClick={() => setGuns(picked.size === g.offered.length ? [] : g.offered.map((x) => x.id))}
+            >
+              {picked.size === g.offered.length ? 'Remove all' : `Add all ${g.offered.length}`}
+            </Button>
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+              {g.offered.map((gun) => {
+                const on = picked.has(gun.id);
+                const pic = weaponPic(art, gun.name, gun.label);
+                return (
+                  <li key={gun.id}>
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setGuns(on ? [...picked].filter((x) => x !== gun.id) : [...picked, gun.id])}
+                      className={cn(
+                        'flex w-full flex-col gap-2 rounded-xl border p-3 text-left transition-colors',
+                        on ? 'border-select bg-select-soft' : 'border-line bg-surface hover:border-line-strong',
+                      )}
+                    >
+                      <span className="grid h-16 place-items-center">
+                        {pic ? <img src={pic} alt="" className="max-h-16 w-auto dark:invert-0" loading="lazy" /> : <Crosshair className="size-6 text-muted" strokeWidth={1.5} />}
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-[14px] font-medium">{gun.label || 'Unnamed weapon'}</span>
+                          <span className="truncate text-[12px] text-muted">{gun.kind}</span>
+                        </span>
+                        {on ? <Check className="size-4 shrink-0 text-select" strokeWidth={2.5} /> : <Plus className="size-4 shrink-0 text-muted" />}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {g.owned.length > 0 && <p className="text-[13px] text-muted">{whoName(who)} already carries {g.owned.length}.</p>}
+          </>
+        )}
+      </Section>
+    </div>
+  );
+}

@@ -1,0 +1,170 @@
+import { Gamepad2, Lock, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { JobLine, STAGES } from '../components/job';
+import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
+import { Button, Checkbox, Panel, Tag } from '../components/ui';
+import { toPatch, type Draft } from '../lib/draft';
+import { useEngine } from '../lib/engine';
+import { slotTitle, type Slot } from '../lib/sg';
+
+/** What to do on the PS5 before pressing Send. */
+const BEFORE = [
+  {
+    id: 'sync',
+    title: 'Turn off auto-sync of saved data',
+    body: 'Otherwise the PS Plus cloud copy can replace the new one.',
+    path: ['Settings', 'Saved Data and Game/App Settings', 'Auto-Sync Saved Data', 'Off'],
+  },
+  {
+    id: 'del',
+    title: 'Delete the GTA VI saved data on your PS5',
+    body: 'The PS5 only takes a transfer when the game has no saves. Every save comes back in this transfer, and the backup on this computer stays.',
+    path: ['Settings', 'Saved Data and Game/App Settings', 'Saved Data (PS5)', 'Console Storage', 'Delete', 'Grand Theft Auto VI'],
+  },
+] as const;
+
+export function Send({
+  mode,
+  slot,
+  draft,
+  onBack,
+  onDone,
+}: {
+  mode: 'edits' | 'restore';
+  slot: Slot;
+  draft: Draft;
+  onBack: () => void;
+  onDone: () => void;
+}) {
+  const { state, act } = useEngine();
+  const [error, setError] = useState<string | null>(null);
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  const [sending, setSending] = useState(false);
+  const started = useRef(false);
+
+  // Save the changes into the spare (or put the originals back) as soon as this screen opens.
+  useEffect(() => {
+    if (started.current || !state) return;
+    started.current = true;
+    void (async () => {
+      setError(mode === 'edits' ? await act('/api/patch', toPatch(draft, slot, state.selectionId)) : await act('/api/restore', {}));
+    })();
+  }, [state, act, draft, slot, mode]);
+
+  const job = state?.job;
+  const patchJob = job?.kind === 'patch' || job?.kind === 'restore' ? job : null;
+  const uploadJob = job?.kind === 'upload' ? job : null;
+  const saved = !!state?.readyToUpload && !(patchJob?.status === 'running');
+  const sent = uploadJob?.status === 'done';
+  const waitingForPs5 = sending && uploadJob?.status === 'running' && ['preparing', 'waiting_console', 'waiting_receipts'].includes(uploadJob.stage);
+
+  useEffect(() => {
+    if (sending && sent) onDone();
+  }, [sending, sent, onDone]);
+
+  const ready = BEFORE.every((s) => ticks[s.id]);
+  const send = async () => {
+    setSending(true);
+    const e = await act('/api/upload', {});
+    if (e) {
+      setSending(false);
+      setError(e);
+    }
+  };
+
+  return (
+    <Step
+      title={mode === 'edits' ? 'Send it back to your PS5' : 'Put your original saves back'}
+      lead="Two things on your PS5 first, then press Send. The app tells you what to pick on the PS5 after that."
+      onBack={uploadJob?.status === 'running' ? undefined : onBack}
+      primary={
+        <Button disabled={!saved || !ready || uploadJob?.status === 'running'} onClick={() => void send()}>
+          <Upload className="size-4" />
+          Send to PS5
+        </Button>
+      }
+      aside={
+        <div className="flex flex-col gap-4">
+          {waitingForPs5 && (
+            <Panel className="flex flex-col gap-4 border-select p-6">
+              <span className="flex items-center gap-3 text-[16px] font-medium">
+                <Gamepad2 className="size-5 text-select" />
+                Now on your PS5
+              </span>
+              <Numbered
+                items={[
+                  <div className="flex flex-col gap-2">
+                    <span>Open</span>
+                    <PathChips parts={['Settings', 'System', 'System Software', 'Data Transfer']} />
+                  </div>,
+                  <>
+                    Pick <strong className="font-medium">Save Garage</strong> (the engine inside this app) and start the
+                    transfer.
+                  </>,
+                  <>Keep this window open until it says your saves are back.</>,
+                ]}
+              />
+            </Panel>
+          )}
+          <Panel className="flex flex-col gap-4 p-5">
+            {uploadJob && sending ? (
+              <JobLine job={uploadJob} stages={STAGES.upload} />
+            ) : patchJob ? (
+              <JobLine job={patchJob} stages={STAGES.patch} />
+            ) : saved ? (
+              <span className="text-[14px] text-muted">Saved and locked to your account. Ready to send.</span>
+            ) : (
+              <span className="text-[14px] text-muted">Getting your saves ready…</span>
+            )}
+            {error && <ErrorNote>{error}</ErrorNote>}
+          </Panel>
+
+          <Panel className="flex flex-col">
+            <div className="border-b border-line px-5 py-4 text-[14px] font-medium">
+              Going back to your PS5{state?.fileCount ? ` · ${state.fileCount} files` : ''}
+            </div>
+            <ul className="flex flex-col py-2">
+              {(state?.slots ?? []).map((s) => {
+                const edited = mode === 'edits' && s.file === slot.file;
+                return (
+                  <li key={s.file} className="flex h-11 items-center justify-between gap-4 px-5 text-[14px]">
+                    <span className="flex items-center gap-2.5">
+                      {edited ? <span className="size-2 rounded-full bg-select" /> : <Lock className="size-3.5 text-muted" />}
+                      {slotTitle(s)}
+                    </span>
+                    {edited ? <Tag tone="select">Edited</Tag> : <span className="text-[13px] text-muted">{mode === 'restore' ? 'Original' : 'Unchanged'}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        </div>
+      }
+    >
+      <ol className="flex flex-col">
+        {BEFORE.map((s, i) => (
+          <li key={s.id} className="flex gap-4 border-t border-line py-5 first:border-t-0 first:pt-0">
+            <div className="pt-0.5">
+              <Checkbox id={`chk-${s.id}`} checked={!!ticks[s.id]} onChange={(v) => setTicks((t) => ({ ...t, [s.id]: v }))} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <label htmlFor={`chk-${s.id}`} className="cursor-pointer text-[15px] font-medium">
+                <span className="tabular mr-2 font-mono text-[13px] font-normal text-muted">{i + 1}</span>
+                {s.title}
+              </label>
+              <p className="text-[14px] leading-relaxed text-muted">{s.body}</p>
+              <PathChips parts={[...s.path]} />
+            </div>
+          </li>
+        ))}
+        <li className="flex gap-4 border-t border-line py-5">
+          <span className="tabular w-5 shrink-0 pt-0.5 text-center font-mono text-[13px] text-muted">3</span>
+          <p className="text-[15px] leading-relaxed">
+            Press <strong className="font-medium">Send to PS5</strong>. Then pick <strong className="font-medium">Save Garage</strong> in
+            Data Transfer on the PS5.
+          </p>
+        </li>
+      </ol>
+    </Step>
+  );
+}

@@ -1,0 +1,225 @@
+import { useState } from 'react';
+import { Button } from '../../components/ui';
+import { cn } from '../../lib/cn';
+import { GROWTH_NAME, levelName, type GrowthKey, type LevelKey, type Who, type WorldEdit } from '../../lib/draft';
+import { useLoad } from '../../lib/engine';
+import { q } from '../../lib/sg';
+import { Loading, PickRow, Section, Unavailable, WhoSwitch, type TabProps } from './common';
+
+type Lv = { value: number; max: number };
+type World = {
+  clock?: { hour?: number; minute?: number } | null;
+  health?: number;
+  healthMax?: number;
+  armour?: number;
+  armourMax?: number;
+  levels: { problem: string | null; characters: { key: Who; levels: Partial<Record<LevelKey, Lv>> }[] } | null;
+  growth: { max: number; problem: string | null; characters: { key: Who; capacities: Partial<Record<GrowthKey, { value: number; max: number }>> }[] } | null;
+  player: { skillMax: number; characters: { key: Who; skills: number[]; meter: number; attributesProblem: string | null }[] } | null;
+  fog: { mapTotal: number; missing: number | unknown[]; problem: string | null } | null;
+};
+
+const LEVELS: LevelKey[] = ['muscle', 'cardio', 'focus'];
+const GROWTH: GrowthKey[] = ['healthmax', 'staminamax', 'meleestaminamax', 'specialabilitymax'];
+
+export function Character({ slot, draft, setDraft }: TabProps) {
+  const { data, error, loading } = useLoad<World>('/api/world' + q(slot.file));
+  const [who, setWho] = useState<Who>('lucia');
+  if (loading) return <Loading />;
+  if (error || !data) return <Unavailable why={error} />;
+
+  const w = draft.world;
+  const setW = (fn: (w: WorldEdit) => WorldEdit) => setDraft((d) => ({ ...d, world: fn(d.world) }));
+  const lv = data.levels?.characters.find((c) => c.key === who)?.levels;
+  const gr = data.growth?.characters.find((c) => c.key === who)?.capacities;
+  const pl = data.player?.characters.find((c) => c.key === who);
+  const missing = typeof data.fog?.missing === 'number' ? data.fog.missing : Array.isArray(data.fog?.missing) ? data.fog!.missing.length : null;
+
+  const setLevel = (k: LevelKey, v: number | undefined) =>
+    setW((x) => {
+      const mine = { ...(x.levels?.[who] ?? {}) };
+      if (v === undefined) delete mine[k];
+      else mine[k] = v;
+      return { ...x, levels: { ...x.levels, [who]: mine } };
+    });
+  const setGrowth = (k: GrowthKey, v: number | undefined) =>
+    setW((x) => {
+      const mine = { ...(x.growth?.[who] ?? {}) };
+      if (v === undefined) delete mine[k];
+      else mine[k] = v;
+      return { ...x, growth: { ...x.growth, [who]: mine } };
+    });
+
+  return (
+    <div className="flex flex-col gap-10">
+      <WhoSwitch who={who} onWho={setWho} />
+
+      <Section
+        title="Levels"
+        note="The levels the game shows on the character screen. Strength goes to 5, cardio and focus to 4."
+        action={
+          lv && !data.levels?.problem ? (
+            <Button variant="secondary" size="sm" onClick={() => LEVELS.forEach((k) => lv[k] && setLevel(k, lv[k]!.max))}>
+              Max all
+            </Button>
+          ) : undefined
+        }
+      >
+        {!lv || data.levels?.problem ? (
+          <Unavailable />
+        ) : (
+          <div className="flex flex-col gap-4">
+            {LEVELS.map((k) => {
+              const cur = lv[k];
+              if (!cur) return null;
+              const pick = w.levels?.[who]?.[k];
+              const shown = pick ?? cur.value;
+              return (
+                <div key={k} className="flex flex-wrap items-center gap-4">
+                  <span className="w-24 text-[15px]">{levelName(k)}</span>
+                  <div className="flex gap-1.5" role="radiogroup" aria-label={levelName(k)}>
+                    {Array.from({ length: cur.max + 1 }, (_, i) => (
+                      <button
+                        key={i}
+                        role="radio"
+                        aria-checked={shown === i}
+                        onClick={() => setLevel(k, i === cur.value ? undefined : i)}
+                        className={cn(
+                          'tabular grid size-10 place-items-center rounded-[10px] border font-mono text-[14px] transition-colors',
+                          i <= shown ? 'border-ink bg-ink text-bg' : 'border-line bg-surface text-muted hover:border-line-strong',
+                          pick !== undefined && i === shown && 'ring-2 ring-select ring-offset-2 ring-offset-bg',
+                        )}
+                      >
+                        {i + 1}
+                      </button>
+                    ))}
+                  </div>
+                  {pick !== undefined && <span className="text-[13px] text-muted">was {cur.value + 1}</span>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Section>
+
+      <Section
+        title="Bars"
+        note="How long each bar is on screen, from 0 to 100."
+        action={
+          gr && !data.growth?.problem ? (
+            <Button variant="secondary" size="sm" onClick={() => GROWTH.forEach((k) => gr[k] && setGrowth(k, gr[k]!.max))}>
+              Fill all
+            </Button>
+          ) : undefined
+        }
+      >
+        {!gr || data.growth?.problem ? (
+          <Unavailable />
+        ) : (
+          <div className="flex flex-col gap-5">
+            {GROWTH.map((k) => {
+              const cur = gr[k];
+              if (!cur) return null;
+              const v = w.growth?.[who]?.[k] ?? cur.value;
+              return (
+                <div key={k} className="grid items-center gap-4 sm:grid-cols-[8rem_minmax(0,1fr)_3rem]">
+                  <label htmlFor={`g-${who}-${k}`} className="text-[15px]">
+                    {GROWTH_NAME[k]}
+                  </label>
+                  <input
+                    id={`g-${who}-${k}`}
+                    type="range"
+                    min={0}
+                    max={cur.max}
+                    value={v}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      setGrowth(k, n === cur.value ? undefined : n);
+                    }}
+                    className="w-full accent-[var(--ink)]"
+                  />
+                  <span className="tabular text-right font-mono text-[14px]">{v}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Section>
+
+      <Section title="Skills">
+        {!pl || pl.attributesProblem ? (
+          <Unavailable />
+        ) : (
+          <div className="flex flex-col">
+            <PickRow
+              title="Raise every skill to 99"
+              note={`Driving, shooting, flying and the rest. Now ${Math.min(...pl.skills)}–${Math.max(...pl.skills)}. Only ever raises.`}
+              on={w[who]?.skills === 99}
+              onToggle={() => setW((x) => ({ ...x, [who]: { ...x[who], skills: x[who]?.skills === 99 ? undefined : 99 } }))}
+            />
+            <PickRow
+              title="Fill the special ability meter"
+              note={`Now ${pl.meter} of 100.`}
+              on={w[who]?.meter === 'full'}
+              disabled={pl.meter >= 100}
+              onToggle={() => setW((x) => ({ ...x, [who]: { ...x[who], meter: x[who]?.meter ? undefined : 'full' } }))}
+            />
+          </div>
+        )}
+      </Section>
+
+      <Section title="Health, armour and the world" note="These apply to both characters.">
+        <div className="flex flex-col">
+          {data.health != null && (
+            <PickRow
+              title="Overpowered health"
+              note={`Sets health to ${data.healthMax ?? 250}, the game's own maximum. Now ${data.health}.`}
+              on={w.health != null}
+              onToggle={() => setW((x) => ({ ...x, health: x.health != null ? undefined : data.healthMax ?? 250 }))}
+            />
+          )}
+          {data.armour != null && (
+            <PickRow
+              title="Full armour"
+              note="Every armour piece both characters wear, filled up."
+              on={w.armour === 'full'}
+              onToggle={() => setW((x) => ({ ...x, armour: x.armour ? undefined : 'full' }))}
+            />
+          )}
+          {data.fog && !data.fog.problem && (
+            <PickRow
+              title="Reveal the whole map"
+              note={missing != null ? `${missing} of ${data.fog.mapTotal} map areas are still hidden.` : 'Clears the fog everywhere.'}
+              on={w.fog === 'known'}
+              disabled={missing === 0}
+              onToggle={() => setW((x) => ({ ...x, fog: x.fog ? undefined : 'known' }))}
+            />
+          )}
+          {data.clock && (
+            <div className="flex items-center gap-5 py-4">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <label htmlFor="clock" className="text-[15px] font-medium">
+                  Time of day
+                </label>
+                <span className="text-[13px] text-muted">Where the clock is when the save loads. The date stays the same.</span>
+              </div>
+              <select
+                id="clock"
+                value={w.time ? w.time.hour : ''}
+                onChange={(e) => setW((x) => ({ ...x, time: e.target.value === '' ? undefined : { hour: Number(e.target.value), minute: 0 } }))}
+                className="h-10 rounded-[10px] border border-line bg-surface px-3 text-[14px]"
+              >
+                <option value="">Keep {String(data.clock.hour ?? 0).padStart(2, '0')}:{String(data.clock.minute ?? 0).padStart(2, '0')}</option>
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, '0')}:00
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      </Section>
+    </div>
+  );
+}

@@ -1,0 +1,149 @@
+import type { ReactNode } from 'react';
+import { cn } from '../../lib/cn';
+import type { ArtMap } from '../../lib/art';
+import type { Draft, Who } from '../../lib/draft';
+import { whoName, WHO } from '../../lib/draft';
+import type { Slot } from '../../lib/sg';
+import { Spinner } from '../../components/ui';
+
+export type TabProps = {
+  slot: Slot;
+  draft: Draft;
+  setDraft: (fn: (d: Draft) => Draft) => void;
+  safe: boolean;
+  art: ArtMap | null;
+};
+
+export function Loading() {
+  return (
+    <div className="flex items-center gap-3 py-10 text-muted">
+      <Spinner />
+      Reading this part of the save…
+    </div>
+  );
+}
+
+export function Unavailable({ why }: { why?: string | null }) {
+  return (
+    <div className="rounded-xl bg-subtle px-5 py-6 text-[14px] leading-relaxed text-muted">
+      {why || 'This part of the save can’t be read yet. The rest of the editor still works.'}
+    </div>
+  );
+}
+
+export function Section({ title, note, action, children }: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 border-t border-line pt-6 first:border-t-0 first:pt-0">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h3 className="text-[15px] font-medium">{title}</h3>
+          {note && <p className="max-w-[60ch] text-[13px] leading-relaxed text-muted">{note}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function WhoSwitch({ who, onWho }: { who: Who; onWho: (w: Who) => void }) {
+  return (
+    <div role="tablist" aria-label="Character" className="inline-flex rounded-[10px] bg-subtle p-1">
+      {WHO.map((w) => (
+        <button
+          key={w}
+          role="tab"
+          aria-selected={who === w}
+          onClick={() => onWho(w)}
+          className={cn(
+            'h-8 rounded-lg px-4 text-[13px] font-medium transition-colors',
+            who === w ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
+          )}
+        >
+          {whoName(w)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Chips<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; count?: number }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            'h-8 rounded-full px-3 text-[13px] transition-colors',
+            value === o.value ? 'bg-ink text-bg' : 'text-muted hover:bg-subtle hover:text-ink',
+          )}
+        >
+          {o.label}
+          {o.count != null && <span className="tabular ml-1.5 opacity-60">{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <input
+      type="search"
+      aria-label={placeholder}
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="h-10 w-full max-w-[320px] rounded-[10px] border border-line bg-surface px-3 text-[14px] outline-none focus:border-select"
+    />
+  );
+}
+
+/** Rows that can be turned on: a label, a note, a state and a switch-like button. */
+export function PickRow({
+  title,
+  note,
+  tag,
+  on,
+  disabled,
+  onToggle,
+  right,
+}: {
+  title: ReactNode;
+  note?: ReactNode;
+  tag?: ReactNode;
+  on: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+  right?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-5 border-b border-line py-4 last:border-b-0">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-2 text-[15px] font-medium">
+          {title}
+          {tag}
+        </span>
+        {note && <span className="text-[13px] leading-relaxed text-muted">{note}</span>}
+      </div>
+      {right}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        disabled={disabled}
+        onClick={onToggle}
+        className={cn(
+          'relative h-6 w-10 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-select disabled:opacity-40',
+          on ? 'bg-primary' : 'bg-line-strong',
+        )}
+      >
+        <span className={cn('absolute top-0.5 left-0.5 size-5 rounded-full bg-surface shadow-sm transition-transform', on && 'translate-x-4')} />
+        <span className="sr-only">{title}</span>
+      </button>
+    </div>
+  );
+}

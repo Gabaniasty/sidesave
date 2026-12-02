@@ -1,0 +1,112 @@
+import { X } from 'lucide-react';
+import { useState } from 'react';
+import { Tag } from '../../components/ui';
+import { cn } from '../../lib/cn';
+import { money } from '../../lib/draft';
+import type { MoneyItem } from '../../lib/sg';
+import { Section, Unavailable, type TabProps } from './common';
+
+const NAME = (x: MoneyItem) =>
+  ({ bank: 'Bank (BuckMe checking)', savings: 'Family savings', stash: 'Safehouse bed stash', pending: 'Pending deposits' })[x.kind] ??
+  (x.kind === 'cash' ? (x.inv === 0 ? 'Lucia’s cash' : 'Jason’s cash') : 'Money');
+
+const NOTE = (x: MoneyItem) =>
+  ({
+    bank: 'Max is what your BuckMe card holds at this point in the story. A higher card tier raises it, up to $2,000,000.',
+    savings: 'The shared account.',
+    cash: 'The game caps cash on hand at $20,000 per character.',
+    stash: 'Up to $200,000 in ten boxes. Not tested on a PS5 yet.',
+    pending: 'Clears into the bank as room opens up. Not tested on a PS5 yet.',
+  })[x.kind] ?? '';
+
+function parse(s: string): number | undefined {
+  const m = s.trim().toLowerCase().replace(/[$,\s]/g, '').match(/^(\d+(?:\.\d+)?)([km]?)$/);
+  if (!m) return undefined;
+  return Math.round(parseFloat(m[1]) * (m[2] === 'm' ? 1e6 : m[2] === 'k' ? 1e3 : 1));
+}
+
+export function Money({ slot, draft, setDraft, safe }: TabProps) {
+  const items = slot.items.filter((x) => ['bank', 'savings', 'cash', 'stash', 'pending'].includes(x.kind) && (!safe || !x.experimental));
+  if (!items.length) return <Unavailable why="This save has no money accounts the editor can change." />;
+  return (
+    <Section title="Money" note="Type an amount, or use Max. Shorthand works: 250k, 1.5m.">
+      <div className="flex flex-col">
+        {items.map((x) => {
+          const key = `${x.inv}:${x.idx}`;
+          return (
+            <Row
+              key={key}
+              item={x}
+              edit={draft.money[key]?.newValue}
+              onEdit={(v) =>
+                setDraft((d) => {
+                  const m = { ...d.money };
+                  if (v === undefined || v === x.value) delete m[key];
+                  else m[key] = { inv: x.inv, idx: x.idx, value: x.value, newValue: v, label: NAME(x) };
+                  return { ...d, money: m };
+                })
+              }
+            />
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
+function Row({ item, edit, onEdit }: { item: MoneyItem; edit?: number; onEdit: (v: number | undefined) => void }) {
+  const [text, setText] = useState(edit != null ? edit.toLocaleString('en-US') : '');
+  const max = item.max ?? Infinity;
+  const over = edit != null && edit > max;
+  const set = (v: number | undefined) => {
+    setText(v != null ? v.toLocaleString('en-US') : '');
+    onEdit(v);
+  };
+  return (
+    <div className="grid gap-x-8 gap-y-3 border-b border-line py-5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={`m-${item.inv}-${item.idx}`} className="flex items-center gap-2 text-[15px] font-medium">
+          {NAME(item)}
+          {item.experimental && <Tag tone="warn">Not tested yet</Tag>}
+        </label>
+        <span className="tabular text-[13px] text-muted">
+          Now {money(item.value)}
+          {item.max != null && ` · max ${money(item.max)}`}
+        </span>
+        <span className="text-[13px] leading-relaxed text-muted">{NOTE(item)}</span>
+      </div>
+      <div className="flex flex-col gap-2">
+        <div className={cn('flex h-11 items-center rounded-[10px] border bg-surface px-3 focus-within:border-select', over ? 'border-warn' : 'border-line')}>
+          <span className="text-muted">$</span>
+          <input
+            id={`m-${item.inv}-${item.idx}`}
+            inputMode="numeric"
+            placeholder={item.value.toLocaleString('en-US')}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              onEdit(parse(e.target.value));
+            }}
+            onBlur={() => edit != null && setText(edit.toLocaleString('en-US'))}
+            className="tabular h-full min-w-0 flex-1 bg-transparent pl-1.5 font-mono text-[15px] outline-none"
+          />
+          {edit != null && (
+            <button type="button" aria-label="Clear" onClick={() => set(undefined)} className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-ink">
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+        {over && <span className="text-[13px] text-warn">The engine writes at most {money(max)} here.</span>}
+        {item.max != null && (
+          <button
+            type="button"
+            onClick={() => set(item.max)}
+            className="h-8 self-start rounded-lg border border-line px-3 text-[12px] text-muted transition-colors hover:border-line-strong hover:text-ink"
+          >
+            Max · {money(item.max)}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

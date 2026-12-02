@@ -166,7 +166,7 @@ const ERR: Record<string, string> = {
   key_disabled: 'GarlicSaves refused the sign-in. Sign in again.',
   garlic_key_disabled: 'GarlicSaves refused the sign-in. Sign in again.',
   garlic_unavailable: 'GarlicSaves is down at the moment. Try again later.',
-  garlic_unreachable: 'GarlicSaves can’t be reached. Check this computer’s internet connection.',
+  garlic_unreachable: 'GarlicSaves didn’t answer the check before the copy. That’s almost always GarlicSaves being busy for a moment, not your internet. Wait a minute and try again; if it keeps happening, check that garlicsaves.com opens in your browser.',
   console_timeout: 'The PS5 stopped answering. Check it’s on and on the same network.',
   console_rejected: 'The PS5 refused the connection. Pair it again.',
   no_gta_save: 'No GTA VI save was found on the PS5. Save once in the game, then try again.',
@@ -181,12 +181,38 @@ const ERR: Record<string, string> = {
   selection_changed: 'The open saves changed. Copy them from the PS5 again.',
   internal: 'The engine hit an error it didn’t expect. Its window has the details.',
 };
-export const errorText = (code: string | undefined, detail?: string) => {
+/** The engine's log lines as text (entries are {t, m} or plain strings). */
+export const logText = (log?: unknown[]) => (log ?? []).map((e) => (typeof e === 'string' ? e : String((e as { m?: unknown })?.m ?? ''))).join(' | ');
+
+/** True when the job's log shows GarlicSaves' key service kept the PS5 waiting (the engine notes each late key request). */
+export const keyServiceSlow = (log?: unknown[]) => /key service|no answer after|derive failed|trying again/i.test(logText(log));
+
+/** A copy, pair or send that broke off before anything was transferred: worth trying again by itself. */
+export const droppedEarly = (job: Job | null | undefined) => {
+  if (!job || job.status !== 'error') return false;
+  const code = job.error?.code ?? '';
+  const detail = job.error?.detail ?? '';
+  const t = logText(job.log);
+  const reachedPower = /stage: (need_power|reading_list|downloading|decrypting)/.test(t);
+  return (
+    !reachedPower &&
+    (code === 'key_timeout' || code === 'console_timeout' || code === 'garlic_unreachable' || (code === 'download_failed' && /ConnectionReset|10054|10053|TimeoutError|timed out|reset by peer/i.test(detail)))
+  );
+};
+
+const CLOSE_GAME =
+  'Close GTA VI completely first (PS button → highlight GTA VI → Options button → Close Game), then stay on the PS5 home screen with no game or app open.';
+
+export const errorText = (code: string | undefined, detail?: string, log?: unknown[]) => {
   const known = code && (ERR[code] ?? ERR['save_' + code]);
-  // The PS5 drops the connection when GarlicSaves' key service keeps it waiting too long (seen with
-  // download_failed / pair_failed after "Key service: no answer after 30 s").
-  if ((code === 'download_failed' || code === 'pair_failed' || code === 'upload_failed') && /ConnectionReset|10054|TimeoutError|timed out/i.test(detail ?? ''))
-    return 'Your PS5 stopped waiting because GarlicSaves’ key service was too slow to answer. GarlicSaves is busy right now, not your setup. Wait a minute or two, keep the PS5 on its home screen, and press Try again.';
+  // The PS5 drops the connection when nothing answers its handshake in time: either GarlicSaves' key service was slow
+  // (the engine logs each late key request), or the PS5 itself was busy, usually with a game still open.
+  if ((code === 'download_failed' || code === 'pair_failed' || code === 'upload_failed') && /ConnectionReset|10054|10053|TimeoutError|timed out|reset by peer/i.test(detail ?? ''))
+    return keyServiceSlow(log)
+      ? `The PS5 closed the connection because GarlicSaves’ key service was slow to answer. That’s on GarlicSaves’ side, not your setup. ${CLOSE_GAME} Then press Try again; if it happens again, wait 2–3 minutes before the next try.`
+      : `The PS5 closed the connection before the copy started. This usually means a game (GTA VI) is still open or the PS5 was busy. ${CLOSE_GAME} Then press Try again.`;
+  if (code === 'key_timeout') return `GarlicSaves’ key service didn’t answer in time, so the PS5 stopped waiting. That’s on GarlicSaves’ side, not your setup. ${CLOSE_GAME} Then try again; if it keeps happening, wait 2–3 minutes between tries.`;
+  if (code === 'console_timeout') return `The PS5 stopped answering. ${CLOSE_GAME} Check it’s on the same network as this computer, then try again.`;
   if (code === 'internal' || code === 'tool_failed') return `The engine hit an error it didn’t expect${detail ? `: ${detail}` : '.'}`;
   return known || (detail ? `Something went wrong (${code ?? 'error'}): ${detail}` : 'Something went wrong. Try again.');
 };

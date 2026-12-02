@@ -1,9 +1,14 @@
-import { ArrowRight, Download, Power } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowRight, Download, Power, RotateCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
 import { Button, Panel, StatusLine } from '../components/ui';
 import { useEngine } from '../lib/engine';
+import { droppedEarly } from '../lib/sg';
+
+/** Automatic tries after the PS5 drops the connection before the copy starts, and the wait before each. */
+const AUTO_TRIES = 2;
+const AUTO_WAIT = 20;
 
 export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
   const { state, act } = useEngine();
@@ -11,7 +16,35 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
   const job = state?.job?.kind === 'download' ? state.job : null;
   const running = job?.status === 'running';
   const ready = !!state?.hasSession && !running;
-  const start = async () => setError(await act('/api/download', {}));
+  const [auto, setAuto] = useState(0); // automatic tries used since the last one the player started
+  const [wait, setWait] = useState<number | null>(null);
+  const seen = useRef<number | null>(job?.status === 'error' ? job.id : null); // a failure from before this screen opened isn't retried
+  const run = async () => setError(await act('/api/download', {}));
+  const start = async () => {
+    setAuto(0);
+    setWait(null);
+    await run();
+  };
+
+  // The PS5 sometimes drops the connection before anything is copied (a slow key service, or the PS5 busy). Nothing has
+  // changed on either side then, so try again by itself, twice, with a short wait the player can see and stop.
+  useEffect(() => {
+    if (!job || job.status !== 'error' || seen.current === job.id) return;
+    seen.current = job.id;
+    if (droppedEarly(job) && auto < AUTO_TRIES) setWait(AUTO_WAIT);
+  }, [job, auto]);
+  useEffect(() => {
+    if (wait == null) return;
+    if (wait <= 0) {
+      setWait(null);
+      setAuto((n) => n + 1);
+      void run();
+      return;
+    }
+    const t = setTimeout(() => setWait((w) => (w == null ? null : w - 1)), 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wait]);
 
   return (
     <Step
@@ -62,7 +95,18 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
               </Button>
             </div>
           )}
-          {job?.status === 'error' && (
+          {job?.status === 'error' && wait != null && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white/[0.03] px-4 py-3 text-[14px]">
+              <RotateCw className="size-4 animate-spin text-primary [animation-duration:2.5s]" />
+              <span className="flex-1">
+                Trying again by itself in <span className="tabular font-medium">{wait} s</span> (try {auto + 2} of {AUTO_TRIES + 1}). Keep the PS5 on its home screen.
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => setWait(null)}>
+                Stop
+              </Button>
+            </div>
+          )}
+          {job?.status === 'error' && wait == null && (
             <Button variant="secondary" className="self-start" onClick={() => void start()}>
               Try again
             </Button>
@@ -84,7 +128,12 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
             </span>
             <PathChips parts={['Pause menu', 'Game', 'Save Game', 'an empty slot']} />
           </div>,
-          <>Press the PS button to go back to the PS5 home screen.</>,
+          <div className="flex flex-col gap-2">
+            <span>
+              Close GTA VI completely, so the PS5 is on its home screen with nothing open. A game left open can make the PS5 drop the connection.
+            </span>
+            <PathChips parts={['PS button', 'highlight GTA VI', 'Options button', 'Close Game']} />
+          </div>,
           <>
             Click <strong className="font-medium">Copy from PS5</strong> here.
           </>,

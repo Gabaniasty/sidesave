@@ -1,19 +1,12 @@
 [
     {
-        "version":  "0.1.11",
+        "version":  "0.1.12",
         "date":  "2026-12-02",
         "notes":  [
-                      "New dashboard look: a sidebar with every step\u0027s live status, a slim header and smooth transitions",
-                      "Overview tab: real stats from your save (money, cars, properties, completion, trophies, outfit slots, strength levels, map) with charts",
-                      "Experimental features switch (replaces safe mode): unlocks every edit the engine can do that isn\u0027t PS5-tested yet, clearly tagged, and remembered between launches",
-                      "100% completion: one \u0027Max out everything\u0027 button, plus gang operations, optional tasks, WAiNK, underwater, cocaine flamingos, Kenton, animals and weapons (experimental where marked), with each checklist line showing where your picks take it",
-                      "Trophies tab: all 55 trophies with your save\u0027s progress, one button sets every settable one, and what to play for the rest",
-                      "Saved outfits: see all 11 slots (the ones your car trunk shows), remove any, replace a used slot, or clear all, and add any preset outfit for Lucia or Jason",
-                      "Wardrobe: readable clothing names grouped by category",
-                      "Garage: real pictures for 281 of 334 vehicles and a clean card for the rest",
-                      "Play your own music: pick music files from your PC (kept for next time), or the built-in track, or off",
-                      "New loading screens, skeleton loading in every tab, and a stage-by-stage progress bar for copying and sending",
-                      "Every greyed-out option now says why and what to do; a \u0027How to fix it\u0027 card if saving fails; clearer PS5 transfer steps"
+                      "Copying saves: when GarlicSaves is busy or the PS5 drops the connection before the copy starts, the app now tries again by itself (twice, with a 20-second countdown you can stop)",
+                      "\u0027GarlicSaves can\u0027t be reached\u0027 no longer blames your internet: one missed check from a busy GarlicSaves now retries by itself",
+                      "Clearer error: it now says whether GarlicSaves\u0027 key service was slow or the PS5 was busy, read from the engine\u0027s own log",
+                      "New step: close GTA VI completely before copying, so the PS5 is on its home screen with nothing open"
                   ]
     }
 ]

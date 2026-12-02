@@ -151,7 +151,7 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
 
       {running && job.hint && <p className="text-[14px] leading-relaxed text-warn">{hintText(job.hint.code)}</p>}
       {job.status === 'error' && (
-        <p className="rounded-xl bg-bad-soft px-4 py-3 text-[14px] leading-relaxed text-bad">{errorText(job.error?.code, job.error?.detail)}</p>
+        <p className="rounded-xl bg-bad-soft px-4 py-3 text-[14px] leading-relaxed text-bad">{errorText(job.error?.code, job.error?.detail, job.log)}</p>
       )}
       {job.status === 'error' && entries.length > 0 && <JobDetails entries={entries} />}
     </div>

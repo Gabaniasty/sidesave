@@ -113,7 +113,7 @@ export type SgState = {
 export const AUTOSAVE = 'sdimg_sce_sdmemory';
 export const isAutosave = (s: Pick<Slot, 'file'>) => s.file === AUTOSAVE;
 export const slotTitle = (s: Pick<Slot, 'file' | 'subtitle'>) =>
-  isAutosave(s) ? 'Autosave' : `Save ${String(s.file.match(/(\d+)$/)?.[1] ?? '').replace(/^0+/, '') || '?'}`;
+  isAutosave(s) ? 'Autosave' : `Save ${s.file.match(/(\d+)$/) ? Number(s.file.match(/(\d+)$/)![1]) : '?'}`;
 export const missionName = (s: Pick<Slot, 'subtitle' | 'file'>) => String(s.subtitle || '').replace(/^\(Autosave\)\s*/, '') || '—';
 
 // ---------------------------------------------------------------- messages

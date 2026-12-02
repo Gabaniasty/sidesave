@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.1.19",
+    "date": "2026-12-02",
+    "notes": [
+      "No bank cap with Experimental features on: type any amount. The only limits left are how many money rows your save has room for, and the game's own maximum of 999,999,999",
+      "Past 10.5M the app still tells you it's untested, because a much bigger bank once made the game freeze when paying"
+    ]
+  },
+  {
     "version": "0.1.18",
     "date": "2026-12-02",
     "notes": [

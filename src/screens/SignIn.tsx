@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Copy, ExternalLink, Info, LogIn } from 'lucide-react';
 import { useState } from 'react';
-import { ErrorNote, Step } from '../components/layout';
+import { ErrorNote, Numbered, Step } from '../components/layout';
 import { Button, Panel, StatusLine } from '../components/ui';
 import { useEngine } from '../lib/engine';
 
@@ -85,11 +85,29 @@ export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => v
           </Panel>
           <p className="flex gap-3 text-[14px] leading-relaxed text-muted-foreground">
             <Info className="mt-0.5 size-4 shrink-0" />
-            GarlicSaves gets the locked save files and your PSN account ID, nothing else. No account yet? Make one on
-            their site first. Their own terms and pricing apply.
+            You don't need to add a PS4/PS5 profile or an account ID on GarlicSaves. This app reads your PSN account ID
+            from the save itself. GarlicSaves gets the locked save files and that ID, nothing else.
           </p>
         </div>
       }
-    />
+    >
+      <Numbered
+        items={[
+          <>
+            No GarlicSaves account yet? Make one at{' '}
+            <a href="https://garlicsaves.com" target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
+              garlicsaves.com
+            </a>{' '}
+            and log in.
+          </>,
+          <>
+            Press <strong className="font-medium">Get a sign-in code</strong>, then <strong className="font-medium">Open GarlicSaves</strong>.
+            It opens <span className="font-mono text-[13.5px]">garlicsaves.com/device</span> in your browser.
+          </>,
+          <>Type the code shown here into the box on that page and confirm. The code lasts 10 minutes.</>,
+          <>Come back here. This screen says Signed in by itself, then press Continue.</>,
+        ]}
+      />
+    </Step>
   );
 }

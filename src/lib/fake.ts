@@ -298,17 +298,23 @@ const FAKE_CATALOG = {
   itemLimit: 4095,
   itemMax: 4422,
 };
+// The engine's 11 outfit slots and each character's offered outfits in them (engine/outfitdata.py).
+const OUTFIT_SLOTS = ['563e915a', '6d89bedc', '880274e1', '9c0b9d3b', '9dc7a0b3', 'a1205245', 'b8a05664', 'ca6379ea', 'e251a9c6', 'fd375f91', 'fefd631d'];
 const OUTFITS = {
-  lucia: ['Dirt Bike', 'Diver', 'Jumpsuit', 'Waitress', 'Police', 'Officer XXX'],
-  jason: ['Dirt Bike', 'Football', 'Mascot', 'SWAT', 'Diver', 'Police', 'Costume Party'],
+  lucia: ['Dirt Bike', 'Lingerie', 'Stripper', 'Diver', 'Jumpsuit', 'Waitress', 'Colossus', 'Officer XXX', 'Nudist', 'Nudist', 'Police'],
+  jason: ['Dirt Bike', 'Football', 'Jumpsuit', 'Officer XXX', 'Mascot', 'Soldier', 'SWAT', 'Diver', 'Nudist', 'Police', 'Costume Party'],
 };
+// Lucia: 5 slots in use (Dirt Bike copied in before, and 4 of her own, one in Nudist's slot); Jason: only Dirt Bike.
+const USED: Record<'lucia' | 'jason', number[]> = { lucia: [0, 1, 4, 5, 8], jason: [0] };
 function fakeItems() {
   const ch = (key: 'lucia' | 'jason', name: string) => ({ key, name, problem: null, items: 247, have: key === 'lucia' ? ['a1000002'] : ['a1000001'] });
   const oc = (key: 'lucia' | 'jason', name: string) => ({
-    key, name, problem: null, itemsProblem: null, free: 9, inUse: 2,
-    // the first outfit's slot already holds it; the second's holds the player's own outfit
-    outfits: OUTFITS[key].map((n, i) => ({ id: `${key[0]}-${i}`, name: n, number: i + 1, slot: `5a00000${i}`, src: 'both', state: i === 0 ? 'has' : i === 1 ? 'slot_in_use' : 'add', garments: [] })),
-    outfitSlots: OUTFITS[key].map((_, i) => ({ slot: `5a00000${i}`, empty: i > 1, has: i === 0 ? `${key[0]}-0` : null })),
+    key, name, problem: null, itemsProblem: null, free: 11 - USED[key].length, inUse: USED[key].length,
+    outfits: OUTFITS[key].map((n, i) => ({
+      id: `${key[0]}-${OUTFIT_SLOTS[i]}`, name: n, number: i + 1, slot: OUTFIT_SLOTS[i], src: 'both',
+      state: i === 0 ? 'has' : USED[key].includes(i) ? 'slot_in_use' : 'add', garments: [],
+    })),
+    outfitSlots: OUTFIT_SLOTS.map((slot, i) => ({ slot, empty: !USED[key].includes(i), has: i === 0 ? `${key[0]}-${slot}` : null })),
   });
   return { characters: [ch('lucia', 'Lucia'), ch('jason', 'Jason')], outfits: { characters: [oc('lucia', 'Lucia'), oc('jason', 'Jason')] }, errors: {} };
 }

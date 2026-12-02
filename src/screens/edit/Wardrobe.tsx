@@ -412,6 +412,26 @@ function Outfits({
     } else write([...picked], [...new Set([...clears, ...occupied])]);
   };
 
+  /** Empty one used slot, or undo that (and drop a pick for it that then has nowhere to go). */
+  const toggleSlot = (slot: string) => {
+    if (clears.has(slot)) {
+      const keep = [...picked].filter((id) => {
+        const o = oc?.outfits.find((x) => x.id === id);
+        return o?.slot !== slot || o.state === 'add';
+      });
+      write(keep, [...clears].filter((s) => s !== slot));
+    } else write([...picked], [...clears, slot]);
+  };
+
+  // The 11 outfit slots as the edited save will have them: what's there now, what's emptied, what's added.
+  const slots = (oc?.outfitSlots ?? []).map((s, i) => {
+    const holder = s.has ? oc?.outfits.find((o) => o.id === s.has) : undefined;
+    const adding = oc?.outfits.find((o) => o.slot === s.slot && picked.has(o.id) && (o.state === 'add' || clears.has(s.slot)) && !itemsBlocked(o));
+    return { ...s, n: i + 1, now: s.empty ? null : holder ? title(holder) : 'Your own outfit', cleared: !s.empty && clears.has(s.slot), adding };
+  });
+  const usedNow = slots.filter((s) => !s.empty).length;
+  const usedAfter = slots.filter((s) => s.adding || (!s.empty && !s.cleared)).length;
+
   return (
     <Section
       title="Saved outfits"
@@ -435,6 +455,60 @@ function Outfits({
         />
       ) : (
         <>
+          {slots.length > 0 && (
+            <div className="flex flex-col gap-3 rounded-xl border border-line bg-white/[0.02] p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-[14px] font-medium">
+                  {name}’s outfit slots{' '}
+                  <span className="tabular font-normal text-muted-foreground">
+                    · {usedNow} of {slots.length} used
+                    {usedAfter !== usedNow && <span className="text-primary"> → {usedAfter} after your changes</span>}
+                  </span>
+                </span>
+              </div>
+              <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                {slots.map((s) => (
+                  <li
+                    key={s.slot}
+                    className={cn(
+                      'flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12.5px]',
+                      s.adding ? 'border-select/60 bg-select-soft' : s.cleared ? 'border-warn/40 bg-warn-soft' : s.empty ? 'border-dashed border-line' : 'border-line bg-surface',
+                    )}
+                  >
+                    <span className="tabular w-4 shrink-0 text-[11px] text-muted-foreground">{s.n}</span>
+                    <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                      {s.adding ? (
+                        <>
+                          <span className="truncate font-medium text-select">Adding: {title(s.adding)}</span>
+                          {s.now && <span className="truncate text-[11px] text-muted-foreground line-through">{s.now}</span>}
+                        </>
+                      ) : s.cleared ? (
+                        <>
+                          <span className="truncate text-muted-foreground line-through">{s.now}</span>
+                          <span className="text-[11px] text-warn">Emptied</span>
+                        </>
+                      ) : (
+                        <span className={cn('truncate', s.empty && 'text-muted-foreground')}>{s.now ?? 'Empty'}</span>
+                      )}
+                    </span>
+                    {!s.empty && (
+                      <button
+                        type="button"
+                        onClick={() => toggleSlot(s.slot)}
+                        aria-label={s.cleared ? `Keep ${s.now} in slot ${s.n}` : `Remove ${s.now} from slot ${s.n}`}
+                        className="shrink-0 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-white/[0.07] hover:text-foreground"
+                      >
+                        {s.cleared ? 'Undo' : 'Remove'}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <p className="text-[12px] leading-relaxed text-muted-foreground">
+                Your car’s trunk and the wardrobe show these same {slots.length} saved outfits; empty slots show as blank there. The outfits below fill them.
+              </p>
+            </div>
+          )}
           {clears.size > 0 && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Why tone="warn">
@@ -452,7 +526,9 @@ function Outfits({
               const blocked = itemsBlocked(o);
               const emptied = !!o.slot && clears.has(o.slot);
               const holder = holderOf(o.slot);
-              const inUse = holder ? `Its slot holds ${title(holder)}, copied in earlier.` : 'Its slot holds an outfit you saved yourself in the game.';
+              const sn = slots.find((s) => s.slot === o.slot)?.n;
+              const where = sn ? `Its slot (${sn})` : 'Its slot';
+              const inUse = holder ? `${where} holds ${title(holder)}, copied in earlier.` : `${where} holds one of your own outfits.`;
 
               if (blocked)
                 return (

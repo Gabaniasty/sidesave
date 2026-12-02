@@ -13,7 +13,6 @@ type Comp = Record<string, any> & {
 const pct = (o: unknown): number | null => (typeof o === 'number' ? o : o && typeof o === 'object' ? ((o as any).percent ?? (o as any).value ?? null) : null);
 const fmt = (n: number | null) => (n == null ? '—' : `${Math.round(n * 10) / 10}%`);
 
-const EXP_COLL = new Set(['bookswaps', 'magazinestyles', 'flamingos', 'scantargets', 'unidentified', 'kenton', 'extras']);
 const keysOf = (x: any): string[] => (Array.isArray(x) ? x.map((y) => (typeof y === 'string' ? y : y?.key)).filter(Boolean) : x && typeof x === 'object' ? Object.keys(x) : []);
 
 /** Each part of the 100% checklist the engine can complete, and the choice it takes (docs/API.md, Completion). */

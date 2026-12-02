@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
 import { Scene, TopBar } from './components/layout';
+import { WhatsNew } from './components/WhatsNew';
 import { emptyDraft, type Draft } from './lib/draft';
 import { EngineProvider, useEngine } from './lib/engine';
 import { enterDemo, isDemo } from './lib/sg';
@@ -42,6 +43,7 @@ export function App() {
       <TooltipProvider delayDuration={300}>
         <Flow />
         <Toaster position="bottom-right" />
+        <WhatsNew />
       </TooltipProvider>
     </EngineProvider>
   );

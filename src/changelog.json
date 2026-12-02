@@ -1,0 +1,20 @@
+[
+  {
+    "version": "0.1.10",
+    "date": "2026-12-02",
+    "notes": [
+      "Teleport tab: jump to where any of your other saves stood, or type exact coordinates",
+      "Advanced tab: every value in the save, editable within the engine's safety rules",
+      "Bank can go above the card limit with experimental extra stacks when safe mode is off"
+    ]
+  },
+  {
+    "version": "0.1.9",
+    "date": "2026-12-02",
+    "notes": [
+      "Fixed the Wardrobe tab going blank",
+      "A problem in one tab no longer wipes the editor, and your picks survive a restart",
+      "Real pictures for the cars already in your garages, and a Leonida number-plate editor"
+    ]
+  }
+]

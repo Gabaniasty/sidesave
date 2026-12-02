@@ -3,12 +3,11 @@ import {
   Warehouse, type LucideIcon,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Tag } from '../../components/ui';
 import { vehiclePic } from '../../lib/art';
 import { cn } from '../../lib/cn';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
-import { Chips, Explain, Loading, SearchBox, Section, Unavailable, type TabProps } from './common';
+import { Chips, ExperimentalTag, Explain, Loading, SearchBox, Section, Unavailable, type TabProps } from './common';
 
 type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string };
 type Vehicle = { model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean; plateWhy?: string | null };
@@ -79,7 +78,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
   }, [data]);
   const picOf = (v: Vehicle, m: Model | null) => (m && vehiclePic(art, m.name, m.model, m.label)) || vehiclePic(art, v.model, v.model, v.label);
 
-  if (loading) return <Loading />;
+  if (loading) return <Loading variant="grid" />;
   if (error || !data) return <Unavailable why={error} />;
   if (data.problem) return <Unavailable why="This save's garages aren't laid out the way the editor expects, so they're left alone." />;
 
@@ -196,8 +195,8 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
         title="Add vehicles"
         note={
           safe
-            ? `${models.length} vehicles the game is known to park in a garage. Turn off "Only PS5-tested edits" to see all ${data.catalogue.filter((m) => !m.edition).length}, including aircraft and boats that may not appear.`
-            : `All ${models.length} vehicles. Ones marked "May not spawn" have never been seen in a game-written garage.`
+            ? `${models.length} vehicles the game is known to park in a garage. Turn on Experimental features to see all ${data.catalogue.filter((m) => !m.edition).length}, including aircraft and boats that may not appear.`
+            : `All ${models.length} vehicles. Ones marked Experimental have never been seen in a game-written garage, so they may not spawn.`
         }
         action={<SearchBox value={find} onChange={setFind} placeholder="Search vehicles" />}
       >
@@ -241,7 +240,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                 </Explain>
                 {m.tag !== 'garage_seen' && (
                   <Explain why={spawnWhy(m)} className="mt-1.5 self-start">
-                    <Tag tone="warn">May not spawn</Tag>
+                    <ExperimentalTag label="May not spawn" />
                   </Explain>
                 )}
               </li>

@@ -1,10 +1,9 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
-import { Tag } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { money } from '../../lib/draft';
 import type { MoneyItem } from '../../lib/sg';
-import { Section, Unavailable, Why, type TabProps } from './common';
+import { ExperimentalTag, Section, Unavailable, Why, type TabProps } from './common';
 
 const NAME = (x: MoneyItem) =>
   ({ bank: 'Bank (BuckMe checking)', savings: 'Family savings', stash: 'Safehouse bed stash', pending: 'Pending deposits' })[x.kind] ??
@@ -34,7 +33,7 @@ export function Money({ slot, draft, setDraft, safe }: TabProps) {
       <Unavailable
         why={
           hidden.length
-            ? `The only money here (${hidden.join(', ')}) isn’t tested on a PS5 yet, so it’s hidden. Turn off “Only PS5-tested edits” at the top to change it.`
+            ? `The only money here (${hidden.join(', ')}) isn’t tested on a PS5 yet, so it’s hidden. Turn on Experimental features at the top to change it.`
             : 'This save has no money accounts the editor can change. Earn or bank some money in the game, save, then copy your saves again.'
         }
       />
@@ -43,7 +42,7 @@ export function Money({ slot, draft, setDraft, safe }: TabProps) {
     <Section title="Money" note="Type an amount, or use Max. Shorthand works: 250k, 1.5m.">
       {hidden.length > 0 && (
         <Why>
-          {hidden.join(' and ')} {hidden.length === 1 ? 'is' : 'are'} hidden because {hidden.length === 1 ? 'it isn’t' : 'they aren’t'} tested on a PS5 yet. Turn off “Only PS5-tested edits” at the top to change {hidden.length === 1 ? 'it' : 'them'}.
+          {hidden.join(' and ')} {hidden.length === 1 ? 'is' : 'are'} hidden because {hidden.length === 1 ? 'it isn’t' : 'they aren’t'} tested on a PS5 yet. Turn on Experimental features at the top to change {hidden.length === 1 ? 'it' : 'them'}.
         </Why>
       )}
       <div className="flex flex-col">
@@ -99,7 +98,7 @@ function Row({
       <div className="flex flex-col gap-1">
         <label htmlFor={`m-${item.inv}-${item.idx}`} className="flex items-center gap-2 text-[15px] font-medium">
           {NAME(item)}
-          {item.experimental && <Tag tone="warn">Not tested yet</Tag>}
+          {item.experimental && <ExperimentalTag />}
         </label>
         <span className="tabular text-[13px] text-muted-foreground">
           Now {money(item.value)}
@@ -133,7 +132,7 @@ function Row({
             Capped at {money(max)}, the most this can hold, so that’s what gets saved.{' '}
             {item.kind === 'bank'
               ? stacksHidden
-                ? 'To go higher, turn off “Only PS5-tested edits” for experimental extra stacks, or raise your BuckMe card tier in the game.'
+                ? 'To go higher, turn on Experimental features for extra stacks, or raise your BuckMe card tier in the game.'
                 : stacksMax == null
                   ? 'A higher BuckMe card tier in the game raises the limit.'
                   : ''
@@ -144,7 +143,8 @@ function Row({
         )}
         {inStacks && (
           <span className="text-[13px] leading-relaxed text-warn">
-            Experimental: everything above {money(item.max)} goes into extra $85,000 stacks. The game may not let you spend it,
+            <ExperimentalTag className="mr-2 align-[-3px]" />
+            Everything above {money(item.max)} goes into extra $85,000 stacks. The game may not let you spend it,
             and very many stacks have made it freeze when paying.
           </span>
         )}

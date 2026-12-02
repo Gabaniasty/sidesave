@@ -1,11 +1,11 @@
 import { ChevronRight, Database, FolderOpen, Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Spinner, Tag } from '../../components/ui';
+import { Spinner } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { rawKey, withRaw } from '../../lib/draft';
 import { sdNode, sdSections, type SdItem, type SdNode, type SdSection } from '../../lib/savedata';
 import { errorText } from '../../lib/sg';
-import { Explain, Loading, SearchBox, Section, Unavailable, Why, type TabProps } from './common';
+import { ExperimentalTag, Explain, Loading, SearchBox, Section, Unavailable, Why, type TabProps } from './common';
 
 /** What to do about a part or value the engine keeps read-only. */
 const ELSEWHERE = 'The other tabs (Money, Garage, Wardrobe, Weapons, Character) change what can be changed safely.';
@@ -56,7 +56,7 @@ export function Advanced({ slot, draft, setDraft, safe }: TabProps) {
         title="Everything in the save"
         note={`${sections.length} parts of the save, as the game stores them. Open one to see and change its values. ${
           safe
-            ? `${sections.filter((s) => s.risky).length} risky parts are hidden while “Only PS5-tested edits” is on; turn it off at the top to see them.`
+            ? `${sections.filter((s) => s.risky).length} risky parts are hidden. Turn on Experimental features at the top to see them.`
             : 'Risky parts are shown: change them only if you know what they do.'
         }`}
         action={<SearchBox value={find} onChange={setFind} placeholder="Search parts" />}
@@ -79,7 +79,7 @@ export function Advanced({ slot, draft, setDraft, safe }: TabProps) {
                   <span className="truncate text-[14px] font-medium">{s.name ?? `Unnamed part ${s.hash}`}</span>
                   <span className="truncate text-[12px] text-muted-foreground">{s.readOnly ? `Read-only: ${s.readOnly}` : `${(s.bytes / 1024).toFixed(1)} KB`}</span>
                 </span>
-                {s.risky && <Tag tone="warn">Risky</Tag>}
+                {s.risky && <ExperimentalTag label="Risky" />}
                 {s.readOnly && <Lock className="size-3.5 text-muted-foreground" />}
               </button>
               </Explain>

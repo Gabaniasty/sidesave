@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react';
+import { FlaskConical, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '../../lib/cn';
@@ -6,7 +6,6 @@ import type { ArtMap } from '../../lib/art';
 import type { Draft, Who } from '../../lib/draft';
 import { whoName, WHO } from '../../lib/draft';
 import type { Slot } from '../../lib/sg';
-import { Spinner } from '../../components/ui';
 
 export type TabProps = {
   slot: Slot;
@@ -16,12 +15,61 @@ export type TabProps = {
   art: ArtMap | null;
 };
 
-export function Loading() {
+/**
+ * While a part of the save is read: grey shapes where the content will be, so the tab keeps its size and the eye
+ * knows what's coming. `grid` for picture cards (Garage), `rows` for lists of switches (the default).
+ */
+export function Loading({ variant = 'rows' }: { variant?: 'rows' | 'grid' }) {
   return (
-    <div className="flex items-center gap-3 py-10 text-muted-foreground">
-      <Spinner />
-      Reading this part of the save…
+    <div className="flex flex-col gap-8" role="status" aria-label="Reading this part of the save">
+      <span className="sr-only">Reading this part of the save…</span>
+      <div className="flex items-center justify-between gap-4">
+        <div className="skel h-11 w-[220px] rounded-full" />
+        <div className="skel h-10 w-[180px]" />
+      </div>
+      <div className="flex flex-col gap-3">
+        <div className="skel h-4 w-40" />
+        <div className="skel h-3 w-[min(420px,80%)] opacity-70" />
+      </div>
+      {variant === 'grid' ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="flex flex-col gap-2.5 rounded-2xl border border-line p-2" style={{ opacity: 1 - i * 0.1 }}>
+              <div className="skel aspect-[16/9] w-full rounded-xl" />
+              <div className="skel mx-1 h-3.5 w-3/4" />
+              <div className="skel mx-1 mb-1 h-3 w-1/3 opacity-70" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex items-center gap-5 border-b border-line py-4 last:border-b-0" style={{ opacity: 1 - i * 0.15 }}>
+              <div className="flex flex-1 flex-col gap-2">
+                <div className="skel h-4" style={{ width: `${46 - i * 6}%` }} />
+                <div className="skel h-3 opacity-70" style={{ width: `${70 - i * 8}%` }} />
+              </div>
+              <div className="skel h-6 w-10 rounded-full" />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Marks something only shown with Experimental features on: it works in the engine but hasn't been tried on a PS5. */
+export function ExperimentalTag({ label = 'Experimental', className }: { label?: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex h-5 items-center gap-1 rounded-full border border-warn/30 bg-warn-soft px-2 text-[11px] font-medium whitespace-nowrap text-warn',
+        className,
+      )}
+    >
+      <FlaskConical className="size-3" strokeWidth={2.25} aria-hidden="true" />
+      {label}
+    </span>
   );
 }
 

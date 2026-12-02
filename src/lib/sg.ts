@@ -60,6 +60,8 @@ export type Job = {
   progress?: { files: number; total: number } | null;
   hint?: { code: string } | null;
   error?: { code: string; detail?: string } | null;
+  /** The engine's own step-by-step log of the task (timings and reasons only, no keys or account IDs). */
+  log?: unknown[];
   wait?: number | null;
   accounts?: { id: string; name: string; saves: number }[];
 };

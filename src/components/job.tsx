@@ -41,7 +41,40 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
           {errorText(job.error?.code, job.error?.detail)}
         </p>
       )}
+      {job.status === 'error' && (job.log?.length ?? 0) > 0 && <JobDetails log={job.log!} />}
     </div>
+  );
+}
+
+/** The engine's log for a failed task: what it was doing when it stopped. Copyable for support. */
+function JobDetails({ log }: { log: unknown[] }) {
+  const lines = log.slice(-25).map((x) => {
+    if (typeof x === 'string') return x;
+    try {
+      const o = x as Record<string, unknown>;
+      return typeof o.message === 'string' ? o.message : JSON.stringify(x);
+    } catch {
+      return String(x);
+    }
+  });
+  const text = lines.join('\n');
+  return (
+    <details className="group rounded-xl border border-line bg-black/30 text-[12.5px]">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-muted-foreground hover:text-foreground">
+        Details from the engine
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            void navigator.clipboard.writeText(text).catch(() => {});
+          }}
+          className="rounded-md px-2 py-0.5 text-[12px] hover:bg-white/[0.08]"
+        >
+          Copy
+        </button>
+      </summary>
+      <pre className="max-h-64 overflow-auto px-4 pb-3 font-mono leading-relaxed whitespace-pre-wrap text-foreground/80">{text}</pre>
+    </details>
   );
 }
 

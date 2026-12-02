@@ -4,6 +4,7 @@ import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
 import { Button, Checkbox, Panel, Tag } from '../components/ui';
 import { toPatch, type Draft } from '../lib/draft';
+import { fixFor } from '../lib/fixes';
 import { useEngine } from '../lib/engine';
 import { slotTitle, type Slot } from '../lib/sg';
 
@@ -29,12 +30,15 @@ export function Send({
   draft,
   onBack,
   onDone,
+  onFix,
 }: {
   mode: 'edits' | 'restore';
   slot: Slot;
   draft: Draft;
   onBack: () => void;
   onDone: () => void;
+  /** Apply a fix to the picks and go back to the editor. */
+  onFix: (fn: (d: Draft) => Draft) => void;
 }) {
   const { state, act } = useEngine();
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +122,43 @@ export function Send({
             )}
             {error && <ErrorNote>{error}</ErrorNote>}
           </Panel>
+
+          {patchJob?.status === 'error' && mode === 'edits' && (() => {
+            const fix = fixFor(patchJob.error?.code, draft);
+            return (
+              <Panel className="flex flex-col gap-3 border-warn/40 p-5">
+                <span className="text-[12px] font-medium tracking-[0.1em] text-warn uppercase">How to fix it</span>
+                {fix ? (
+                  <>
+                    <span className="text-[15px] font-medium">The problem is in {fix.part}</span>
+                    <span className="text-[14px] leading-relaxed text-muted-foreground">{fix.what}</span>
+                    <span className="text-[14px] leading-relaxed">{fix.how}</span>
+                    <span className="flex flex-wrap gap-2 pt-1">
+                      {fix.remove && (
+                        <Button onClick={() => onFix(fix.remove!)}>
+                          Remove it and go back
+                        </Button>
+                      )}
+                      <Button variant="secondary" onClick={onBack}>
+                        Back to my changes
+                      </Button>
+                    </span>
+                    <span className="text-[12.5px] text-muted-foreground">Nothing was written. All your other picks are kept.</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[14px] leading-relaxed">
+                      Go back, remove the most recent picks one by one (each has an × under Changes), and save again. If it keeps failing, send
+                      the details above to support.
+                    </span>
+                    <Button variant="secondary" className="self-start" onClick={onBack}>
+                      Back to my changes
+                    </Button>
+                  </>
+                )}
+              </Panel>
+            );
+          })()}
 
           <Panel className="flex flex-col">
             <div className="border-b border-line px-5 py-4 text-[14px] font-medium">

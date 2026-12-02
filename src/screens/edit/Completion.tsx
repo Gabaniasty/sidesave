@@ -13,6 +13,10 @@ type Comp = Record<string, any> & {
 const pct = (o: unknown): number | null => (typeof o === 'number' ? o : o && typeof o === 'object' ? ((o as any).percent ?? (o as any).value ?? null) : null);
 const fmt = (n: number | null) => (n == null ? '—' : `${Math.round(n * 10) / 10}%`);
 
+/** Collectible types the engine has confirmed on a PS5, and the ones it writes only when asked to (collectibles2.py). */
+const PROVEN_COLL = ['magazines', 'cards', 'watches'];
+const EXPERIMENTAL_COLL = ['bookswaps', 'magazinestyles', 'flamingos', 'scantargets', 'unidentified', 'extras'];
+
 const keysOf = (x: any): string[] => (Array.isArray(x) ? x.map((y) => (typeof y === 'string' ? y : y?.key)).filter(Boolean) : x && typeof x === 'object' ? Object.keys(x) : []);
 
 /** Each part of the 100% checklist the engine can complete, and the choice it takes (docs/API.md, Completion). */
@@ -57,7 +61,7 @@ const PARTS: { key: string; label: string; note: string; choice: (C: Comp) => un
   { key: 'vehicles', label: 'Vehicle compendium', note: 'The vehicle pages of the compendium.', choice: () => ({ count: 'min' }) },
 ];
 
-export function Completion({ slot, draft, setDraft }: TabProps) {
+export function Completion({ slot, draft, setDraft, safe }: TabProps) {
   const { data: C, error, loading } = useLoad<Comp>('/api/completion' + q(slot.file));
   const [after, setAfter] = useState<number | null>(null);
 
@@ -137,6 +141,22 @@ export function Completion({ slot, draft, setDraft }: TabProps) {
                 onToggle={() => set(p.key, p.label, draft.completion[p.key] ? undefined : p.choice(C))}
               />
             ))}
+            {!safe && C.collectibles && !C.collectibles.problem && (
+              <PickRow
+                title="All collectibles"
+                tag={<Tag tone="warn">Experimental</Tag>}
+                note="Also book swaps, magazine styles, flamingos, underwater and WAiNK scan targets, and the unnamed extras. The engine writes these the way finished saves hold them, but it hasn't been confirmed on a PS5. Replaces the Collectibles pick above."
+                on={(draft.completion.collectibles as { experimental?: unknown } | undefined)?.experimental != null}
+                onToggle={() => {
+                  const on = (draft.completion.collectibles as { experimental?: unknown } | undefined)?.experimental != null;
+                  set(
+                    'collectibles',
+                    'All collectibles (experimental)',
+                    on ? undefined : { categories: [...PROVEN_COLL, ...EXPERIMENTAL_COLL], experimental: EXPERIMENTAL_COLL, card_items: 'skip', watch_items: 'skip' },
+                  );
+                }}
+              />
+            )}
           </div>
         )}
       </Section>

@@ -132,6 +132,10 @@ function Flow() {
           slot={slot}
           draft={draft}
           onBack={() => setScreen(screen === 'send' ? 'edit' : 'done')}
+          onFix={(fn) => {
+            setDraft(fn);
+            setScreen('edit');
+          }}
           onDone={() => {
             setRestored(screen === 'restore');
             setScreen('done');

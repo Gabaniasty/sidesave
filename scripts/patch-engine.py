@@ -12,7 +12,7 @@ engine update that moves the code stops the build instead of shipping a half-pat
    Transfer listener"). This turns that on:
    - by itself, up to RESUME_TRIES times, when a try fails after the power prompt was accepted and before any file came;
    - on request, with {"resume": true} on /api/download, for a PS5 left waiting by an earlier copy.
-2. Raise the bank's extra-stack cap from 100 to 1,000 (see the edit at the end).
+2. Lift the bank's extra-stack cap (see the edit at the end).
 """
 import shutil
 import sys
@@ -75,14 +75,15 @@ edit("""                return self._send(200, {'job': start_job('download', lam
 
 app.write_text(text, encoding='utf-8')
 
-# 2. More bank stacks. Save Garage counts at most 100 extra $85,000 stacks toward the bank's limit (about $10.5M with
-#    the bank's own boxes), which a PS5 has shown spending normally. A bank of 3,218 stacks ($273M) made the game nearly
-#    freeze whenever it paid (Save Garage issue #21), so the cap goes up tenfold, not away: 1,000 stacks, about $85M
-#    more. The app marks anything past $10.5M as untested. Every stack still needs free Items room (money._new_stacks).
+# 2. No bank stack cap. Save Garage counts at most 100 extra $85,000 stacks toward the bank's limit (about $10.5M with
+#    the bank's own boxes), which a PS5 has shown spending normally. The owner asked for no cap with Experimental on, so
+#    the limit is only what the save can hold: free Items room for the stacks (money._new_stacks) and BANK_CEILING
+#    ($999,999,999, kept: the 32-bit ledger). A bank of 3,218 stacks ($273M) made the game nearly freeze whenever it
+#    paid (Save Garage issue #21); the app says so past $10.5M.
 money = eng / 'money.py'
 mtext = money.read_text(encoding='utf-8')
 OLD_CAP = '\nSTACK_CAP = 100\n'
 if mtext.count(OLD_CAP) != 1:
     raise SystemExit('patch-engine: expected one STACK_CAP = 100 in money.py')
-money.write_text(mtext.replace(OLD_CAP, '\nSTACK_CAP = 1000   # Sidesave: was 100, see scripts/patch-engine.py\n'), encoding='utf-8')
+money.write_text(mtext.replace(OLD_CAP, '\nSTACK_CAP = 10 ** 9   # Sidesave: no cap (was 100), see scripts/patch-engine.py\n'), encoding='utf-8')
 print('patch-engine: engine copied and patched at', eng)

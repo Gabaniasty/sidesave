@@ -135,7 +135,7 @@ function Row({
                 ? 'To go higher, turn on Experimental features for extra stacks, or raise your BuckMe card tier in the game.'
                 : stacksMax == null
                   ? 'A higher BuckMe card tier in the game raises the limit.'
-                  : 'That is 1,000 extra stacks, or as many as the save has room for. Far more stacks once made the game freeze when paying, so it stops there.'
+                  : 'That is all the save has room for: every $85,000 stack needs a free inventory row, and the game counts money only up to $999,999,999.'
               : item.kind === 'cash'
                 ? 'Put the rest in the bank or savings instead.'
                 : ''}

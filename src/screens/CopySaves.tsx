@@ -31,8 +31,8 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
               <span className="soft-pulse grid size-14 place-items-center rounded-full bg-select-soft text-select">
                 <Power className="size-6" strokeWidth={2} />
               </span>
-              <span className="text-[18px] font-medium">Tap the power button on your PS5</span>
-              <span className="text-[14px] leading-relaxed text-muted-foreground">A short press, about one second, until it beeps. Don't hold it.</span>
+              <span className="text-[18px] font-medium">Hold the PS5 power button for 1 second</span>
+              <span className="text-[14px] leading-relaxed text-muted-foreground">Press and hold about 1 second, until it beeps, then let go. The PS5 restarts into transfer mode: that's normal. Don't touch it until this finishes.</span>
             </div>
           ) : job?.stage === 'choose_account' && running ? (
             <div className="flex flex-col gap-3">
@@ -89,8 +89,8 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
             Click <strong className="font-medium">Copy from PS5</strong> here.
           </>,
           <>
-            When this app asks, tap the <strong className="font-medium">power button on the PS5</strong> once: a short
-            press, about one second, until it beeps. Don't hold it. That's the PS5's way of allowing the copy.
+            When this app asks, hold the <strong className="font-medium">PS5 power button</strong> for about 1 second
+            until it beeps. The PS5 restarts into transfer mode and sends the saves. That's normal.
           </>,
         ]}
       />

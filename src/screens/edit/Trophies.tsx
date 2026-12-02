@@ -178,7 +178,7 @@ export function Trophies({ slot, draft, setDraft, safe }: TabProps) {
               })
             }
           />
-          {safe && A.done < A.of && <p className="text-[13px] text-muted-foreground">Turn off “Only PS5-tested edits” to use this.</p>}
+          {safe && A.done < A.of && <p className="text-[13px] text-muted-foreground">Turn on Experimental features at the top to use this.</p>}
         </Section>
       )}
 

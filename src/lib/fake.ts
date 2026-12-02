@@ -135,11 +135,11 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
     case '/api/completion':
       return FAKE_COMPLETION;
     case '/api/preview':
-      return { ok: true, overall: { percent: 100 }, lines: [] };
+      return { ok: true, overall: { percent: 100 }, lines: FAKE_COMPLETION.checklist.lines.map((l) => ({ ...l, value: l.of, percent: 100, done: true })) };
     case '/api/trophies':
       return FAKE_TROPHIES;
     case '/api/stunt-edits':
-      return { edits: [{ group: '/usr/bin/bashx085ee24c', row: 12, base: 1, qual: 0, owner: 0, value: '20', newValue: 50, label: 'Stunt jumps found' }] };
+      return { edits: [{ group: '$0x085ee24c', row: 12, base: 1, qual: 0, owner: 0, value: '20', newValue: 50, label: 'Stunt jumps found' }] };
     case '/api/savedata':
       return fakeSavedata(file, new URLSearchParams(qs));
   }
@@ -342,16 +342,24 @@ const FAKE_WORLD = {
 
 const FAKE_COMPLETION = {
   checklist: {
-    overall: { percent: 38.4 },
+    overall: { percent: 89.1 },
     lines: [
-      ['story', 'Story', 41, 100], ['optional', 'Optional tasks', 22, 100], ['bankjobs', 'Bank jobs', 3, 22], ['stickups', 'Stick ups', 10, 72],
-      ['shootingranges', 'Shooting ranges', 9, 42], ['races', 'Races', 4, 30], ['stunts', 'Stunt jumps', 12, 50], ['vehicles', 'Vehicle compendium', 40, 230],
-      ['cardsets', 'Collectible cards', 6, 24], ['hoops', 'Hoops', 2, 20],
+      ['story', 'STORY COMPLETION', 100, 100], ['optionaltasks', 'OPTIONAL TASKS COMPLETED', 74, 100], ['gangs', 'GANG OPERATIONS CLEARED', 25, 39],
+      ['bankjobs', 'BANK JOBS FULLY COMPLETED', 22, 22], ['stickups', 'STICK UPS FULLY COMPLETED', 50, 50], ['vaults', 'VAULTS HIT', 8, 8],
+      ['kenton', 'KENTON SETS COMPLETED', 2, 5], ['cardsets', 'COLLECTIBLE CARD SETS FOUND', 9, 15], ['waink', 'WAINK LOCATIONS SCANNED', 41, 100],
+      ['underwater', 'UNDERWATER DISCOVERIES FOUND', 12, 33], ['magazines', 'MAGAZINES, BOOKS & COMICS FOUND', 30, 30],
+      ['flamingos_or_playlists_1', 'COCAINE FLAMINGOS DESTROYED', 38, 100], ['shootingranges', 'SHOOTING RANGE GOLD MEDALS', 42, 42],
+      ['races', 'UNIQUE RACES WON', 30, 30], ['stunts', 'STUNTS COMPLETED', 212, 300], ['hoops', 'BASKETBALL HOOPS', 90, 90],
+      ['vehicles', 'BASE MODEL VEHICLES', 200, 200], ['weapons', 'STANDARD ISSUE WEAPONS', 50, 50], ['animals', 'ANIMALS', 61, 100],
     ].map(([key, label, value, of]) => ({ key, label, section: 'Main', value, of, percent: Math.round(((value as number) / (of as number)) * 100), done: value === of })),
   },
   robberies: { lines: [] },
-  activities2: { lines: [{ key: 'shootingranges', confidence: 'verified' }, { key: 'races', confidence: 'inferred' }] },
+  activities2: { lines: [{ key: 'shootingranges', confidence: 'verified' }, { key: 'races', confidence: 'inferred' }, { key: 'bret', confidence: 'inferred' }] },
   collectibles: { categories: [{ key: 'cards' }, { key: 'magazines' }] },
+  compendium: { counters: {} },
+  gangs: { allGangs: {} },
+  tasks: { counter: 74 },
+  stunts: { groups: [{ id: 'jumps', done: 40, count: 50 }, { id: 'bridges', done: 3, count: 10 }] },
   cheats: { cheats: Array.from({ length: 62 }, (_, i) => ({ id: i.toString(16).padStart(8, '0'), name: `Cheat ${i + 1}`, unlocked: i < 4 })), unlocked: 4, storyFlag: { set: false } },
   errors: {},
 };

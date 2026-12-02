@@ -227,6 +227,16 @@ async function fakeGarage(file: string) {
     const cls = /police|swat|army|tank|rhino|heli|jet|boat|tow/i.test(p[0]) ? 'Special' : classes[i % 7];
     return { model, name: model, label: p[0], class: cls, tag: cls === 'Special' ? 'garage_unseen' : 'garage_seen', seen: i % 3 === 0, edition: false, owned: i < 3, donor: i % 2 === 0 ? { source: 'demo' } : null };
   });
+  // a few real catalogue models the engine has no picture of, so demo mode shows the placeholder cards too
+  const nopic: [string, string, string, string][] = [
+    ['00e83c17', 'hermes', "'50 Hermes", 'Muscle Cars'], ['34cfa6fa', 'schutzen', 'Schutzen', 'Coupes'], ['0535315e', 'pulsebike', 'Pulsebike', 'Bikes'],
+    ['615872f5', 'parkland', "'71 Parkland", 'Sedans'], ['7074f39d', 'bulldozer', 'Bulldozer', 'Industrial'], ['2ea68690', 'rhino', 'Rhino Tank', 'Military'],
+    ['aae49679', 'crake', 'Crake', 'Aircraft'], ['68874308', 'cretacean', 'Cretacean', 'Watercraft'],
+  ];
+  for (const [model, name, label, cls] of nopic) {
+    const seen = ['Muscle Cars', 'Coupes', 'Bikes', 'Sedans'].includes(cls);
+    catalogue.push({ model, name, label, class: cls, tag: seen ? 'garage_seen' : 'garage_unseen', seen: false, edition: false, owned: false, donor: null });
+  }
   const owned = catalogue.slice(0, 3);
   return {
     vehicles: owned.map((c, i) => ({ model: c.model, label: c.label, where: 'garage', property: 'g1', spot: i, spotId: `g1:${i}`, record: 'game', key: `k${i}`, plate: i === 0 ? 'EN4  76T' : null, plateEdit: i === 0, plateWhy: i === 0 ? null : 'not_parked' })),

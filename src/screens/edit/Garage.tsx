@@ -1,14 +1,17 @@
-import { Car, Check, Plus, Warehouse } from 'lucide-react';
+import {
+  Accessibility, Ambulance, Bike, Bus, Car, CarFront, Check, Construction, Container, Lock, Plane, Plus, Sailboat, Shield, TrainFront, Tractor, Truck,
+  Warehouse, type LucideIcon,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Tag } from '../../components/ui';
-import { vehiclePic, vehiclePicByLabel } from '../../lib/art';
+import { vehiclePic } from '../../lib/art';
 import { cn } from '../../lib/cn';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
-import { Chips, Loading, SearchBox, Section, Unavailable, type TabProps } from './common';
+import { Chips, Explain, Loading, SearchBox, Section, Unavailable, type TabProps } from './common';
 
-type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean; edition?: boolean; owned?: boolean; donor?: unknown };
-type Vehicle = { model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean };
+type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string };
+type Vehicle = { model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean; plateWhy?: string | null };
 type Property = { id: string; kind: string; label: string; name: string; owned: boolean; experimental: boolean };
 type GarageData = {
   vehicles: Vehicle[];
@@ -19,7 +22,32 @@ type GarageData = {
   problem: string | null;
 };
 
+const buyable0 = (d: GarageData) => d.properties.filter((p) => !p.owned && (p.kind === 'garage' || p.kind === 'edition') && !p.experimental);
 const spotsOf = (p: Property | undefined) => Number(p?.name?.match(/garage_0?(\d+)/)?.[1] ?? 0);
+
+/** Why a car's plate can't be changed, and what the player can do (plateWhy from GET /api/garage). */
+const PLATE_WHY: Record<string, string> = {
+  not_parked: 'Only a car parked in a garage spot has a plate the editor can change. Park it in one of your garages, save in the game, then copy your saves again.',
+  street_record: 'The save keeps this one as a street car, not a garage car. Park it in one of your garages, save in the game, then copy your saves again.',
+  no_record: 'This car has no record of its own in the save, so there is no plate to change. Park it in a garage in the game and copy your saves again.',
+  shared: 'Its plate is shared with another car in the save, so changing it would change both. It is left alone.',
+  layout: 'Its record isn’t laid out the way the editor expects, so its plate is left alone to keep the save safe.',
+  no_plate: 'The save holds no plate for this car, so there is nothing to change.',
+};
+
+/** Why a vehicle is marked "May not spawn", in plain words, from its class. */
+function spawnWhy(m: Model) {
+  const c = m.class;
+  const why =
+    c === 'Aircraft' || c === 'Watercraft'
+      ? 'Story saves have no hangar or dock, and planes and boats have never been seen in a garage.'
+      : c === 'Trains' || c === 'Trailers'
+        ? 'It isn’t a vehicle you drive on its own (a train, trailer or prop).'
+        : c === 'Military' || c === 'Emergency' || c === 'Other land vehicles'
+          ? 'Police, emergency and military vehicles have never been seen in a player’s garage.'
+          : 'This kind of vehicle has never been seen parked in a garage in a real save.';
+  return why + ' It may not show up in the game. If it doesn’t, nothing else is affected.';
+}
 
 const WHERE: Record<string, string> = {
   garage: 'Parked in a garage',
@@ -39,19 +67,17 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
   }, [data, safe]);
   const classes = useMemo(() => ['All', ...Array.from(new Set(models.map((m) => m.class))).sort()], [models]);
 
-  // A parked car's picture: its model in the catalogue (by id or name), else the picture with the same name.
-  const picFor = useMemo(() => {
+  // A parked car's model in the catalogue (by id or name, else by the name the game shows), for its picture and class.
+  const modelOf = useMemo(() => {
     const byModel = new Map<string, Model>();
     for (const m of data?.catalogue ?? []) {
       byModel.set(m.model, m);
       if (m.name) byModel.set(m.name, m);
     }
     const byLabel = new Map((data?.catalogue ?? []).map((m) => [m.label.toLowerCase(), m]));
-    return (v: Vehicle) => {
-      const m = (v.model && byModel.get(v.model)) || byLabel.get(v.label.toLowerCase());
-      return (m && vehiclePic(art, m.name, m.model)) || vehiclePic(art, v.model ?? undefined, v.model ?? undefined) || vehiclePicByLabel(art, v.label);
-    };
-  }, [data, art]);
+    return (v: Vehicle) => (v.model && byModel.get(v.model)) || byLabel.get(v.label.toLowerCase()) || null;
+  }, [data]);
+  const picOf = (v: Vehicle, m: Model | null) => (m && vehiclePic(art, m.name, m.model, m.label)) || vehiclePic(art, v.model, v.model, v.label);
 
   if (loading) return <Loading />;
   if (error || !data) return <Unavailable why={error} />;
@@ -69,7 +95,13 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
       added.has(m.model) ? { ...d, garageAdd: d.garageAdd.filter((a) => a.model !== m.model) } : { ...d, garageAdd: [...d.garageAdd, { model: m.model, label: m.label }] },
     );
 
-  const buyable = data.properties.filter((p) => !p.owned && (p.kind === 'garage' || p.kind === 'edition') && !p.experimental);
+  const buyable = buyable0(data);
+  const fullWhy =
+    vehicleRoom <= 0
+      ? `You have ${data.maxVehicles} vehicles, the most the phone can list. To add another, untick one you picked, or sell a car in the game, save, and copy your saves again.`
+      : buyable.length
+        ? 'Every garage spot is taken. Pick a garage under “Get more garage space” above for more spots, or untick a car you picked.'
+        : 'Every garage spot is taken and there are no more garages to add. Sell a car in the game, save, and copy your saves again.';
 
   return (
     <div className="flex flex-col gap-10">
@@ -81,9 +113,11 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
           <p className="text-[14px] text-muted-foreground">No vehicles yet.</p>
         ) : (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {data.vehicles.map((v, i) => (
+            {data.vehicles.map((v, i) => {
+              const m = modelOf(v);
+              return (
               <li key={(v.key ?? v.model ?? v.label) + i} className="flex flex-col gap-3 rounded-2xl border border-line bg-white/[0.03] p-3">
-                <Pic src={picFor(v)} />
+                <VehicleArt src={picOf(v, m)} label={v.label} cls={m?.class} />
                 <div className="flex flex-col gap-2 px-1 pb-1">
                   <span className="flex items-baseline justify-between gap-2">
                     <span className="truncate font-heading text-[15.5px] font-semibold">{v.label}</span>
@@ -104,9 +138,18 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                       }
                     />
                   )}
+                  {!v.plateEdit && v.plateWhy && PLATE_WHY[v.plateWhy] && (
+                    <Explain why={PLATE_WHY[v.plateWhy]} className="self-start">
+                      <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
+                        <Lock className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                        {v.plate ? `Plate ${v.plate.replace(/\s+/g, ' ')} can’t be changed here` : 'Plate can’t be changed here'}
+                      </span>
+                    </Explain>
+                  )}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </Section>
@@ -159,16 +202,13 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
         action={<SearchBox value={find} onChange={setFind} placeholder="Search vehicles" />}
       >
         <Chips label="Class" value={cls} onChange={setCls} options={classes.map((c) => ({ value: c, label: c }))} />
-        {!canAdd && (
-          <p className="rounded-xl bg-warn-soft px-4 py-3 text-[14px] text-warn">
-            {vehicleRoom <= 0 ? 'The phone lists 40 vehicles at most.' : 'No free garage spots left. Add a garage above.'}
-          </p>
-        )}
+        {!canAdd && <p className="rounded-xl bg-warn-soft px-4 py-3 text-[14px] leading-relaxed text-warn">{fullWhy}</p>}
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {shown.map((m) => {
             const on = added.has(m.model);
             return (
-              <li key={m.model}>
+              <li key={m.model} className="flex flex-col">
+                <Explain why={!on && !canAdd ? fullWhy : undefined}>
                 <button
                   type="button"
                   aria-pressed={on}
@@ -180,7 +220,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                   )}
                 >
                   <div className="relative">
-                    <Pic src={vehiclePic(art, m.name, m.model) ?? vehiclePicByLabel(art, m.label)} />
+                    <VehicleArt src={vehiclePic(art, m.name, m.model, m.label)} label={m.label} cls={m.class} />
                     <span
                       className={cn(
                         'absolute top-2 right-2 grid size-7 place-items-center rounded-full',
@@ -195,10 +235,15 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                     <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
                       {m.class}
                       {m.owned && ' · you have one'}
-                      {m.tag !== 'garage_seen' && <Tag tone="warn">May not spawn</Tag>}
                     </span>
                   </span>
                 </button>
+                </Explain>
+                {m.tag !== 'garage_seen' && (
+                  <Explain why={spawnWhy(m)} className="mt-1.5 self-start">
+                    <Tag tone="warn">May not spawn</Tag>
+                  </Explain>
+                )}
               </li>
             );
           })}
@@ -209,14 +254,50 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
   );
 }
 
-function Pic({ src }: { src: string | null }) {
-  return (
-    <div className="grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-xl bg-[radial-gradient(ellipse_at_center,rgb(255_255_255/0.08),transparent_70%)]">
-      {src ? (
+/** A lucide icon for each of the engine's vehicle classes, for vehicles the engine has no picture of. */
+const CLASS_ICON: [RegExp, LucideIcon][] = [
+  [/aircraft|heli|plane/i, Plane],
+  [/water|boat/i, Sailboat],
+  [/bike|motor/i, Bike],
+  [/train/i, TrainFront],
+  [/trailer/i, Container],
+  [/industrial/i, Construction],
+  [/utility|agri|tractor/i, Tractor],
+  [/military|police/i, Shield],
+  [/emergency/i, Ambulance],
+  [/transport|bus/i, Bus],
+  [/truck|van|pickup/i, Truck],
+  [/unclassified/i, Accessibility],
+  [/suv|off-road|land/i, CarFront],
+];
+const iconFor = (cls?: string) => CLASS_ICON.find(([re]) => cls && re.test(cls))?.[1] ?? Car;
+
+/**
+ * A vehicle's picture from the engine's art. For the few it has none of, a designed card in its place: the class icon
+ * over a soft coral wash, with the vehicle's class, so the grid stays even and nothing looks missing.
+ */
+function VehicleArt({ src, label, cls }: { src: string | null; label: string; cls?: string }) {
+  if (src)
+    return (
+      <div className="grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-xl bg-[radial-gradient(ellipse_at_center,rgb(255_255_255/0.08),transparent_70%)]">
         <img src={src} alt="" loading="lazy" decoding="async" className="size-full object-contain p-1" />
-      ) : (
-        <Car className="size-7 text-muted-foreground" strokeWidth={1.5} />
-      )}
+      </div>
+    );
+  const Icon = iconFor(cls);
+  return (
+    <div
+      role="img"
+      aria-label={cls ? `${label}, ${cls}` : label}
+      className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-xl bg-[radial-gradient(120%_90%_at_15%_0%,rgb(255_122_77/0.16),transparent_60%),linear-gradient(160deg,rgb(255_255_255/0.06),rgb(255_255_255/0.015))] ring-1 ring-white/[0.06] ring-inset"
+    >
+      <Icon aria-hidden="true" className="absolute -right-3 -bottom-4 size-24 text-white/[0.04]" strokeWidth={1.25} />
+      <span className="flex min-w-0 flex-col items-center gap-1.5 px-3 text-center">
+        <span className="grid size-10 place-items-center rounded-full bg-white/[0.07] ring-1 ring-white/10">
+          <Icon aria-hidden="true" className="size-5 text-primary/90" strokeWidth={1.6} />
+        </span>
+        <span className="line-clamp-1 font-heading text-[13.5px] font-semibold text-foreground/85">{label}</span>
+        {cls && <span className="text-[10.5px] font-medium tracking-[0.14em] text-muted-foreground uppercase">{cls}</span>}
+      </span>
     </div>
   );
 }

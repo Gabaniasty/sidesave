@@ -1,4 +1,6 @@
+import { Info } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '../../lib/cn';
 import type { ArtMap } from '../../lib/art';
 import type { Draft, Who } from '../../lib/draft';
@@ -146,5 +148,38 @@ export function PickRow({
         <span className="sr-only">{title}</span>
       </button>
     </div>
+  );
+}
+
+/**
+ * Why something can't be picked, and what the player can do about it, in a line under it. Keep it to one or two short
+ * sentences: the reason, then the way out.
+ */
+export function Why({ children, tone = 'muted', className }: { children: ReactNode; tone?: 'muted' | 'warn'; className?: string }) {
+  return (
+    <p className={cn('flex items-start gap-2 text-[12.5px] leading-relaxed', tone === 'warn' ? 'text-warn' : 'text-muted-foreground', className)}>
+      <Info className="mt-[3px] size-3.5 shrink-0 opacity-80" strokeWidth={2} aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/**
+ * The same, as a tooltip over a control that is greyed out. A disabled button gets no pointer events, so the trigger is
+ * a wrapper that can be hovered and focused. Without a reason it renders its child as it is.
+ */
+export function Explain({ why, children, className }: { why?: ReactNode; children: ReactNode; className?: string }) {
+  if (!why) return <>{children}</>;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className={cn('block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring', className)}>
+          {children}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" sideOffset={6} className="max-w-[280px] text-[12.5px] leading-snug">
+        {why}
+      </TooltipContent>
+    </Tooltip>
   );
 }

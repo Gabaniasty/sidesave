@@ -1,35 +1,39 @@
 [
     {
-        "version":  "0.1.14",
+        "version":  "0.1.15",
         "date":  "2026-12-02",
         "notes":  [
-                      "Copy screen: a live GarlicSaves status shows when their key service is slow, busy or limiting your sign-in, so you know before you start a copy"
+                      "Copying saves no longer gets stuck on \u0027Preparing to transfer\u0027: when GarlicSaves\u0027 keys come too late after the power-button restart, the app reconnects to the waiting PS5 by itself (up to 3 times), with no power button and no restart",
+                      "New \u0027Reconnect to the waiting PS5\u0027 button picks up a copy where it stopped, for a PS5 left on \u0027Preparing to transfer\u0027"
                   ]
     },
     {
         "value":  [
                       {
-                          "version":  "0.1.13",
+                          "version":  "0.1.14",
                           "date":  "2026-12-02",
                           "notes":  [
-                                        "If a copy stops after the power-button restart, the app now shows how to get the PS5 out of \u0027Preparing to transfer\u0027 (it\u0027s never changed by a copy)",
-                                        "The key-service error no longer tells you to close GTA: it says plainly that GarlicSaves\u0027 key consoles were busy and to wait 2-3 minutes"
+                                        "Copy screen: a live GarlicSaves status shows when their key service is slow, busy or limiting your sign-in, so you know before you start a copy"
                                     ]
                       },
                       {
                           "value":  [
                                         {
-                                            "version":  "0.1.12",
+                                            "version":  "0.1.13",
                                             "date":  "2026-12-02",
                                             "notes":  [
-                                                          "Copying saves: when GarlicSaves is busy or the PS5 drops the connection before the copy starts, the app now tries again by itself (twice, with a 20-second countdown you can stop)",
-                                                          "\u0027GarlicSaves can\u0027t be reached\u0027 no longer blames your internet: one missed check from a busy GarlicSaves now retries by itself",
-                                                          "Clearer error: it now says whether GarlicSaves\u0027 key service was slow or the PS5 was busy, read from the engine\u0027s own log",
-                                                          "New step: close GTA VI completely before copying, so the PS5 is on its home screen with nothing open"
+                                                          "If a copy stops after the power-button restart, the app now shows how to get the PS5 out of \u0027Preparing to transfer\u0027 (it\u0027s never changed by a copy)",
+                                                          "The key-service error no longer tells you to close GTA: it says plainly that GarlicSaves\u0027 key consoles were busy and to wait 2-3 minutes"
                                                       ]
+                                        },
+                                        {
+                                            "value":  [
+                                                          "@{version=0.1.12; date=2026-12-02; notes=System.Object[]}"
+                                                      ],
+                                            "Count":  1
                                         }
                                     ],
-                          "Count":  1
+                          "Count":  2
                       }
                   ],
         "Count":  2

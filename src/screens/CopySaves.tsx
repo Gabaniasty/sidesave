@@ -20,6 +20,12 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
   const [wait, setWait] = useState<number | null>(null);
   const seen = useRef<number | null>(job?.status === 'error' ? job.id : null); // a failure from before this screen opened isn't retried
   const run = async () => setError(await act('/api/download', {}));
+  /** Connect to a PS5 already waiting in Data Transfer mode, with the approval it already gave (no power button). */
+  const reconnect = async () => {
+    setAuto(0);
+    setWait(null);
+    setError(await act('/api/download', { resume: true }));
+  };
   const start = async () => {
     setAuto(0);
     setWait(null);
@@ -107,20 +113,29 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
               </Button>
             </div>
           )}
-          {ps5LeftWaiting(job) && (
-            <div className="flex flex-col gap-2 rounded-xl border border-warn/30 bg-warn-soft/40 px-4 py-3 text-[14px] leading-relaxed">
-              <span className="font-medium">Your PS5 is probably stuck on “Preparing to transfer”. To get it back:</span>
-              <ol className="ml-4 list-decimal text-muted-foreground">
-                <li>Hold the PS5 power button for about 7 seconds, until it beeps a second time. The PS5 turns off.</li>
-                <li>Wait until its light is off, then press the power button once to turn it on again.</li>
-                <li>Leave it on the home screen with nothing open, wait 2–3 minutes for GarlicSaves, then press Try again.</li>
-              </ol>
-              <span className="text-muted-foreground">Nothing on your PS5 was changed: copying only reads your saves.</span>
+          {ps5LeftWaiting(job) && wait == null && (
+            <div className="flex flex-col gap-3 rounded-xl border border-warn/30 bg-warn-soft/40 px-4 py-3 text-[14px] leading-relaxed">
+              <span className="font-medium">Your PS5 is still on “Preparing to transfer”, waiting for this computer.</span>
+              <span className="text-muted-foreground">
+                Reconnect to it: no power button, no restart. Nothing on your PS5 was changed, since copying only reads your saves.
+              </span>
+              <Button className="self-start" onClick={() => void reconnect()}>
+                <RotateCw className="size-4" />
+                Reconnect to the waiting PS5
+              </Button>
+              <details className="text-[13px] text-muted-foreground">
+                <summary className="cursor-pointer select-none">If the PS5 isn’t on that screen any more</summary>
+                <ol className="mt-2 ml-4 list-decimal">
+                  <li>If it’s stuck, hold the PS5 power button for about 7 seconds, until the second beep. It turns off.</li>
+                  <li>Wait until its light is off, then press the power button once to turn it on.</li>
+                  <li>Stay on the home screen with nothing open and press Try again (this asks for the power button once more).</li>
+                </ol>
+              </details>
             </div>
           )}
           {job?.status === 'error' && wait == null && (
             <Button variant="secondary" className="self-start" onClick={() => void start()}>
-              Try again
+              {ps5LeftWaiting(job) ? 'Start over (asks for the power button)' : 'Try again'}
             </Button>
           )}
           {ready && job?.status !== 'running' && (

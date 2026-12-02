@@ -6,7 +6,7 @@ import { rawKey, withRaw, type RawEdit } from '../../lib/draft';
 import { useEngine } from '../../lib/engine';
 import { POSITION, readPosition, type Position } from '../../lib/savedata';
 import { isAutosave, missionName, slotTitle, type Slot } from '../../lib/sg';
-import { Loading, Section, Unavailable, type TabProps } from './common';
+import { Explain, Loading, Section, Unavailable, Why, type TabProps } from './common';
 
 const AXES = ['x', 'y', 'z'] as const;
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -35,7 +35,10 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
   }, [slot.file, state?.slots]);
 
   if (here === undefined) return <Loading />;
-  if (!here) return <Unavailable why="This save doesn't keep a position the editor can read, so teleporting isn't offered for it." />;
+  if (!here)
+    return (
+      <Unavailable why="This save doesn’t keep a position the editor can read, so teleporting isn’t offered for it. Save somewhere else in the game, copy your saves again, and try once more." />
+    );
 
   const picked = AXES.map((a) => draft.raw?.[rawKey(POSITION.section, [...POSITION.path, '$' + a])]);
   const target = picked.some(Boolean) ? { x: Number(picked[0]?.newValue ?? here.x), y: Number(picked[1]?.newValue ?? here.y), z: Number(picked[2]?.newValue ?? here.z) } : null;
@@ -74,7 +77,10 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
         note="Each of your saves remembers exactly where you stood, so these are real spots in the game, on solid ground."
       >
         {others.length === 0 ? (
-          <p className="text-[14px] text-muted-foreground">Your other saves don't have readable positions.</p>
+          <Why>
+            None of your other saves has a position the editor can read, so there are no places to pick here. Save in a few spots in the game, copy your
+            saves again, and they’ll show up. You can still type coordinates below.
+          </Why>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">
             {others.map(({ slot: s, pos }) => {
@@ -82,6 +88,7 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
               const same = Math.abs(here.x - pos.x) < 1 && Math.abs(here.y - pos.y) < 1;
               return (
                 <li key={s.file}>
+                  <Explain why={same ? 'This save already puts you right here, so jumping there changes nothing. Pick another place.' : undefined}>
                   <button
                     type="button"
                     disabled={same}
@@ -100,6 +107,7 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
                     </span>
                     {same ? <Tag>Same spot</Tag> : on ? <Tag tone="select">Chosen</Tag> : null}
                   </button>
+                  </Explain>
                 </li>
               );
             })}
@@ -124,6 +132,13 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
               />
             </label>
           ))}
+          <Explain
+            why={
+              valid
+                ? undefined
+                : 'Fill in all three boxes with numbers. Each must be between -20,000 and 20,000 metres; use a dot for decimals.'
+            }
+          >
           <Button
             variant="secondary"
             disabled={!valid}
@@ -132,6 +147,7 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
             <Navigation className="size-4" />
             Teleport here
           </Button>
+          </Explain>
         </div>
       </Section>
 

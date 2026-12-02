@@ -114,6 +114,7 @@ export function PickRow({
   disabled,
   onToggle,
   right,
+  why,
 }: {
   title: ReactNode;
   note?: ReactNode;
@@ -122,6 +123,8 @@ export function PickRow({
   disabled?: boolean;
   onToggle: () => void;
   right?: ReactNode;
+  /** Shown under the note while the switch is greyed out: why, and what the player can do. */
+  why?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-5 border-b border-line py-4 last:border-b-0">
@@ -131,6 +134,7 @@ export function PickRow({
           {tag}
         </span>
         {note && <span className="text-[13px] leading-relaxed text-muted-foreground">{note}</span>}
+        {disabled && why && <Why className="mt-0.5">{why}</Why>}
       </div>
       {right}
       <button

@@ -123,11 +123,17 @@ export function lines(d: Draft): Line[] {
     if (d.consumables[w])
       out.push({ group: 'Weapons', label: `${whoName(w)} · consumables`, value: 'Fill up', remove: (x) => ({ ...x, consumables: { ...x.consumables, [w]: false } }) });
     const o = d.outfits[w];
-    if (o?.ids.length)
+    if (o && (o.ids.length || o.clear?.length))
       out.push({
         group: 'Wardrobe',
         label: `${whoName(w)} · outfits`,
-        value: o.labels.join(', ') + (o.clear?.length ? ` (${o.clear.length === 1 ? 'replaces one of yours' : `replaces ${o.clear.length} of yours`})` : ''),
+        value: [
+          o.clear?.length ? `Empty ${o.clear.length} slot${o.clear.length === 1 ? '' : 's'}` : '',
+          o.ids.length ? `add ${o.labels.join(', ')}` : '',
+        ]
+          .filter(Boolean)
+          .join(', then ')
+          .replace(/^add /, 'Add '),
         remove: (x) => ({ ...x, outfits: { ...x.outfits, [w]: undefined } }) });
   }
   const itemCount: Partial<Record<Who, number>> = {};

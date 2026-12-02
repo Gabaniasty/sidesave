@@ -5,7 +5,11 @@ import { cn } from '../../lib/cn';
 import { rawKey, withRaw } from '../../lib/draft';
 import { sdNode, sdSections, type SdItem, type SdNode, type SdSection } from '../../lib/savedata';
 import { errorText } from '../../lib/sg';
-import { Loading, SearchBox, Section, Unavailable, type TabProps } from './common';
+import { Explain, Loading, SearchBox, Section, Unavailable, Why, type TabProps } from './common';
+
+/** What to do about a part or value the engine keeps read-only. */
+const ELSEWHERE = 'The other tabs (Money, Garage, Wardrobe, Weapons, Character) change what can be changed safely.';
+const lockWhy = (reason: string) => `Can’t be changed here: ${reason.replace(/\.$/, '')}. ${ELSEWHERE}`;
 
 const means = (m: SdItem['means']) => (!m ? null : typeof m === 'string' ? m : m.text);
 const shortKey = (k: string | number) => (typeof k === 'number' ? `#${k}` : k.replace(/^\$/, ''));
@@ -50,12 +54,17 @@ export function Advanced({ slot, draft, setDraft, safe }: TabProps) {
     return (
       <Section
         title="Everything in the save"
-        note={`${sections.length} parts of the save, as the game stores them. Open one to see and change its values. ${safe ? 'Parts the engine marks risky are hidden while only PS5-tested edits are shown.' : 'Risky parts are shown: change them only if you know what they do.'}`}
+        note={`${sections.length} parts of the save, as the game stores them. Open one to see and change its values. ${
+          safe
+            ? `${sections.filter((s) => s.risky).length} risky parts are hidden while “Only PS5-tested edits” is on; turn it off at the top to see them.`
+            : 'Risky parts are shown: change them only if you know what they do.'
+        }`}
         action={<SearchBox value={find} onChange={setFind} placeholder="Search parts" />}
       >
         <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((s) => (
             <li key={s.hash}>
+              <Explain why={s.readOnly ? `You can look inside, but nothing here can be changed: ${s.readOnly.replace(/\.$/, '')}. ${ELSEWHERE}` : undefined}>
               <button
                 type="button"
                 onClick={() => {
@@ -73,6 +82,7 @@ export function Advanced({ slot, draft, setDraft, safe }: TabProps) {
                 {s.risky && <Tag tone="warn">Risky</Tag>}
                 {s.readOnly && <Lock className="size-3.5 text-muted-foreground" />}
               </button>
+              </Explain>
             </li>
           ))}
         </ul>
@@ -86,7 +96,11 @@ export function Advanced({ slot, draft, setDraft, safe }: TabProps) {
   return (
     <Section
       title={sec.name ?? `Part ${sec.hash}`}
-      note={sec.readOnly ? `Read-only here: ${sec.readOnly}.` : 'Change a number or a switch; it shows up under Changes. The engine checks each value before writing.'}
+      note={
+        sec.readOnly
+          ? `Read-only: ${sec.readOnly.replace(/\.$/, '')}. You can look, but not change anything here. ${ELSEWHERE}`
+          : 'Change a number or a switch; it shows up under Changes. The engine checks each value before writing. Values with a lock are kept as they are; hover one to see why.'
+      }
       action={<SearchBox value={find} onChange={setFind} placeholder="Filter values" />}
     >
       <nav className="flex flex-wrap items-center gap-1 text-[13px]" aria-label="Where you are in the save">
@@ -134,7 +148,11 @@ export function Advanced({ slot, draft, setDraft, safe }: TabProps) {
         ))}
         {items.length === 0 && <li className="px-4 py-6 text-[14px] text-muted-foreground">Nothing here.</li>}
       </ul>
-      {node && node.total > node.items.length && <p className="text-[12.5px] text-muted-foreground">Showing the first {node.items.length} of {node.total}.</p>}
+      {node && node.total > node.items.length && (
+        <Why>
+          Showing the first {node.items.length} of {node.total}: the engine sends a page at a time. Use Filter values above to find one.
+        </Why>
+      )}
     </Section>
   );
 }
@@ -212,10 +230,23 @@ function Row({
           )}
         </span>
       ) : (
-        <span className="flex max-w-[50%] items-center gap-2 truncate font-mono text-[13px] text-muted-foreground" title={item.readOnly ?? undefined}>
-          {item.readOnly && <Lock className="size-3.5 shrink-0" />}
-          <span className="truncate">{item.raw ?? item.kind}</span>
-        </span>
+        <Explain
+          why={
+            item.readOnly
+              ? lockWhy(item.readOnly)
+              : locked
+                ? undefined
+                : item.kind === 'text'
+                  ? 'Text values can’t be edited here, only numbers and switches.'
+                  : undefined
+          }
+          className="max-w-[50%]"
+        >
+          <span className="flex items-center gap-2 truncate font-mono text-[13px] text-muted-foreground">
+            {item.readOnly && <Lock className="size-3.5 shrink-0" />}
+            <span className="truncate">{item.raw ?? item.kind}</span>
+          </span>
+        </Explain>
       )}
     </li>
   );

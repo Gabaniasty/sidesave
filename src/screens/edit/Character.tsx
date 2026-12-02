@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
-import { GROWTH_NAME, levelName, type GrowthKey, type LevelKey, type Who, type WorldEdit } from '../../lib/draft';
+import { GROWTH_NAME, levelName, whoName, type GrowthKey, type LevelKey, type Who, type WorldEdit } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
-import { Loading, PickRow, Section, Unavailable, WhoSwitch, type TabProps } from './common';
+import { Loading, PickRow, Section, Unavailable, WhoSwitch, Why, type TabProps } from './common';
+
+const LATER = 'Play on a little, save in the game, then copy your saves again; it may read fine then.';
 
 type Lv = { value: number; max: number };
 type World = {
@@ -66,7 +68,7 @@ export function Character({ slot, draft, setDraft }: TabProps) {
         }
       >
         {!lv || data.levels?.problem ? (
-          <Unavailable />
+          <Unavailable why={`This save doesn’t keep ${whoName(who)}’s levels in a way the editor can change, so they’re left alone. ${LATER}`} />
         ) : (
           <div className="flex flex-col gap-4">
             {LEVELS.map((k) => {
@@ -114,7 +116,7 @@ export function Character({ slot, draft, setDraft }: TabProps) {
         }
       >
         {!gr || data.growth?.problem ? (
-          <Unavailable />
+          <Unavailable why={`This save doesn’t keep ${whoName(who)}’s bars in a way the editor can change, so they’re left alone. ${LATER}`} />
         ) : (
           <div className="flex flex-col gap-5">
             {GROWTH.map((k) => {
@@ -148,7 +150,7 @@ export function Character({ slot, draft, setDraft }: TabProps) {
 
       <Section title="Skills">
         {!pl || pl.attributesProblem ? (
-          <Unavailable />
+          <Unavailable why={`This save doesn’t keep ${whoName(who)}’s skills in a way the editor can change, so they’re left alone. ${LATER}`} />
         ) : (
           <div className="flex flex-col">
             <PickRow
@@ -162,6 +164,7 @@ export function Character({ slot, draft, setDraft }: TabProps) {
               note={`Now ${pl.meter} of 100.`}
               on={w[who]?.meter === 'full'}
               disabled={pl.meter >= 100}
+              why="It’s already full. Use the ability in the game and it can be filled again."
               onToggle={() => setW((x) => ({ ...x, [who]: { ...x[who], meter: x[who]?.meter ? undefined : 'full' } }))}
             />
           </div>
@@ -192,8 +195,15 @@ export function Character({ slot, draft, setDraft }: TabProps) {
               note={missing != null ? `${missing} of ${data.fog.mapTotal} map areas are still hidden.` : 'Clears the fog everywhere.'}
               on={w.fog === 'known'}
               disabled={missing === 0}
+              why="The whole map is already uncovered in this save."
               onToggle={() => setW((x) => ({ ...x, fog: x.fog ? undefined : 'known' }))}
             />
+          )}
+          {data.fog?.problem && (
+            <div className="border-b border-line py-4">
+              <span className="text-[15px] font-medium text-muted-foreground">Reveal the whole map</span>
+              <Why className="mt-1">This save keeps the map in a way the editor doesn’t recognise, so it’s left alone. {LATER}</Why>
+            </div>
           )}
           {data.clock && (
             <div className="flex items-center gap-5 py-4">

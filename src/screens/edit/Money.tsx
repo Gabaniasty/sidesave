@@ -4,7 +4,7 @@ import { Tag } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { money } from '../../lib/draft';
 import type { MoneyItem } from '../../lib/sg';
-import { Section, Unavailable, type TabProps } from './common';
+import { Section, Unavailable, Why, type TabProps } from './common';
 
 const NAME = (x: MoneyItem) =>
   ({ bank: 'Bank (BuckMe checking)', savings: 'Family savings', stash: 'Safehouse bed stash', pending: 'Pending deposits' })[x.kind] ??
@@ -26,10 +26,26 @@ function parse(s: string): number | undefined {
 }
 
 export function Money({ slot, draft, setDraft, safe }: TabProps) {
-  const items = slot.items.filter((x) => ['bank', 'savings', 'cash', 'stash', 'pending'].includes(x.kind) && (!safe || !x.experimental));
-  if (!items.length) return <Unavailable why="This save has no money accounts the editor can change." />;
+  const all = slot.items.filter((x) => ['bank', 'savings', 'cash', 'stash', 'pending'].includes(x.kind));
+  const items = all.filter((x) => !safe || !x.experimental);
+  const hidden = all.filter((x) => safe && x.experimental).map(NAME);
+  if (!items.length)
+    return (
+      <Unavailable
+        why={
+          hidden.length
+            ? `The only money here (${hidden.join(', ')}) isn’t tested on a PS5 yet, so it’s hidden. Turn off “Only PS5-tested edits” at the top to change it.`
+            : 'This save has no money accounts the editor can change. Earn or bank some money in the game, save, then copy your saves again.'
+        }
+      />
+    );
   return (
     <Section title="Money" note="Type an amount, or use Max. Shorthand works: 250k, 1.5m.">
+      {hidden.length > 0 && (
+        <Why>
+          {hidden.join(' and ')} {hidden.length === 1 ? 'is' : 'are'} hidden because {hidden.length === 1 ? 'it isn’t' : 'they aren’t'} tested on a PS5 yet. Turn off “Only PS5-tested edits” at the top to change {hidden.length === 1 ? 'it' : 'them'}.
+        </Why>
+      )}
       <div className="flex flex-col">
         {items.map((x) => {
           const key = `${x.inv}:${x.idx}`;
@@ -38,6 +54,7 @@ export function Money({ slot, draft, setDraft, safe }: TabProps) {
               key={key}
               item={x}
               stacksMax={!safe && x.kind === 'bank' && (x.maxStacks ?? 0) > (x.max ?? 0) ? x.maxStacks : undefined}
+              stacksHidden={safe && x.kind === 'bank' && (x.maxStacks ?? 0) > (x.max ?? 0)}
               edit={draft.money[key]?.newValue}
               onEdit={(v) =>
                 setDraft((d) => {
@@ -55,7 +72,19 @@ export function Money({ slot, draft, setDraft, safe }: TabProps) {
   );
 }
 
-function Row({ item, edit, onEdit, stacksMax }: { item: MoneyItem; edit?: number; onEdit: (v: number | undefined) => void; stacksMax?: number }) {
+function Row({
+  item,
+  edit,
+  onEdit,
+  stacksMax,
+  stacksHidden,
+}: {
+  item: MoneyItem;
+  edit?: number;
+  onEdit: (v: number | undefined) => void;
+  stacksMax?: number;
+  stacksHidden?: boolean;
+}) {
   const [text, setText] = useState(edit != null ? edit.toLocaleString('en-US') : '');
   const max = stacksMax ?? item.max ?? Infinity;
   const inStacks = stacksMax != null && edit != null && item.max != null && edit > item.max;
@@ -99,7 +128,20 @@ function Row({ item, edit, onEdit, stacksMax }: { item: MoneyItem; edit?: number
             </button>
           )}
         </div>
-        {over && <span className="text-[13px] text-warn">Capped at {money(max)}, the most this can hold. That amount is what gets saved.</span>}
+        {over && (
+          <Why tone="warn">
+            Capped at {money(max)}, the most this can hold, so that’s what gets saved.{' '}
+            {item.kind === 'bank'
+              ? stacksHidden
+                ? 'To go higher, turn off “Only PS5-tested edits” for experimental extra stacks, or raise your BuckMe card tier in the game.'
+                : stacksMax == null
+                  ? 'A higher BuckMe card tier in the game raises the limit.'
+                  : ''
+              : item.kind === 'cash'
+                ? 'Put the rest in the bank or savings instead.'
+                : ''}
+          </Why>
+        )}
         {inStacks && (
           <span className="text-[13px] leading-relaxed text-warn">
             Experimental: everything above {money(item.max)} goes into extra $85,000 stacks. The game may not let you spend it,

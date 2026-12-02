@@ -6,7 +6,7 @@ import { cn } from '../../lib/cn';
 import { whoName, WHO, type Who } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
-import { Loading, PickRow, Section, Unavailable, WhoSwitch, type TabProps } from './common';
+import { Loading, PickRow, Section, Unavailable, WhoSwitch, Why, type TabProps } from './common';
 
 type Gun = { id: string; name: string; label: string; kind: string };
 type SlotDetail = {
@@ -35,9 +35,14 @@ export function Weapons({ slot, draft, setDraft, art }: TabProps) {
         <div className="flex flex-col">
           <PickRow
             title="Refill all ammo"
-            note={ammoLow.length ? `${ammoLow.length} ammo types below a full load, for both characters.` : 'All ammo is already full.'}
+            note={ammoLow.length ? `${ammoLow.length} ammo types below a full load, for both characters.` : undefined}
             on={ammoOn}
             disabled={!ammoLow.length}
+            why={
+              data.ammo?.length
+                ? 'Every ammo type both characters carry is already full. Nothing to refill.'
+                : 'Neither character carries any ammo in this save. Buy some in the game, save, then copy your saves again.'
+            }
             onToggle={() =>
               setDraft((d) => {
                 const ammo = { ...d.ammo };
@@ -57,9 +62,14 @@ export function Weapons({ slot, draft, setDraft, art }: TabProps) {
               <PickRow
                 key={w}
                 title={`Fill ${whoName(w)}'s pockets`}
-                note={c?.problem ? 'Can’t be changed in this save.' : room.length ? room.map((x) => `${x.label} ${x.value} → ${x.max}`).join(' · ') : 'Already full.'}
+                note={!c?.problem && room.length ? room.map((x) => `${x.label} ${x.value} → ${x.max}`).join(' · ') : undefined}
                 on={!!draft.consumables[w]}
-                disabled={!!c?.problem || !room.length}
+                disabled={!c || !!c.problem || !room.length}
+                why={
+                  !c || c.problem
+                    ? `${whoName(w)}’s pockets aren’t laid out the way the editor expects in this save, so they’re left alone. Saving again in the game later may fix it.`
+                    : `${whoName(w)} already carries the most of each: Adrenaline, Zombix, cigarettes and cigars. Use some in the game and they can be filled again.`
+                }
                 onToggle={() => setDraft((d) => ({ ...d, consumables: { ...d.consumables, [w]: !d.consumables[w] } }))}
               />
             );
@@ -73,9 +83,15 @@ export function Weapons({ slot, draft, setDraft, art }: TabProps) {
         action={<WhoSwitch who={who} onWho={setWho} />}
       >
         {!g || g.problem ? (
-          <Unavailable why={g?.problem ? 'This character’s inventory can’t take new guns in this save.' : null} />
+          <Unavailable
+            why={
+              g?.problem
+                ? `${whoName(who)}’s inventory isn’t laid out the way the editor expects, so no guns are added to it. Play on a little, save in the game, then copy your saves again.`
+                : 'Guns can’t be read in this save. The rest of the editor still works.'
+            }
+          />
         ) : g.offered.length === 0 ? (
-          <p className="text-[14px] text-muted-foreground">{whoName(who)} already has every gun the editor can add.</p>
+          <Why>{whoName(who)} already has every gun the editor can add. Nothing to do here.</Why>
         ) : (
           <>
             <Button

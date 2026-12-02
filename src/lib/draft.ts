@@ -31,7 +31,8 @@ export type Draft = {
   guns: Partial<Record<Who, { ids: string[]; labels: string[] }>>;
   consumables: Partial<Record<Who, boolean>>;
   items: Record<string, { owner: Who; item: string; label: string }>;
-  outfits: Partial<Record<Who, { ids: string[]; labels: string[] }>>;
+  /** Saved outfits to copy in; `clear` lists the outfit slots (8 hex) emptied first, so an outfit picked for a slot in use replaces what's there. */
+  outfits: Partial<Record<Who, { ids: string[]; labels: string[]; clear?: string[] }>>;
   garageAdd: { model: string; label: string }[];
   garageGive: { id: string; label: string }[];
   plates: Record<string, { key: string; from: string; to: string; label: string }>;
@@ -77,7 +78,11 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   if (Object.keys(cons).length) body.consumables = cons;
   const items = Object.values(d.items).map(({ owner, item }) => ({ owner, item }));
   if (items.length) body.items = { add: items };
-  const outfits = Object.fromEntries(Object.entries(d.outfits).filter(([, v]) => v && v.ids.length).map(([k, v]) => [k, v!.ids]));
+  const outfits = Object.fromEntries(
+    Object.entries(d.outfits)
+      .filter(([, v]) => v && (v.ids.length || v.clear?.length))
+      .map(([k, v]) => [k, v!.clear?.length ? { add: v!.ids, clear: v!.clear } : v!.ids]),
+  );
   if (Object.keys(outfits).length) body.outfits = outfits;
   if (d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length) {
     body.garage = {
@@ -114,7 +119,11 @@ export function lines(d: Draft): Line[] {
       out.push({ group: 'Weapons', label: `${whoName(w)} · consumables`, value: 'Fill up', remove: (x) => ({ ...x, consumables: { ...x.consumables, [w]: false } }) });
     const o = d.outfits[w];
     if (o?.ids.length)
-      out.push({ group: 'Wardrobe', label: `${whoName(w)} · saved outfits`, value: o.labels.join(', '), remove: (x) => ({ ...x, outfits: { ...x.outfits, [w]: undefined } }) });
+      out.push({
+        group: 'Wardrobe',
+        label: `${whoName(w)} · outfits`,
+        value: o.labels.join(', ') + (o.clear?.length ? ` (${o.clear.length === 1 ? 'replaces one of yours' : `replaces ${o.clear.length} of yours`})` : ''),
+        remove: (x) => ({ ...x, outfits: { ...x.outfits, [w]: undefined } }) });
   }
   const itemCount: Partial<Record<Who, number>> = {};
   for (const i of Object.values(d.items)) itemCount[i.owner] = (itemCount[i.owner] ?? 0) + 1;

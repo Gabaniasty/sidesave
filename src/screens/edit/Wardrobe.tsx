@@ -1,18 +1,37 @@
-import { Check, Plus, Shirt } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Check, Plus, Replace, Shirt, Undo2 } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Button, Tag } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import type { Who } from '../../lib/draft';
+import { whoName } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
-import { Chips, Loading, SearchBox, Section, Unavailable, WhoSwitch, type TabProps } from './common';
+import { Chips, Explain, Loading, SearchBox, Section, Unavailable, Why, WhoSwitch, type TabProps } from './common';
 
-type CatItem = { id: string; k: string; c?: string; cat?: string; tg?: string[]; n?: string; t?: string };
-type Catalog = { items: CatItem[]; itemMax: number };
-type Outfit = { id: string; name: string | null; number: number; state: 'add' | 'has' | 'slot_in_use' | null };
+type CatItem = { id: string; k: string; c?: string; cat?: string; s?: string; tg?: string[]; n?: string; t?: string };
+type Catalog = { items: CatItem[]; itemMax: number; types?: Record<string, string> };
+type Garment = { id: string; catalog?: boolean; owned?: boolean | null; n?: string | null };
+type Outfit = {
+  id: string;
+  name: string | null;
+  number: number;
+  slot?: string;
+  src?: string;
+  state: 'add' | 'has' | 'slot_in_use' | null;
+  garments?: Garment[];
+};
+type OutfitChar = {
+  key: Who;
+  name: string;
+  problem: string | null;
+  itemsProblem?: string | null;
+  free?: number | null;
+  outfits: Outfit[];
+  outfitSlots?: { slot: string; empty: boolean; has: string | null }[] | null;
+};
 type ItemsData = {
   characters: { key: Who; name: string; problem: string | null; items: number; have: string[] }[];
-  outfits: { characters: { key: Who; name: string; problem: string | null; outfits: Outfit[] }[] } | null;
+  outfits: { characters: OutfitChar[] } | null;
   errors?: Record<string, string>;
 };
 
@@ -24,23 +43,64 @@ const KIND_NAME: Record<string, string> = {
   phone_wallpaper: 'Phone wallpaper', phone_ringtone: 'Ringtone',
 };
 
+/** The catalogue's categories (`cat`), in the order the game's wardrobe goes, with readable names. */
+const CATS: [string, string][] = [
+  ['tops', 'Tops'], ['bottoms', 'Bottoms'], ['shoes', 'Shoes'], ['hats', 'Hats and masks'], ['glasses', 'Glasses'],
+  ['jewellery', 'Jewellery and watches'], ['underwear', 'Underwear and swimwear'], ['bags', 'Bags and gloves'], ['other', 'Other clothing'],
+  ['cosmetics', 'Makeup, nails and grillz'], ['piercings', 'Piercings'], ['hair', 'Hair'], ['tattoos', 'Tattoos'], ['phone', 'Phone cases and mods'],
+];
+const CAT_NAME = new Map(CATS);
+const CAT_ORDER = new Map(CATS.map(([c], i) => [c, i]));
+const catName = (c?: string) => (c && CAT_NAME.get(c)) || (c ? c.charAt(0).toUpperCase() + c.slice(1).replace(/_/g, ' ') : 'Other');
+
+/** garment_s01_tshirtcrewneck_fr1_004_027: its type, then the style and colour numbers. */
+const GARMENT = /^garment_s\d+_([a-z]+)_(?:fr|mr)\d+_(\d{3})_(\d{3})$/;
+const PHONE = /^phone_mod_(ringtone|tint|wallpaper|case)_(.+)$/;
+const PHONE_NAME: Record<string, string> = { ringtone: 'Ringtone', tint: 'Phone tint', wallpaper: 'Wallpaper', case: 'Phone case' };
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** name: the title; sub: the small print under it; label: the whole name in one line (for Changes and search). */
+type Named = { name: string; sub: string; label: string; anon: boolean; sort: string };
+
 /**
- * The game's own text when it has one; else a readable form of the item's internal name
- * ("garment_s01_tshirtcrewneck_fr1_004_027" → "Tshirtcrewneck 004 027"); else its kind and id.
- * (1,872 of the catalogue's 4,873 items have no name at all, which used to crash this tab.)
+ * A readable name for a catalogue item, the way Save Garage's own page names them: the game's text when the catalogue
+ * has it; else the garment's type in words with its style and colour numbers; else a cleaned-up internal name; else its
+ * kind and category, with the id as the small print. Never throws: 1,872 of the catalogue's 4,873 items have no name.
  */
-const nice = (i: CatItem) => {
-  if (i.t) return i.t;
-  if (i.n)
-    return i.n
-      .replace(/^(garment|clothing|item)_/, '')
-      .replace(/_s\d+_|_fr\d+_/g, ' ')
-      .replace(/_/g, ' ')
-      .replace(/^\w/, (c) => c.toUpperCase());
-  return `${KIND_NAME[i.k] ?? 'Item'} ${i.id}`;
+function nameItem(i: CatItem, types: Record<string, string>): Named {
+  const n = typeof i.n === 'string' ? i.n : '';
+  const g = GARMENT.exec(n);
+  const style = g ? `style ${Number(g[2])}, colour ${Number(g[3])}` : '';
+  if (i.t) return { name: i.t, sub: style ? cap(style) : '', label: i.t, anon: false, sort: `0${i.t}` };
+  if (g) {
+    const type = types[g[1]] ?? cap(g[1]);
+    return { name: type, sub: cap(style), label: `${type} · ${style}`, anon: false, sort: `1${type}${g[2]}${g[3]}` };
+  }
+  const p = PHONE.exec(n);
+  if (p) {
+    const rest = /^([fm]_)?default$/.test(p[2]) ? 'standard' : /^\d+$/.test(p[2]) ? String(Number(p[2])) : p[2].replace(/_/g, ' ');
+    const name = `${PHONE_NAME[p[1]]} ${rest}`;
+    return { name, sub: '', label: name, anon: false, sort: `1${name}` };
+  }
+  if (/^[a-z]+(_[a-z0-9]+)+$/.test(n)) {
+    const name = cap(n.replace(/^(garment|clothing|item|appearance)_(s\d+_)?/, '').replace(/_/g, ' '));
+    return { name, sub: '', label: name, anon: false, sort: `2${name}` };
+  }
+  const kind = KIND_NAME[i.k] ?? 'Item';
+  const cat = catName(i.cat);
+  const name = cat.toLowerCase().includes(kind.toLowerCase().split(' ')[0]) ? kind : `${kind} · ${cat}`;
+  return { name, sub: `ID ${i.id.toUpperCase()}`, label: `${name} (${i.id.toUpperCase()})`, anon: true, sort: `3${name}${i.id}` };
+}
+
+const TAG_WHY = {
+  edited: 'Only seen in saves changed by other editors, never in one the game wrote itself. The game may remove it when the save loads.',
+  edition: 'Comes with an edition or bonus pack.',
+  story: 'A story item. Adding it before its mission may clash with that mission.',
 };
 
-const catName = (c: string) => (c ? c.charAt(0).toUpperCase() + c.slice(1).replace(/_/g, ' ') : 'Other');
+/** Items shown per category when "All" is chosen, before "See all". */
+const PER_GROUP = 9;
+const PAGE = 150;
 
 export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
   const cat = useLoad<Catalog>('/api/items/catalog');
@@ -48,153 +108,421 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
   const [who, setWho] = useState<Who>('lucia');
   const [group, setGroup] = useState('All');
   const [find, setFind] = useState('');
+  const [limit, setLimit] = useState(PAGE);
 
   const ch = mine.data?.characters.find((c) => c.key === who);
   const letter = who === 'lucia' ? 'L' : 'J';
 
-  const offered = useMemo(() => {
-    if (!cat.data || !ch) return [];
+  // Every item's readable name, worked out once per catalogue.
+  const names = useMemo(() => {
+    const m = new Map<string, Named>();
+    const types = cat.data?.types ?? {};
+    for (const i of cat.data?.items ?? []) m.set(i.id, nameItem(i, types));
+    return m;
+  }, [cat.data]);
+  const nameOf = (i: CatItem) => names.get(i.id) ?? nameItem(i, {});
+
+  const { offered, hidden } = useMemo(() => {
+    if (!cat.data || !ch) return { offered: [] as CatItem[], hidden: 0 };
     const have = new Set(ch.have ?? []);
-    return cat.data.items.filter((i) => {
+    let hidden = 0;
+    const offered = cat.data.items.filter((i) => {
+      if (!LOOKS.has(i.k) || !(i.c ?? 'LJ').includes(letter) || have.has(i.id)) return false;
       const tg = i.tg ?? [];
-      return LOOKS.has(i.k) && (i.c ?? 'LJ').includes(letter) && !have.has(i.id) && (!safe || (!tg.includes('edited') && !tg.includes('story')));
+      if (safe && (tg.includes('edited') || tg.includes('story'))) {
+        hidden++;
+        return false;
+      }
+      return true;
     });
-  }, [cat.data, ch, letter, safe]);
+    offered.sort((a, b) => {
+      const ca = CAT_ORDER.get(a.cat ?? '') ?? 99;
+      const cb = CAT_ORDER.get(b.cat ?? '') ?? 99;
+      return ca - cb || (names.get(a.id)?.sort ?? '').localeCompare(names.get(b.id)?.sort ?? '');
+    });
+    return { offered, hidden };
+  }, [cat.data, ch, letter, safe, names]);
 
   if (cat.loading || mine.loading) return <Loading />;
   if (cat.error || mine.error || !cat.data || !mine.data) return <Unavailable why={cat.error || mine.error} />;
 
-  const groups = ['All', ...Array.from(new Set(offered.map((i) => i.cat ?? 'other'))).sort()];
-  const list = offered.filter((i) => (group === 'All' || (i.cat ?? 'other') === group) && (!find || nice(i).toLowerCase().includes(find.toLowerCase())));
+  const counts = new Map<string, number>();
+  for (const i of offered) counts.set(i.cat ?? 'other', (counts.get(i.cat ?? 'other') ?? 0) + 1);
+  const groups = [...counts.keys()];
+  const needle = find.trim().toLowerCase();
+  const matches = (i: CatItem) => {
+    if (!needle) return true;
+    const n = nameOf(i);
+    return `${n.label} ${n.sub} ${i.n ?? ''} ${i.id} ${catName(i.cat)}`.toLowerCase().includes(needle);
+  };
+  const list = offered.filter((i) => (group === 'All' || (i.cat ?? 'other') === group) && matches(i));
   const key = (id: string) => `${who}:${id}`;
   const picked = Object.values(draft.items).filter((i) => i.owner === who).length;
   const room = cat.data.itemMax - (ch?.items ?? 0) - picked;
+  const fullWhy = `${whoName(who)}’s inventory is full: the game allows ${cat.data.itemMax.toLocaleString('en-US')} items. Untick something you picked to make room.`;
 
   const toggle = (i: CatItem) =>
     setDraft((d) => {
       const items = { ...d.items };
       if (items[key(i.id)]) delete items[key(i.id)];
-      else items[key(i.id)] = { owner: who, item: i.id, label: nice(i) };
+      else items[key(i.id)] = { owner: who, item: i.id, label: nameOf(i).label };
       return { ...d, items };
     });
   const addAll = () =>
     setDraft((d) => {
       const items = { ...d.items };
-      for (const i of list.slice(0, Math.max(0, room))) items[key(i.id)] = { owner: who, item: i.id, label: nice(i) };
+      for (const i of list.filter((x) => !items[key(x.id)]).slice(0, Math.max(0, room))) items[key(i.id)] = { owner: who, item: i.id, label: nameOf(i).label };
       return { ...d, items };
     });
 
+  const pick = (g: string) => {
+    setGroup(g);
+    setLimit(PAGE);
+  };
+
+  const card = (i: CatItem) => {
+    const on = !!draft.items[key(i.id)];
+    const n = nameOf(i);
+    const tg = i.tg ?? [];
+    const flag = tg.includes('edited') ? TAG_WHY.edited : tg.includes('story') ? TAG_WHY.story : null;
+    return (
+      <li key={i.id} className="flex">
+        <Explain why={!on && room <= 0 ? fullWhy : undefined} className="w-full">
+          <button
+            type="button"
+            aria-pressed={on}
+            onClick={() => toggle(i)}
+            disabled={!on && room <= 0}
+            title={flag ?? undefined}
+            className={cn(
+              'flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+              on ? 'border-select bg-select-soft' : 'border-line bg-surface hover:border-line-strong',
+            )}
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className={cn('truncate text-[14px]', n.anon && 'text-foreground/80')}>{n.name}</span>
+              {(n.sub || flag) && (
+                <span className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted-foreground">
+                  {n.sub && <span className={cn('truncate', n.anon && 'font-mono tracking-wide')}>{n.sub}</span>}
+                  {tg.includes('edited') && <span className="shrink-0 text-warn">may drop</span>}
+                  {tg.includes('story') && <span className="shrink-0 text-warn">story item</span>}
+                </span>
+              )}
+            </span>
+            {on ? <Check className="size-4 shrink-0 text-select" strokeWidth={2.5} /> : <Plus className="size-4 shrink-0 text-muted-foreground" />}
+          </button>
+        </Explain>
+      </li>
+    );
+  };
+
+  const has = (t: string) => list.some((i) => i.tg?.includes(t));
   const oc = mine.data.outfits?.characters.find((c) => c.key === who);
-  const pickedOutfits = new Set(draft.outfits[who]?.ids ?? []);
-  const toggleOutfit = (o: Outfit) =>
-    setDraft((d) => {
-      const cur = d.outfits[who] ?? { ids: [], labels: [] };
-      const has = cur.ids.includes(o.id);
-      const ids = has ? cur.ids.filter((x) => x !== o.id) : [...cur.ids, o.id];
-      const labels = ids.map((id) => oc?.outfits.find((x) => x.id === id)?.name ?? 'Outfit');
-      return { ...d, outfits: { ...d.outfits, [who]: { ids, labels } } };
-    });
 
   return (
     <div className="flex flex-col gap-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <WhoSwitch who={who} onWho={(w) => { setWho(w); setGroup('All'); }} />
+        <WhoSwitch
+          who={who}
+          onWho={(w) => {
+            setWho(w);
+            pick('All');
+          }}
+        />
         <span className="tabular text-[13px] text-muted-foreground">
-          Inventory {(ch?.items ?? 0) + picked} of {cat.data.itemMax}
+          Inventory {((ch?.items ?? 0) + picked).toLocaleString('en-US')} of {cat.data.itemMax.toLocaleString('en-US')}
         </span>
       </div>
 
       {ch?.problem ? (
-        <Unavailable why="This character's inventory isn't laid out the way the editor expects, so it's left alone." />
+        <Unavailable why="This character’s inventory isn’t laid out the way the editor expects, so nothing is added to it. Play on a little, save in the game, then copy your saves again and it may read fine." />
       ) : (
         <>
-          <Section
-            title="Saved outfits"
-            note="Complete outfits dropped straight into the empty outfit slots, ready to wear from the wardrobe. Tested on a PS5."
-          >
-            {!oc || oc.problem ? (
-              <Unavailable why={mine.data.errors?.outfits ? 'Saved outfits can’t be read in this save.' : null} />
-            ) : (
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-                {oc.outfits.map((o) => {
-                  const on = pickedOutfits.has(o.id);
-                  const can = o.state === 'add';
-                  return (
-                    <li key={o.id}>
-                      <button
-                        type="button"
-                        aria-pressed={on}
-                        disabled={!can}
-                        onClick={() => toggleOutfit(o)}
-                        className={cn(
-                          'flex h-16 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors disabled:cursor-not-allowed',
-                          on ? 'border-select bg-select-soft' : 'border-line bg-surface hover:border-line-strong',
-                          !can && 'opacity-55',
-                        )}
-                      >
-                        <Shirt className={cn('size-5 shrink-0', on ? 'text-select' : 'text-muted-foreground')} strokeWidth={1.75} />
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-[14px] font-medium">{o.name ?? `Outfit ${o.number}`}</span>
-                          <span className="text-[12px] text-muted-foreground">{o.state === 'has' ? 'Already yours' : o.state === 'slot_in_use' ? 'Slot in use' : on ? 'Added' : 'Add'}</span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Section>
+          <Outfits who={who} oc={oc} error={mine.data.errors?.outfits} draft={draft} setDraft={setDraft} />
 
           <Section
             title="Clothes and looks"
             note={
-              safe
-                ? `${offered.length} items this character doesn't have. Items only seen in edited saves, and story items, are hidden in safe mode.`
-                : `${offered.length} items this character doesn't have, including ones the game may drop.`
+              <>
+                {offered.length.toLocaleString('en-US')} items {whoName(who)} doesn’t have yet.
+                {safe && hidden > 0 && (
+                  <>
+                    {' '}
+                    {hidden.toLocaleString('en-US')} more {hidden === 1 ? 'is' : 'are'} hidden because {hidden === 1 ? 'it was' : 'they were'} only seen in edited saves or are story items. Turn off “Only PS5-tested
+                    edits” at the top to see them.
+                  </>
+                )}
+              </>
             }
-            action={<SearchBox value={find} onChange={setFind} placeholder="Search clothes" />}
+            action={
+              <SearchBox
+                value={find}
+                onChange={(v) => {
+                  setFind(v);
+                  setLimit(PAGE);
+                }}
+                placeholder="Search clothes, e.g. jeans"
+              />
+            }
           >
-            <Chips label="Category" value={group} onChange={setGroup} options={groups.map((g) => ({ value: g, label: g === 'All' ? 'All' : catName(g) }))} />
+            <Chips
+              label="Category"
+              value={group}
+              onChange={pick}
+              options={[{ value: 'All', label: 'All', count: offered.length }, ...groups.map((g) => ({ value: g, label: catName(g), count: counts.get(g) }))]}
+            />
             <div className="flex flex-wrap items-center gap-3">
-              <Button variant="secondary" size="sm" onClick={addAll} disabled={!list.length || room <= 0}>
-                <Plus className="size-3.5" />
-                Add all {list.length} {group === 'All' ? '' : catName(group).toLowerCase()}
-              </Button>
-              {room < list.length && <span className="text-[13px] text-warn">Room for {Math.max(0, room)} more in this inventory.</span>}
+              <Explain why={room <= 0 ? fullWhy : !list.length ? 'Nothing here to add. Try another category or clear the search.' : undefined}>
+                <Button variant="secondary" size="sm" onClick={addAll} disabled={!list.length || room <= 0}>
+                  <Plus className="size-3.5" />
+                  Add all {list.length.toLocaleString('en-US')} {group === 'All' ? (needle ? 'found' : '') : catName(group).toLowerCase()}
+                </Button>
+              </Explain>
+              {has('edition') && (
+                <Explain why={TAG_WHY.edition}>
+                  <Tag>Includes edition items</Tag>
+                </Explain>
+              )}
+              {has('edited') && (
+                <Explain why={TAG_WHY.edited}>
+                  <Tag tone="warn">Some may drop</Tag>
+                </Explain>
+              )}
+              {has('story') && (
+                <Explain why={TAG_WHY.story}>
+                  <Tag tone="warn">Includes story items</Tag>
+                </Explain>
+              )}
             </div>
-            <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {list.slice(0, 300).map((i) => {
-                const on = !!draft.items[key(i.id)];
-                return (
-                  <li key={i.id}>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggle(i)}
-                      disabled={!on && room <= 0}
-                      className={cn(
-                        'flex h-14 w-full items-center gap-3 rounded-xl border px-4 text-left transition-colors disabled:opacity-50',
-                        on ? 'border-select bg-select-soft' : 'border-line bg-surface hover:border-line-strong',
-                      )}
-                    >
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-[14px]">{nice(i)}</span>
-                        <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
-                          {catName(i.cat ?? '')}
-                          {i.tg?.includes('edition') && <Tag>Edition</Tag>}
-                          {i.tg?.includes('edited') && <Tag tone="warn">May drop</Tag>}
-                        </span>
-                      </span>
-                      {on ? <Check className="size-4 text-select" strokeWidth={2.5} /> : <Plus className="size-4 text-muted-foreground" />}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            {list.length > 300 && <p className="text-[13px] text-muted-foreground">Showing 300 of {list.length}. Search or pick a category to narrow it, or use Add all.</p>}
+            {room > 0 && room < list.length && (
+              <Why tone="warn">
+                Room for {room.toLocaleString('en-US')} more: the game allows {cat.data.itemMax.toLocaleString('en-US')} items per character, so Add all takes the
+                first {room.toLocaleString('en-US')}.
+              </Why>
+            )}
+
+            {group === 'All' && !needle ? (
+              <div className="flex flex-col gap-7">
+                {groups.map((g) => {
+                  const inG = list.filter((i) => (i.cat ?? 'other') === g);
+                  return (
+                    <div key={g} className="flex flex-col gap-3">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <h4 className="font-heading text-[15px] font-semibold">
+                          {catName(g)} <span className="tabular ml-1 text-[13px] font-normal text-muted-foreground">{inG.length.toLocaleString('en-US')}</span>
+                        </h4>
+                        {inG.length > PER_GROUP && (
+                          <button type="button" onClick={() => pick(g)} className="text-[13px] text-primary hover:underline">
+                            See all {inG.length.toLocaleString('en-US')}
+                          </button>
+                        )}
+                      </div>
+                      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{inG.slice(0, PER_GROUP).map(card)}</ul>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <>
+                <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{list.slice(0, limit).map(card)}</ul>
+                {list.length > limit && (
+                  <Button variant="ghost" size="sm" className="self-start" onClick={() => setLimit((l) => l + PAGE)}>
+                    Show more ({(list.length - limit).toLocaleString('en-US')} left)
+                  </Button>
+                )}
+              </>
+            )}
+            {list.length === 0 && (
+              <p className="text-[13px] text-muted-foreground">{needle ? 'Nothing matches that search.' : `${whoName(who)} already has everything here.`}</p>
+            )}
+            <p className="text-[12px] leading-relaxed text-muted-foreground">
+              Names are the game’s where it has one. Others are the garment type with its style and colour numbers, as the game files them. A few items only
+              have an ID.
+            </p>
           </Section>
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Saved outfits: complete outfits copied into a character's outfit slots. Each outfit has its own slot. An empty slot
+ * is simply filled; a slot holding something else can be replaced (the engine empties it first, then writes the
+ * outfit), and the player's own outfit that was there is gone from this save (the backup still has it).
+ */
+function Outfits({
+  who,
+  oc,
+  error,
+  draft,
+  setDraft,
+}: {
+  who: Who;
+  oc: OutfitChar | undefined;
+  error?: string;
+  draft: TabProps['draft'];
+  setDraft: TabProps['setDraft'];
+}) {
+  const cur = draft.outfits[who];
+  const picked = new Set(cur?.ids ?? []);
+  const clears = new Set(cur?.clear ?? []);
+  const holderOf = (slot?: string) => {
+    const h = slot ? oc?.outfitSlots?.find((s) => s.slot === slot)?.has : null;
+    return h ? oc?.outfits.find((o) => o.id === h) : undefined;
+  };
+  const title = (o: Outfit) => o.name ?? `Outfit ${o.number}`;
+  const itemsBlocked = (o: Outfit) => !!oc?.itemsProblem && (o.garments ?? []).some((g) => g.catalog);
+
+  /** Pick or drop an outfit; replacing also empties its slot first. One outfit per slot. */
+  const set = (o: Outfit, on: boolean, replace = false) =>
+    setDraft((d) => {
+      const was = d.outfits[who] ?? { ids: [], labels: [] };
+      const sameSlot = (x: string) => !!o.slot && oc?.outfits.find((y) => y.id === x)?.slot === o.slot;
+      let ids = was.ids.filter((x) => x !== o.id && !sameSlot(x));
+      let clear = (was.clear ?? []).filter((s) => s !== o.slot);
+      if (on) {
+        ids = [...ids, o.id];
+        if (replace && o.slot) clear = [...clear, o.slot];
+      }
+      const labels = ids.map((id) => oc?.outfits.find((x) => x.id === id)?.name ?? 'Outfit');
+      return { ...d, outfits: { ...d.outfits, [who]: ids.length || clear.length ? { ids, labels, clear } : undefined } };
+    });
+
+  return (
+    <Section
+      title="Saved outfits"
+      note="Complete outfits from two finished saves, each dropped into its own outfit slot and ready to wear from the wardrobe. Tested on a PS5."
+    >
+      {!oc || oc.problem ? (
+        <Unavailable
+          why={
+            error || oc?.problem
+              ? 'This save keeps its saved outfits in a way the editor doesn’t recognise, so they’re left alone. Everything else here still works.'
+              : null
+          }
+        />
+      ) : (
+        <>
+          <ul className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {oc.outfits.map((o) => {
+              const on = picked.has(o.id);
+              const replacing = on && o.state === 'slot_in_use' && !!o.slot && clears.has(o.slot);
+              const blocked = itemsBlocked(o);
+              const holder = holderOf(o.slot);
+              const inUse = holder ? `Its slot holds ${title(holder)}, copied in earlier.` : 'Its slot holds an outfit you saved yourself in the game.';
+
+              if (o.state === 'has')
+                return (
+                  <OutfitCard key={o.id} name={title(o)} state="has" status="Already yours">
+                    <Why>This save already has this exact outfit in its slot, so there’s nothing to add. Wear it from the wardrobe in the game.</Why>
+                  </OutfitCard>
+                );
+
+              if (o.state === 'slot_in_use')
+                return (
+                  <OutfitCard key={o.id} name={title(o)} state={replacing ? 'replace' : 'off'} status={replacing ? 'Will replace the outfit in its slot' : 'Slot in use'}>
+                    {blocked ? (
+                      <Why>{inUse} Its clothes can’t be added to this inventory either, so it can’t be copied into this save.</Why>
+                    ) : replacing ? (
+                      <>
+                        <Why tone="warn">
+                          {holder ? `${title(holder)} is` : 'Your own saved outfit in that slot is'} removed from this save and {title(o)} takes its place. The
+                          original stays in your backup.
+                        </Why>
+                        <span className="flex flex-wrap items-center gap-2">
+                          <Button variant="ghost" size="sm" onClick={() => set(o, false)}>
+                            <Undo2 className="size-3.5" />
+                            Keep my outfit
+                          </Button>
+                          <Explain why="Filling an empty slot is tested on a PS5. Emptying a full slot first writes the game's own empty record, but hasn't been tried on a console yet.">
+                            <Tag tone="warn">Not tested on a PS5 yet</Tag>
+                          </Explain>
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Why>
+                          {inUse} Replace it below, or keep yours: free that slot in the game’s wardrobe, save, and copy your saves again.
+                        </Why>
+                        <Button variant="secondary" size="sm" className="self-start" onClick={() => set(o, true, true)}>
+                          <Replace className="size-3.5" />
+                          Replace my outfit in this slot
+                        </Button>
+                      </>
+                    )}
+                  </OutfitCard>
+                );
+
+              if (blocked)
+                return (
+                  <OutfitCard key={o.id} name={title(o)} state="off" status="Can’t be added here">
+                    <Why>Its clothes go into the wardrobe first, and this character’s inventory can’t be read in this save.</Why>
+                  </OutfitCard>
+                );
+
+              return <OutfitCard key={o.id} name={title(o)} state={on ? 'on' : 'add'} status={on ? 'Added' : 'Empty slot, ready to add'} onClick={() => set(o, !on)} />;
+            })}
+          </ul>
+          {oc.outfits.some((o) => o.state === 'has' || o.state === 'slot_in_use') && (
+            <p className="text-[12px] leading-relaxed text-muted-foreground">
+              Every outfit belongs in one particular slot. “Already yours”: that slot already holds this outfit. “Slot in use”: it holds a different outfit,
+              which you can keep or replace.
+            </p>
+          )}
+        </>
+      )}
+    </Section>
+  );
+}
+
+function OutfitCard({
+  name,
+  status,
+  state,
+  onClick,
+  children,
+}: {
+  name: string;
+  status: string;
+  state: 'add' | 'on' | 'has' | 'off' | 'replace';
+  onClick?: () => void;
+  children?: ReactNode;
+}) {
+  const head = (
+    <span className="flex w-full items-center gap-3">
+      <span
+        className={cn(
+          'grid size-9 shrink-0 place-items-center rounded-full',
+          state === 'on' ? 'bg-primary/20 text-primary' : state === 'replace' ? 'bg-warn-soft text-warn' : state === 'has' ? 'bg-ok-soft text-ok' : 'bg-white/[0.06] text-muted-foreground',
+        )}
+      >
+        {state === 'has' || state === 'on' ? <Check className="size-4" strokeWidth={2.5} /> : state === 'replace' ? <Replace className="size-4" /> : <Shirt className="size-4" strokeWidth={1.75} />}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[14px] font-medium">{name}</span>
+        <span className={cn('text-[12px]', state === 'replace' ? 'text-warn' : state === 'has' ? 'text-ok' : 'text-muted-foreground')}>{status}</span>
+      </span>
+      {onClick && (state === 'on' ? <Check className="size-4 text-select" strokeWidth={2.5} /> : <Plus className="size-4 text-muted-foreground" />)}
+    </span>
+  );
+  const box = cn(
+    'flex w-full flex-col gap-3 rounded-xl border p-3 text-left transition-colors',
+    state === 'on' ? 'border-select bg-select-soft' : state === 'replace' ? 'border-warn/50 bg-warn-soft' : 'border-line bg-surface',
+    onClick && state !== 'on' && 'hover:border-line-strong',
+  );
+  return (
+    <li className="flex">
+      {onClick ? (
+        <button type="button" aria-pressed={state === 'on'} onClick={onClick} className={box}>
+          {head}
+        </button>
+      ) : (
+        <div className={box}>
+          {head}
+          {children}
+        </div>
+      )}
+    </li>
   );
 }

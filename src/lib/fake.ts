@@ -265,12 +265,31 @@ const GARMENTS: [string, string, string, 'L' | 'J' | 'LJ', string[]][] = [
   ['a1000008', 'shoes', 'Boat shoes', 'J', ['edited']],
   ['a1000009', 'hats', 'Bucket hat', 'LJ', ['game']],
   ['a1000010', 'glasses', 'Aviators', 'LJ', ['game']],
-  ['a1000011', 'jewelry', 'Gold chain', 'LJ', ['game', 'edition']],
+  ['a1000011', 'jewellery', 'Gold chain', 'LJ', ['game', 'edition']],
   ['a1000012', 'tops', 'Story jacket', 'J', ['game', 'story']],
 ];
 const FAKE_CATALOG = {
   tags: { game: 'seen in a game-written save', edited: 'only seen in edited saves', edition: 'edition or bonus item', story: 'story item' },
-  items: GARMENTS.map(([id, cat, t, c, tg]) => ({ id, k: 'clothing', l: 4, c, s: 'x', cat, tg, n: 'garment_' + t.toLowerCase().replace(/\W+/g, '_'), t })),
+  types: { tshirtcrewneck: 'T-shirt crew neck', pantsjeans: 'Pants jeans', shoessneakers: 'Shoes sneakers', hatcapcasual: 'Hat cap casual', brabikini: 'Bra bikini' },
+  items: [
+    ...GARMENTS.map(([id, cat, t, c, tg]) => ({ id, k: 'clothing', l: 4, c, s: 'x', cat, tg, n: 'garment_' + t.toLowerCase().replace(/\W+/g, '_'), t })),
+    // like most of the real catalogue: an internal garment name without the game's text, or no name at all
+    ...(
+      [
+        ['tshirtcrewneck', 'tops', 'fr1', 4, 27], ['tshirtcrewneck', 'tops', 'mr1', 12, 99], ['tshirtcrewneck', 'tops', 'fr1', 28, 7], ['pantsjeans', 'bottoms', 'fr1', 47, 3],
+        ['pantsjeans', 'bottoms', 'mr1', 7, 1], ['shoessneakers', 'shoes', 'fr1', 57, 8], ['shoessneakers', 'shoes', 'mr1', 50, 6], ['hatcapcasual', 'hats', 'mr1', 1, 37],
+        ['hatcapcasual', 'hats', 'fr1', 4, 1], ['brabikini', 'underwear', 'fr1', 16, 1],
+      ] as [string, string, string, number, number][]
+    ).map(([type, cat, r, a, b], i) => ({
+      id: (0xb2000000 + i).toString(16), k: 'clothing', l: 4, c: r === 'fr1' ? 'L' : 'J', s: 'x', cat, tg: i % 4 === 3 ? ['edited'] : ['game'],
+      n: `garment_s01_${type}_${r}_${String(a).padStart(3, '0')}_${String(b).padStart(3, '0')}`,
+    })),
+    ...[['clothing', 'tops'], ['clothing', 'hats'], ['makeup', 'cosmetics'], ['nail_polish', 'cosmetics'], ['tattoo', 'tattoos'], ['piercing', 'piercings']].map(([k, cat], i) => ({
+      id: (0xc3a10000 + i * 7919).toString(16), k, l: 1, c: 'LJ', s: 'x', cat, tg: ['game'],
+    })),
+    { id: 'd4000001', k: 'phone_ringtone', l: 1, c: 'LJ', s: 'x', cat: 'phone', tg: ['game'], n: 'phone_mod_ringtone_03' },
+    { id: 'd4000002', k: 'phone_case', l: 1, c: 'LJ', s: 'x', cat: 'phone', tg: ['game'], n: 'phone_mod_case_f_default' },
+  ],
   guns: {},
   itemLimit: 4095,
   itemMax: 4422,
@@ -282,8 +301,10 @@ const OUTFITS = {
 function fakeItems() {
   const ch = (key: 'lucia' | 'jason', name: string) => ({ key, name, problem: null, items: 247, have: key === 'lucia' ? ['a1000002'] : ['a1000001'] });
   const oc = (key: 'lucia' | 'jason', name: string) => ({
-    key, name, problem: null, free: 10, inUse: 1,
-    outfits: OUTFITS[key].map((n, i) => ({ id: `${key[0]}-${i}`, name: n, number: i + 1, slot: `s${i}`, src: 'both', state: i === 0 && key === 'jason' ? 'has' : 'add', garments: [] })),
+    key, name, problem: null, itemsProblem: null, free: 9, inUse: 2,
+    // the first outfit's slot already holds it; the second's holds the player's own outfit
+    outfits: OUTFITS[key].map((n, i) => ({ id: `${key[0]}-${i}`, name: n, number: i + 1, slot: `5a00000${i}`, src: 'both', state: i === 0 ? 'has' : i === 1 ? 'slot_in_use' : 'add', garments: [] })),
+    outfitSlots: OUTFITS[key].map((_, i) => ({ slot: `5a00000${i}`, empty: i > 1, has: i === 0 ? `${key[0]}-0` : null })),
   });
   return { characters: [ch('lucia', 'Lucia'), ch('jason', 'Jason')], outfits: { characters: [oc('lucia', 'Lucia'), oc('jason', 'Jason')] }, errors: {} };
 }

@@ -136,6 +136,8 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return FAKE_COMPLETION;
     case '/api/preview':
       return { ok: true, overall: { percent: 100 }, lines: [] };
+    case '/api/savedata':
+      return fakeSavedata(file, new URLSearchParams(qs));
   }
   throw Object.assign(new Error('not_in_demo'), { code: 'not_in_demo' });
 }
@@ -151,6 +153,49 @@ function summarise(body: any) {
 }
 
 // ---------------------------------------------------------------- fake data
+
+const FAKE_POS: Record<string, [number, number, number]> = {
+  sdimg_sce_sdmemory: [-4620.32, -3310.24, 3.25],
+  sdimg_SAVEDATASARC0001: [-3120.5, -1888.1, 12.4],
+  sdimg_SAVEDATASARC0002: [-4620.32, -3310.24, 3.25],
+  sdimg_SAVEDATASARC0003: [-512.9, 1204.6, 34.8],
+};
+
+function fakeSavedata(file: string, qp: URLSearchParams) {
+  const section = qp.get('section');
+  if (!section)
+    return {
+      sections: [
+        { hash: 'e528fe31', name: 'PlayerPed', bytes: 235, readOnly: null, risky: false },
+        { hash: 'ec2a7ce9', name: 'ScriptInitialSpawn', bytes: 331, readOnly: null, risky: false },
+        { hash: '765fb4e3', name: 'SimpleVariables', bytes: 305, readOnly: null, risky: false },
+        { hash: '7e56d644', name: 'Vehicles', bytes: 49510, readOnly: 'vehicle records are protected by a checksum', risky: false },
+        { hash: '22a87829', name: 'PlayerCharacter', bytes: 718, readOnly: null, risky: true },
+      ],
+    };
+  const path = JSON.parse(qp.get('path') ?? '[]') as string[];
+  if (section === 'e528fe31' && path[path.length - 1] === '$0x0c928991') {
+    const [x, y, z] = FAKE_POS[file] ?? [0, 0, 0];
+    return { section, path, total: 3, offset: 0, readOnly: null, risky: false, items: [
+      { key: '$x', label: '$x', kind: 'float', raw: x.toFixed(6) },
+      { key: '$y', label: '$y', kind: 'float', raw: y.toFixed(6) },
+      { key: '$z', label: '$z', kind: 'float', raw: z.toFixed(6) },
+    ] };
+  }
+  if (section === 'e528fe31' && path.length < 2)
+    return { section, path, total: 1, offset: 0, readOnly: null, risky: false, items: [{ key: path.length ? '$0xe528fe31' : '$0x7a47cb05', label: path.length ? 'PlayerPed' : 'CodeSaveBlock', kind: 'object', count: path.length ? 4 : 1 }] };
+  if (section === 'e528fe31')
+    return { section, path, total: 4, offset: 0, readOnly: null, risky: false, items: [
+      { key: '$0x0c928991', label: 'Position', kind: 'object', count: 3 },
+      { key: '$0x0834e1d0', label: 'fHealth', kind: 'float', raw: '149.000000' },
+      { key: '$0x4802abf7', label: 'fMaxHealth', kind: 'float', raw: '100.000000', readOnly: 'the game keeps maximum health at 100 in every save' },
+      { key: '$0x2b1468f0', label: '$0x2b1468f0', kind: 'bool', raw: 'true' },
+    ] };
+  return { section, path, total: 2, offset: 0, readOnly: null, risky: false, items: [
+    { key: '$0xebc4f380', label: 'LastWeatherInterp', kind: 'float', raw: '0.000000' },
+    { key: '$0x353ff1e9', label: 'LastWeatherNext', kind: 'int', raw: '0' },
+  ] };
+}
 
 async function fakeSlot() {
   const art = await loadArt();

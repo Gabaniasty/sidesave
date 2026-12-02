@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Progress, TopBar } from './components/layout';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { Toaster } from '@/components/ui/sonner';
+import { Scene, TopBar } from './components/layout';
 import { emptyDraft, type Draft } from './lib/draft';
 import { EngineProvider, useEngine } from './lib/engine';
 import { enterDemo, isDemo } from './lib/sg';
@@ -17,10 +19,28 @@ import { Welcome } from './screens/Welcome';
 type Screen = 'welcome' | 'offline' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'done';
 const STEP_OF: Partial<Record<Screen, number>> = { connect: 0, signin: 1, pair: 2, copy: 3, choose: 4, edit: 5, send: 6, restore: 6 };
 
+/** The still from the game behind each step (public/art, from the engine; (c) Rockstar Games). */
+const SCENE: Record<Screen, string> = {
+  welcome: 'extra-vice-city-sign-1600.webp',
+  offline: 'texture-night-city-1600.webp',
+  connect: 'place-leonida-keys-1600.webp',
+  signin: 'place-mount-kalaga-1600.webp',
+  pair: 'texture-sunset-palms-1600.webp',
+  copy: 'extra-vice-city-sign-1600.webp',
+  choose: 'place-port-gellhorn-1600.webp',
+  edit: 'texture-night-city-1600.webp',
+  send: 'place-port-gellhorn-1600.webp',
+  restore: 'place-port-gellhorn-1600.webp',
+  done: 'place-leonida-keys-1600.webp',
+};
+
 export function App() {
   return (
     <EngineProvider>
-      <Flow />
+      <TooltipProvider delayDuration={300}>
+        <Flow />
+        <Toaster position="bottom-right" />
+      </TooltipProvider>
     </EngineProvider>
   );
 }
@@ -59,9 +79,8 @@ function Flow() {
 
   return (
     <div className="flex h-full flex-col">
-      <TopBar />
-      {step !== undefined && <Progress step={step} />}
-
+      <Scene image={SCENE[screen]} />
+      <TopBar step={step} />
       {screen === 'welcome' && <Welcome onStart={resume} />}
       {screen === 'offline' && (
         <Offline

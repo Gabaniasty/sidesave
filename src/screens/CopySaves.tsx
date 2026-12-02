@@ -32,7 +32,7 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
                 <Power className="size-6" strokeWidth={2} />
               </span>
               <span className="text-[18px] font-medium">Tap the power button on your PS5</span>
-              <span className="text-[14px] leading-relaxed text-muted">A short press, about one second, until it beeps. Don't hold it.</span>
+              <span className="text-[14px] leading-relaxed text-muted-foreground">A short press, about one second, until it beeps. Don't hold it.</span>
             </div>
           ) : job?.stage === 'choose_account' && running ? (
             <div className="flex flex-col gap-3">
@@ -40,7 +40,7 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
               {(job.accounts ?? []).map((a) => (
                 <Button key={a.id} variant="secondary" className="justify-between" onClick={async () => setError(await act('/api/choose-account', { owner: a.id }))}>
                   {a.name}
-                  <span className="text-muted">{a.saves} saves</span>
+                  <span className="text-muted-foreground">{a.saves} saves</span>
                 </Button>
               ))}
             </div>
@@ -52,7 +52,7 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
             <div className="flex flex-1 flex-col justify-between gap-6">
               <div className="flex flex-col gap-2">
                 <span className="text-[15px] font-medium">Ready when you are</span>
-                <span className="text-[14px] leading-relaxed text-muted">
+                <span className="text-[14px] leading-relaxed text-muted-foreground">
                   Every save comes over, plus a backup on this computer. Nothing on the PS5 changes in this step.
                 </span>
               </div>

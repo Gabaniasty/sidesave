@@ -100,12 +100,12 @@ export function Completion({ slot, draft, setDraft }: TabProps) {
     <div className="flex flex-col gap-10">
       <div className="flex flex-wrap items-end gap-10">
         <div className="flex flex-col gap-1">
-          <span className="text-[13px] text-muted">100% completion now</span>
+          <span className="text-[13px] text-muted-foreground">100% completion now</span>
           <span className="tabular text-[40px] leading-none font-semibold tracking-[-0.03em]">{fmt(now)}</span>
         </div>
         {after != null && (
           <div className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted">After your picks</span>
+            <span className="text-[13px] text-muted-foreground">After your picks</span>
             <span className="tabular text-[40px] leading-none font-semibold tracking-[-0.03em] text-ok">{fmt(after)}</span>
           </div>
         )}
@@ -159,7 +159,7 @@ export function Completion({ slot, draft, setDraft }: TabProps) {
               <li key={l.key} className="flex flex-col gap-1.5">
                 <div className="flex items-baseline justify-between gap-3 text-[14px]">
                   <span className="truncate">{l.label}</span>
-                  <span className="tabular font-mono text-[12px] text-muted">
+                  <span className="tabular font-mono text-[12px] text-muted-foreground">
                     {l.value} / {l.of}
                   </span>
                 </div>

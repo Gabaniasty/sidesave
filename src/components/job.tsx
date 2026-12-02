@@ -14,7 +14,7 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
           const done = job.status === 'done' ? true : at > i;
           const now = job.status === 'running' && at === i;
           return (
-            <li key={s} className={cn('flex items-center gap-3 text-[14px]', !done && !now && 'text-muted')}>
+            <li key={s} className={cn('flex items-center gap-3 text-[14px]', !done && !now && 'text-muted-foreground')}>
               {done ? (
                 <span className="grid size-5 place-items-center rounded-full bg-ok text-surface">
                   <Check className="size-3" strokeWidth={3} />
@@ -26,11 +26,11 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
               )}
               <span className={cn(now && 'font-medium')}>{stageText(s)}</span>
               {now && job.progress && (
-                <span className="tabular ml-auto font-mono text-[12px] text-muted">
+                <span className="tabular ml-auto font-mono text-[12px] text-muted-foreground">
                   {job.progress.files} / {job.progress.total}
                 </span>
               )}
-              {now && job.wait ? <span className="tabular ml-auto font-mono text-[12px] text-muted">{job.wait}s</span> : null}
+              {now && job.wait ? <span className="tabular ml-auto font-mono text-[12px] text-muted-foreground">{job.wait}s</span> : null}
             </li>
           );
         })}

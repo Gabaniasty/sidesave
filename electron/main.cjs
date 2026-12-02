@@ -145,6 +145,8 @@ async function start() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
+      // The background music can start without a click; the speaker button in the app mutes it.
+      autoplayPolicy: 'no-user-gesture-required',
       preload: path.join(__dirname, 'preload.cjs'),
     },
   });

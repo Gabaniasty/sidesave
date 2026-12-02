@@ -39,11 +39,11 @@ export function UpdateButton() {
     );
   if (s?.state === 'downloading')
     return (
-      <span className="flex items-center gap-2 text-[13px] text-muted">
+      <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
         <Spinner className="size-3.5" />
         Downloading {s.version}
         {s.percent != null ? ` · ${s.percent}%` : ''}
       </span>
     );
-  return version ? <span className="hidden text-[13px] text-muted md:inline">v{version}</span> : null;
+  return version ? <span className="hidden text-[13px] text-muted-foreground md:inline">v{version}</span> : null;
 }

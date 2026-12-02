@@ -16,7 +16,7 @@ export function Done({ slot, restored, onMore, onRestore }: { slot: Slot; restor
           <h1 className="text-[34px] leading-[1.1] font-semibold tracking-[-0.03em]">
             {restored ? 'Your original saves are back.' : 'Your edited save is on the PS5.'}
           </h1>
-          <p className="max-w-[48ch] text-[16px] leading-relaxed text-muted">
+          <p className="max-w-[48ch] text-[16px] leading-relaxed text-muted-foreground">
             {restored ? 'Everything is as it was before you edited.' : 'Load it from the game’s menu. Your other saves are exactly where they were.'}
           </p>
           <div className="mt-2 flex flex-wrap gap-3">
@@ -46,9 +46,9 @@ export function Done({ slot, restored, onMore, onRestore }: { slot: Slot; restor
         </div>
         {!restored && (
           <Panel className="flex flex-col gap-4 self-start p-6">
-            <span className="text-[13px] text-muted">In GTA VI, open</span>
+            <span className="text-[13px] text-muted-foreground">In GTA VI, open</span>
             <PathChips parts={['Pause menu', 'Game', 'Load Game', `${slotTitle(slot)} · ${missionName(slot)}`]} />
-            <p className="border-t border-line pt-4 text-[14px] leading-relaxed text-muted">
+            <p className="border-t border-line pt-4 text-[14px] leading-relaxed text-muted-foreground">
               Load the spare, not Continue. The game's autosave follows whichever save you play, so to go back to your
               normal game, load your own save the same way.
             </p>

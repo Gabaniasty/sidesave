@@ -75,7 +75,7 @@ export function Weapons({ slot, draft, setDraft, art }: TabProps) {
         {!g || g.problem ? (
           <Unavailable why={g?.problem ? 'This character’s inventory can’t take new guns in this save.' : null} />
         ) : g.offered.length === 0 ? (
-          <p className="text-[14px] text-muted">{whoName(who)} already has every gun the editor can add.</p>
+          <p className="text-[14px] text-muted-foreground">{whoName(who)} already has every gun the editor can add.</p>
         ) : (
           <>
             <Button
@@ -102,21 +102,21 @@ export function Weapons({ slot, draft, setDraft, art }: TabProps) {
                       )}
                     >
                       <span className="grid h-16 place-items-center">
-                        {pic ? <img src={pic} alt="" className="max-h-16 w-auto dark:invert-0" loading="lazy" /> : <Crosshair className="size-6 text-muted" strokeWidth={1.5} />}
+                        {pic ? <img src={pic} alt="" className="max-h-16 w-auto dark:invert-0" loading="lazy" /> : <Crosshair className="size-6 text-muted-foreground" strokeWidth={1.5} />}
                       </span>
                       <span className="flex items-center gap-2">
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate text-[14px] font-medium">{gun.label || 'Unnamed weapon'}</span>
-                          <span className="truncate text-[12px] text-muted">{gun.kind}</span>
+                          <span className="truncate text-[12px] text-muted-foreground">{gun.kind}</span>
                         </span>
-                        {on ? <Check className="size-4 shrink-0 text-select" strokeWidth={2.5} /> : <Plus className="size-4 shrink-0 text-muted" />}
+                        {on ? <Check className="size-4 shrink-0 text-select" strokeWidth={2.5} /> : <Plus className="size-4 shrink-0 text-muted-foreground" />}
                       </span>
                     </button>
                   </li>
                 );
               })}
             </ul>
-            {g.owned.length > 0 && <p className="text-[13px] text-muted">{whoName(who)} already carries {g.owned.length}.</p>}
+            {g.owned.length > 0 && <p className="text-[13px] text-muted-foreground">{whoName(who)} already carries {g.owned.length}.</p>}
           </>
         )}
       </Section>

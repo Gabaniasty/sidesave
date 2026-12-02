@@ -44,7 +44,7 @@ export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => v
             ) : waiting ? (
               <>
                 <div className="flex flex-col gap-3">
-                  <span className="text-[13px] text-muted">Confirm this code on the GarlicSaves page</span>
+                  <span className="text-[13px] text-muted-foreground">Confirm this code on the GarlicSaves page</span>
                   <div className="flex flex-wrap items-center gap-4">
                     <span className="font-mono text-[40px] leading-none font-medium tracking-[0.1em] select-all">{pretty}</span>
                     <Button variant="secondary" size="sm" onClick={() => void copy()}>
@@ -83,7 +83,7 @@ export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => v
             {signin?.error && <ErrorNote>{signin.error}</ErrorNote>}
             {error && <ErrorNote>{error}</ErrorNote>}
           </Panel>
-          <p className="flex gap-3 text-[14px] leading-relaxed text-muted">
+          <p className="flex gap-3 text-[14px] leading-relaxed text-muted-foreground">
             <Info className="mt-0.5 size-4 shrink-0" />
             GarlicSaves gets the locked save files and your PSN account ID, nothing else. No account yet? Make one on
             their site first. Their own terms and pricing apply.

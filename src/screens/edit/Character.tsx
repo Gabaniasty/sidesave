@@ -86,7 +86,7 @@ export function Character({ slot, draft, setDraft }: TabProps) {
                         onClick={() => setLevel(k, i === cur.value ? undefined : i)}
                         className={cn(
                           'tabular grid size-10 place-items-center rounded-[10px] border font-mono text-[14px] transition-colors',
-                          i <= shown ? 'border-ink bg-ink text-bg' : 'border-line bg-surface text-muted hover:border-line-strong',
+                          i <= shown ? 'border-ink bg-ink text-bg' : 'border-line bg-surface text-muted-foreground hover:border-line-strong',
                           pick !== undefined && i === shown && 'ring-2 ring-select ring-offset-2 ring-offset-bg',
                         )}
                       >
@@ -94,7 +94,7 @@ export function Character({ slot, draft, setDraft }: TabProps) {
                       </button>
                     ))}
                   </div>
-                  {pick !== undefined && <span className="text-[13px] text-muted">was {cur.value + 1}</span>}
+                  {pick !== undefined && <span className="text-[13px] text-muted-foreground">was {cur.value + 1}</span>}
                 </div>
               );
             })}
@@ -201,7 +201,7 @@ export function Character({ slot, draft, setDraft }: TabProps) {
                 <label htmlFor="clock" className="text-[15px] font-medium">
                   Time of day
                 </label>
-                <span className="text-[13px] text-muted">Where the clock is when the save loads. The date stays the same.</span>
+                <span className="text-[13px] text-muted-foreground">Where the clock is when the save loads. The date stays the same.</span>
               </div>
               <select
                 id="clock"

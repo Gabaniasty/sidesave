@@ -112,9 +112,9 @@ export function Send({
             ) : patchJob ? (
               <JobLine job={patchJob} stages={STAGES.patch} />
             ) : saved ? (
-              <span className="text-[14px] text-muted">Saved and locked to your account. Ready to send.</span>
+              <span className="text-[14px] text-muted-foreground">Saved and locked to your account. Ready to send.</span>
             ) : (
-              <span className="text-[14px] text-muted">Getting your saves ready…</span>
+              <span className="text-[14px] text-muted-foreground">Getting your saves ready…</span>
             )}
             {error && <ErrorNote>{error}</ErrorNote>}
           </Panel>
@@ -129,10 +129,10 @@ export function Send({
                 return (
                   <li key={s.file} className="flex h-11 items-center justify-between gap-4 px-5 text-[14px]">
                     <span className="flex items-center gap-2.5">
-                      {edited ? <span className="size-2 rounded-full bg-select" /> : <Lock className="size-3.5 text-muted" />}
+                      {edited ? <span className="size-2 rounded-full bg-select" /> : <Lock className="size-3.5 text-muted-foreground" />}
                       {slotTitle(s)}
                     </span>
-                    {edited ? <Tag tone="select">Edited</Tag> : <span className="text-[13px] text-muted">{mode === 'restore' ? 'Original' : 'Unchanged'}</span>}
+                    {edited ? <Tag tone="select">Edited</Tag> : <span className="text-[13px] text-muted-foreground">{mode === 'restore' ? 'Original' : 'Unchanged'}</span>}
                   </li>
                 );
               })}
@@ -149,16 +149,16 @@ export function Send({
             </div>
             <div className="flex min-w-0 flex-col gap-2">
               <label htmlFor={`chk-${s.id}`} className="cursor-pointer text-[15px] font-medium">
-                <span className="tabular mr-2 font-mono text-[13px] font-normal text-muted">{i + 1}</span>
+                <span className="tabular mr-2 font-mono text-[13px] font-normal text-muted-foreground">{i + 1}</span>
                 {s.title}
               </label>
-              <p className="text-[14px] leading-relaxed text-muted">{s.body}</p>
+              <p className="text-[14px] leading-relaxed text-muted-foreground">{s.body}</p>
               <PathChips parts={[...s.path]} />
             </div>
           </li>
         ))}
         <li className="flex gap-4 border-t border-line py-5">
-          <span className="tabular w-5 shrink-0 pt-0.5 text-center font-mono text-[13px] text-muted">3</span>
+          <span className="tabular w-5 shrink-0 pt-0.5 text-center font-mono text-[13px] text-muted-foreground">3</span>
           <p className="text-[15px] leading-relaxed">
             Press <strong className="font-medium">Send to PS5</strong>. Then pick <strong className="font-medium">Save Garage</strong> in
             Data Transfer on the PS5.

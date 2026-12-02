@@ -76,19 +76,19 @@ export function ChooseSave({
                     <span className="flex flex-wrap items-center gap-2 text-[15px] font-medium">
                       {slotTitle(s)}
                       {spare?.file === s.file && <Tag tone="select">Newest · likely your spare</Tag>}
-                      {auto && <span className="text-[13px] font-normal text-muted">never edited</span>}
+                      {auto && <span className="text-[13px] font-normal text-muted-foreground">never edited</span>}
                     </span>
-                    <span className="truncate text-[13px] text-muted">
+                    <span className="truncate text-[13px] text-muted-foreground">
                       {missionName(s)} · saved {when(s.savedAt)}
                     </span>
                   </span>
-                  {bank && <span className="tabular hidden font-mono text-[13px] text-muted sm:inline">{money(bank.value)}</span>}
+                  {bank && <span className="tabular hidden font-mono text-[13px] text-muted-foreground sm:inline">{money(bank.value)}</span>}
                 </RadioGroup.Item>
               );
             })}
           </RadioGroup.Root>
           {(state?.skipped?.length ?? 0) > 0 && (
-            <p className="text-[13px] text-muted">
+            <p className="text-[13px] text-muted-foreground">
               {state!.skipped!.length} save{state!.skipped!.length > 1 ? 's' : ''} couldn't be read. They go back unchanged.
             </p>
           )}
@@ -103,11 +103,11 @@ export function ChooseSave({
           </span>
         </label>
         <div className="flex flex-col gap-3">
-          <span className="text-[13px] text-muted">Goes back unchanged</span>
+          <span className="text-[13px] text-muted-foreground">Goes back unchanged</span>
           <ul className="flex flex-wrap gap-2">
             {others.map((s) => (
               <li key={s.file} className="flex h-8 items-center gap-2 rounded-lg bg-subtle px-3 text-[14px]">
-                <Lock className="size-3.5 text-muted" />
+                <Lock className="size-3.5 text-muted-foreground" />
                 {slotTitle(s)}
               </li>
             ))}

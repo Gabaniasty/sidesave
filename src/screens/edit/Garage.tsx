@@ -59,7 +59,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
         note={`${data.vehicles.length} of ${data.maxVehicles} vehicles. ${free} free spot${free === 1 ? '' : 's'} left for new cars.`}
       >
         {data.vehicles.length === 0 ? (
-          <p className="text-[14px] text-muted">No vehicles parked yet.</p>
+          <p className="text-[14px] text-muted-foreground">No vehicles parked yet.</p>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {data.vehicles.map((v, i) => (
@@ -80,7 +80,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                       }
                     />
                   ) : (
-                    <span className="text-[12px] text-muted">{v.where === 'garage' ? 'In garage' : v.where}</span>
+                    <span className="text-[12px] text-muted-foreground">{v.where === 'garage' ? 'In garage' : v.where}</span>
                   )}
                 </div>
               </li>
@@ -110,9 +110,9 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                       on ? 'border-select bg-select-soft text-select' : 'border-line bg-surface hover:border-line-strong',
                     )}
                   >
-                    {on ? <Check className="size-4" strokeWidth={2.5} /> : <Plus className="size-4 text-muted" />}
+                    {on ? <Check className="size-4" strokeWidth={2.5} /> : <Plus className="size-4 text-muted-foreground" />}
                     {p.label}
-                    {spotsOf(p) > 0 && <span className="text-[12px] text-muted">{spotsOf(p)} spots</span>}
+                    {spotsOf(p) > 0 && <span className="text-[12px] text-muted-foreground">{spotsOf(p)} spots</span>}
                   </button>
                 </li>
               );
@@ -152,7 +152,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                     <span
                       className={cn(
                         'absolute top-2 right-2 grid size-7 place-items-center rounded-full',
-                        on ? 'bg-select text-surface' : 'bg-surface/90 text-muted group-hover:text-ink',
+                        on ? 'bg-select text-surface' : 'bg-surface/90 text-muted-foreground group-hover:text-ink',
                       )}
                     >
                       {on ? <Check className="size-4" strokeWidth={2.5} /> : <Plus className="size-4" />}
@@ -160,7 +160,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                   </div>
                   <span className="flex flex-col gap-0.5 px-1 pb-1">
                     <span className="truncate text-[14px] font-medium">{m.label}</span>
-                    <span className="flex items-center gap-2 text-[12px] text-muted">
+                    <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
                       {m.class}
                       {m.owned && ' · you have one'}
                       {m.tag !== 'garage_seen' && <Tag tone="warn">May not spawn</Tag>}
@@ -171,7 +171,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
             );
           })}
         </ul>
-        {models.length > shown.length && <p className="text-[13px] text-muted">Search to find more.</p>}
+        {models.length > shown.length && <p className="text-[13px] text-muted-foreground">Search to find more.</p>}
       </Section>
     </div>
   );
@@ -180,7 +180,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
 function Pic({ src }: { src: string | null }) {
   return (
     <div className="grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-lg bg-subtle">
-      {src ? <img src={src} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <Car className="size-6 text-muted" strokeWidth={1.5} />}
+      {src ? <img src={src} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <Car className="size-6 text-muted-foreground" strokeWidth={1.5} />}
     </div>
   );
 }

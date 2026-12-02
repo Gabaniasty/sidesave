@@ -59,7 +59,7 @@ export function Pair({ onBack, onNext }: { onBack: () => void; onNext: () => voi
           <>When this screen says Paired, press the PS5's back button to leave Data Transfer. Nothing is copied yet.</>,
         ]}
       />
-      <p className="mt-6 text-[13px] leading-relaxed text-muted">
+      <p className="mt-6 text-[13px] leading-relaxed text-muted-foreground">
         Not showing up on the PS5? Make sure Windows has your home network set to Private, then close and reopen Data
         Transfer on the PS5.
       </p>

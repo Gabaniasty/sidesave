@@ -69,15 +69,15 @@ function Row({ item, edit, onEdit }: { item: MoneyItem; edit?: number; onEdit: (
           {NAME(item)}
           {item.experimental && <Tag tone="warn">Not tested yet</Tag>}
         </label>
-        <span className="tabular text-[13px] text-muted">
+        <span className="tabular text-[13px] text-muted-foreground">
           Now {money(item.value)}
           {item.max != null && ` · max ${money(item.max)}`}
         </span>
-        <span className="text-[13px] leading-relaxed text-muted">{NOTE(item)}</span>
+        <span className="text-[13px] leading-relaxed text-muted-foreground">{NOTE(item)}</span>
       </div>
       <div className="flex flex-col gap-2">
         <div className={cn('flex h-11 items-center rounded-[10px] border bg-surface px-3 focus-within:border-select', over ? 'border-warn' : 'border-line')}>
-          <span className="text-muted">$</span>
+          <span className="text-muted-foreground">$</span>
           <input
             id={`m-${item.inv}-${item.idx}`}
             inputMode="numeric"
@@ -91,7 +91,7 @@ function Row({ item, edit, onEdit }: { item: MoneyItem; edit?: number; onEdit: (
             className="tabular h-full min-w-0 flex-1 bg-transparent pl-1.5 font-mono text-[15px] outline-none"
           />
           {edit != null && (
-            <button type="button" aria-label="Clear" onClick={() => set(undefined)} className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-ink">
+            <button type="button" aria-label="Clear" onClick={() => set(undefined)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-subtle hover:text-ink">
               <X className="size-3.5" />
             </button>
           )}
@@ -101,7 +101,7 @@ function Row({ item, edit, onEdit }: { item: MoneyItem; edit?: number; onEdit: (
           <button
             type="button"
             onClick={() => set(item.max)}
-            className="h-8 self-start rounded-lg border border-line px-3 text-[12px] text-muted transition-colors hover:border-line-strong hover:text-ink"
+            className="h-8 self-start rounded-lg border border-line px-3 text-[12px] text-muted-foreground transition-colors hover:border-line-strong hover:text-ink"
           >
             Max · {money(item.max)}
           </button>

@@ -16,7 +16,7 @@ export type TabProps = {
 
 export function Loading() {
   return (
-    <div className="flex items-center gap-3 py-10 text-muted">
+    <div className="flex items-center gap-3 py-10 text-muted-foreground">
       <Spinner />
       Reading this part of the save…
     </div>
@@ -25,7 +25,7 @@ export function Loading() {
 
 export function Unavailable({ why }: { why?: string | null }) {
   return (
-    <div className="rounded-xl bg-subtle px-5 py-6 text-[14px] leading-relaxed text-muted">
+    <div className="rounded-xl bg-subtle px-5 py-6 text-[14px] leading-relaxed text-muted-foreground">
       {why || 'This part of the save can’t be read yet. The rest of the editor still works.'}
     </div>
   );
@@ -37,7 +37,7 @@ export function Section({ title, note, action, children }: { title: string; note
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h3 className="text-[15px] font-medium">{title}</h3>
-          {note && <p className="max-w-[60ch] text-[13px] leading-relaxed text-muted">{note}</p>}
+          {note && <p className="max-w-[60ch] text-[13px] leading-relaxed text-muted-foreground">{note}</p>}
         </div>
         {action}
       </div>
@@ -48,7 +48,7 @@ export function Section({ title, note, action, children }: { title: string; note
 
 export function WhoSwitch({ who, onWho }: { who: Who; onWho: (w: Who) => void }) {
   return (
-    <div role="tablist" aria-label="Character" className="inline-flex rounded-[10px] bg-subtle p-1">
+    <div role="tablist" aria-label="Character" className="inline-flex gap-1 rounded-full bg-white/[0.06] p-1">
       {WHO.map((w) => (
         <button
           key={w}
@@ -56,10 +56,11 @@ export function WhoSwitch({ who, onWho }: { who: Who; onWho: (w: Who) => void })
           aria-selected={who === w}
           onClick={() => onWho(w)}
           className={cn(
-            'h-8 rounded-lg px-4 text-[13px] font-medium transition-colors',
-            who === w ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
+            'flex h-9 items-center gap-2 rounded-full py-1 pr-4 pl-1 text-[13.5px] font-medium transition-colors',
+            who === w ? 'bg-white/[0.12] text-foreground ring-1 ring-primary/50' : 'text-muted-foreground hover:text-foreground',
           )}
         >
+          <img src={`art/${w}-avatar-256.webp`} alt="" className={cn('size-7 rounded-full object-cover transition', who !== w && 'grayscale-[0.6] opacity-70')} />
           {whoName(w)}
         </button>
       ))}
@@ -78,7 +79,7 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
           onClick={() => onChange(o.value)}
           className={cn(
             'h-8 rounded-full px-3 text-[13px] transition-colors',
-            value === o.value ? 'bg-ink text-bg' : 'text-muted hover:bg-subtle hover:text-ink',
+            value === o.value ? 'bg-ink text-bg' : 'text-muted-foreground hover:bg-subtle hover:text-ink',
           )}
         >
           {o.label}
@@ -127,7 +128,7 @@ export function PickRow({
           {title}
           {tag}
         </span>
-        {note && <span className="text-[13px] leading-relaxed text-muted">{note}</span>}
+        {note && <span className="text-[13px] leading-relaxed text-muted-foreground">{note}</span>}
       </div>
       {right}
       <button

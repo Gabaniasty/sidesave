@@ -79,7 +79,7 @@ export function Connect({ onBack, onNext }: { onBack: () => void; onNext: () => 
         <div className="flex flex-col gap-4">
           <Panel className="p-2">
             {searching && list.length === 0 && (
-              <div className="flex h-[72px] items-center gap-3 px-4 text-muted" aria-live="polite">
+              <div className="flex h-[72px] items-center gap-3 px-4 text-muted-foreground" aria-live="polite">
                 <Spinner />
                 Looking for your PS5…
               </div>
@@ -87,7 +87,7 @@ export function Connect({ onBack, onNext }: { onBack: () => void; onNext: () => 
             {!searching && list.length === 0 && (
               <div className="flex flex-col gap-1 px-4 py-4">
                 <span className="font-medium">No PS5 found</span>
-                <span className="text-[14px] text-muted">
+                <span className="text-[14px] text-muted-foreground">
                   Check it's on and not in rest mode, then search again or type its IP address.
                 </span>
               </div>
@@ -106,13 +106,13 @@ export function Connect({ onBack, onNext }: { onBack: () => void; onNext: () => 
                       active ? 'bg-select-soft' : 'hover:bg-subtle',
                     )}
                   >
-                    <Gamepad2 className={cn('size-5', active ? 'text-select' : 'text-muted')} strokeWidth={1.75} />
+                    <Gamepad2 className={cn('size-5', active ? 'text-select' : 'text-muted-foreground')} strokeWidth={1.75} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-[15px] font-medium">{c.name || 'PS5'}</span>
-                      <span className="tabular font-mono text-[13px] text-muted">{c.host}</span>
+                      <span className="tabular font-mono text-[13px] text-muted-foreground">{c.host}</span>
                     </span>
                     {picking === c.host ? (
-                      <Spinner className="size-4 text-muted" />
+                      <Spinner className="size-4 text-muted-foreground" />
                     ) : (
                       <span className={cn('grid size-5 place-items-center rounded-full border', active ? 'border-select bg-select' : 'border-line-strong')}>
                         {active && <span className="size-2 rounded-full bg-surface" />}
@@ -136,7 +136,7 @@ export function Connect({ onBack, onNext }: { onBack: () => void; onNext: () => 
 
           {manualOpen && (
             <div className="flex flex-col gap-2">
-              <label htmlFor="ps5-ip" className="text-[13px] text-muted">
+              <label htmlFor="ps5-ip" className="text-[13px] text-muted-foreground">
                 On the PS5: Settings › Network › Connection Status › View Connection Status
               </label>
               <div className="flex gap-2">
@@ -164,10 +164,10 @@ export function Connect({ onBack, onNext }: { onBack: () => void; onNext: () => 
                 {c.ok === true && <Check className="size-4 text-ok" strokeWidth={2.5} />}
                 {c.ok === false && <X className="size-4 text-bad" strokeWidth={2.5} />}
                 {c.ok === null && <span className="size-4 rounded-full border border-line-strong" />}
-                <span className={c.ok ? '' : 'text-muted'}>{c.label}</span>
+                <span className={c.ok ? '' : 'text-muted-foreground'}>{c.label}</span>
               </div>
             ))}
-            <p className="pt-1 text-[13px] leading-relaxed text-muted">
+            <p className="pt-1 text-[13px] leading-relaxed text-muted-foreground">
               Windows must treat your home network as Private, or it blocks the PS5 later on. Check it in Settings ›
               Network & internet › your Wi-Fi or Ethernet › Network profile type.
             </p>

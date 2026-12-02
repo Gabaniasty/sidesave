@@ -39,7 +39,7 @@ export function Credits({ open, onClose }: { open: boolean; onClose: () => void 
           <h2 id="credits-title" className="text-[17px] font-semibold">
             Credits and licences
           </h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="grid size-8 place-items-center rounded-md text-muted hover:bg-subtle hover:text-ink">
+          <button type="button" aria-label="Close" onClick={onClose} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-subtle hover:text-ink">
             <X className="size-4" />
           </button>
         </header>
@@ -52,7 +52,7 @@ export function Credits({ open, onClose }: { open: boolean; onClose: () => void 
               </a>
               )
             </p>
-            <p className="text-muted">
+            <p className="text-muted-foreground">
               {APP_NAME} is a modified version of Save Garage with a new interface. It is not the official Save Garage, and
               NotHGM does not make, check or support it. If you like the engine underneath, you can support its author at{' '}
               <a href="https://savegarage.dev/support" target="_blank" rel="noreferrer" className="underline underline-offset-2">
@@ -63,22 +63,22 @@ export function Credits({ open, onClose }: { open: boolean; onClose: () => void 
           </section>
 
           <section className="flex flex-col gap-3">
-            <h3 className="text-[12px] font-medium tracking-[0.06em] text-muted uppercase">Made with work by</h3>
+            <h3 className="text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Made with work by</h3>
             <ul className="flex flex-col">
               {PEOPLE.map(([what, who, note]) => (
                 <li key={what} className="grid gap-1 border-t border-line py-3 first:border-t-0 first:pt-0 sm:grid-cols-[14rem_minmax(0,1fr)] sm:gap-4">
                   <span>
-                    <span className="font-medium">{what}</span> <span className="text-muted">· {who}</span>
+                    <span className="font-medium">{what}</span> <span className="text-muted-foreground">· {who}</span>
                   </span>
-                  <span className="text-muted">{note}</span>
+                  <span className="text-muted-foreground">{note}</span>
                 </li>
               ))}
             </ul>
           </section>
 
           <section className="flex flex-col gap-2">
-            <h3 className="text-[12px] font-medium tracking-[0.06em] text-muted uppercase">Licence</h3>
-            <p className="text-muted">
+            <h3 className="text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Licence</h3>
+            <p className="text-muted-foreground">
               {APP_NAME} is free software under the GNU General Public License version 3, with Save Garage's additional
               terms (section 7). It comes with no warranty. Source code:{' '}
               <a href={SOURCE_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2">
@@ -86,12 +86,12 @@ export function Credits({ open, onClose }: { open: boolean; onClose: () => void 
               </a>
               . The licence texts are in the install folder (LICENSE, NOTICE-SaveGarage).
             </p>
-            <p className="text-muted">Also uses: {LIBS}</p>
+            <p className="text-muted-foreground">Also uses: {LIBS}</p>
           </section>
 
           <section className="flex flex-col gap-2">
-            <h3 className="text-[12px] font-medium tracking-[0.06em] text-muted uppercase">Game pictures</h3>
-            <p className="text-muted">
+            <h3 className="text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Game pictures</h3>
+            <p className="text-muted-foreground">
               The vehicle and weapon pictures show Grand Theft Auto VI and are (c) Rockstar Games / Take-Two Interactive,
               used in a fan-made tool. They are not covered by the GPL. {APP_NAME} is not made, approved or endorsed by
               Rockstar Games, Take-Two Interactive or Sony Interactive Entertainment.

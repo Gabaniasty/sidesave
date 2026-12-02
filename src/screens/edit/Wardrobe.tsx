@@ -85,7 +85,7 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
     <div className="flex flex-col gap-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <WhoSwitch who={who} onWho={(w) => { setWho(w); setGroup('All'); }} />
-        <span className="tabular text-[13px] text-muted">
+        <span className="tabular text-[13px] text-muted-foreground">
           Inventory {(ch?.items ?? 0) + picked} of {cat.data.itemMax}
         </span>
       </div>
@@ -118,10 +118,10 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
                           !can && 'opacity-55',
                         )}
                       >
-                        <Shirt className={cn('size-5 shrink-0', on ? 'text-select' : 'text-muted')} strokeWidth={1.75} />
+                        <Shirt className={cn('size-5 shrink-0', on ? 'text-select' : 'text-muted-foreground')} strokeWidth={1.75} />
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate text-[14px] font-medium">{o.name ?? `Outfit ${o.number}`}</span>
-                          <span className="text-[12px] text-muted">{o.state === 'has' ? 'Already yours' : o.state === 'slot_in_use' ? 'Slot in use' : on ? 'Added' : 'Add'}</span>
+                          <span className="text-[12px] text-muted-foreground">{o.state === 'has' ? 'Already yours' : o.state === 'slot_in_use' ? 'Slot in use' : on ? 'Added' : 'Add'}</span>
                         </span>
                       </button>
                     </li>
@@ -165,19 +165,19 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
                     >
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-[14px]">{nice(i)}</span>
-                        <span className="flex items-center gap-2 text-[12px] text-muted">
+                        <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
                           {catName(i.cat)}
                           {i.tg.includes('edition') && <Tag>Edition</Tag>}
                           {i.tg.includes('edited') && <Tag tone="warn">May drop</Tag>}
                         </span>
                       </span>
-                      {on ? <Check className="size-4 text-select" strokeWidth={2.5} /> : <Plus className="size-4 text-muted" />}
+                      {on ? <Check className="size-4 text-select" strokeWidth={2.5} /> : <Plus className="size-4 text-muted-foreground" />}
                     </button>
                   </li>
                 );
               })}
             </ul>
-            {list.length > 300 && <p className="text-[13px] text-muted">Showing 300 of {list.length}. Search or pick a category to narrow it, or use Add all.</p>}
+            {list.length > 300 && <p className="text-[13px] text-muted-foreground">Showing 300 of {list.length}. Search or pick a category to narrow it, or use Add all.</p>}
           </Section>
         </>
       )}

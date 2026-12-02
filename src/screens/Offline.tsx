@@ -15,7 +15,7 @@ export function Offline({ onBack, onDemo }: { onBack: () => void; onDemo: () => 
         </Button>
       }
       aside={
-        <Panel className="flex items-center gap-3 p-6 text-[15px] text-muted" aria-live="polite">
+        <Panel className="flex items-center gap-3 p-6 text-[15px] text-muted-foreground" aria-live="polite">
           <Spinner />
           Looking for the engine on this computer…
           <RefreshCw className="ml-auto size-4 opacity-0" aria-hidden="true" />

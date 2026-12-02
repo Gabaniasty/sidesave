@@ -1,5 +1,6 @@
 import * as Tabs from '@radix-ui/react-tabs';
 import { ArrowRight, Car, Crosshair, Shirt, Trophy, User, Wallet, X } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Step } from '../components/layout';
 import { Button, Panel, Switch } from '../components/ui';
@@ -34,6 +35,7 @@ const TABS = [
 
 export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: Props) {
   const [art, setArt] = useState<ArtMap | null>(null);
+  const [tab, setTab] = useState<string>('money');
   useEffect(() => {
     void loadArt().then(setArt);
   }, []);
@@ -55,30 +57,37 @@ export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: P
     >
       <div className="-mt-2 flex flex-col gap-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="text-[15px] text-muted">
+          <p className="text-[15px] text-muted-foreground">
             <span className="text-ink">{slotTitle(slot)}</span> · {missionName(slot)}
           </p>
           <label htmlFor="safe-mode" className="flex cursor-pointer items-center gap-3 text-[14px]">
             <span className="flex flex-col items-end">
               <span className="font-medium">Safe mode</span>
-              <span className="text-[12px] text-muted">Hides what hasn't been tested on a PS5</span>
+              <span className="text-[12px] text-muted-foreground">Hides what hasn't been tested on a PS5</span>
             </span>
             <Switch id="safe-mode" checked={safe} onChange={setSafe} />
           </label>
         </div>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <Tabs.Root defaultValue="money" className="flex min-w-0 flex-col gap-8">
-            <Tabs.List aria-label="What to change" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
+          <Tabs.Root value={tab} onValueChange={setTab} className="flex min-w-0 flex-col gap-4">
+            <Tabs.List aria-label="What to change" className="glass flex gap-1 overflow-x-auto rounded-2xl p-1.5">
               {TABS.map((t) => (
-                <TabTrigger key={t.id} value={t.id} icon={<t.icon className="size-4" />}>
+                <TabTrigger key={t.id} value={t.id} active={tab === t.id} icon={<t.icon className="size-4" />}>
                   {t.label}
                 </TabTrigger>
               ))}
             </Tabs.List>
             {TABS.map((t) => (
               <Tabs.Content key={t.id} value={t.id} className="outline-none">
-                <t.C slot={slot} draft={draft} setDraft={setDraft} safe={safe} art={art} />
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="glass rounded-2xl p-6 sm:p-7"
+                >
+                  <t.C slot={slot} draft={draft} setDraft={setDraft} safe={safe} art={art} />
+                </motion.div>
               </Tabs.Content>
             ))}
           </Tabs.Root>
@@ -89,14 +98,23 @@ export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: P
   );
 }
 
-function TabTrigger({ value, icon, children }: { value: string; icon: ReactNode; children: ReactNode }) {
+function TabTrigger({ value, active, icon, children }: { value: string; active: boolean; icon: ReactNode; children: ReactNode }) {
   return (
     <Tabs.Trigger
       value={value}
-      className="-mb-px flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-[14px] text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-select data-[state=active]:border-ink data-[state=active]:text-ink"
+      className="relative flex h-10 shrink-0 items-center gap-2 rounded-xl px-4 text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[state=active]:text-primary-foreground"
     >
-      {icon}
-      {children}
+      {active && (
+        <motion.span
+          layoutId="edit-tab"
+          className="absolute inset-0 rounded-xl bg-primary shadow-[0_6px_22px_-8px_rgb(255_122_77/0.9)]"
+          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+        />
+      )}
+      <span className="relative flex items-center gap-2">
+        {icon}
+        {children}
+      </span>
     </Tabs.Trigger>
   );
 }
@@ -109,29 +127,29 @@ function Changes({ draft, setDraft, target }: { draft: Draft; setDraft: (fn: (d:
       <Panel className="flex flex-col">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <span className="text-[14px] font-medium">Changes</span>
-          <span className="text-[13px] text-muted">→ {target}</span>
+          <span className="text-[13px] text-muted-foreground">→ {target}</span>
         </div>
         {all.length === 0 ? (
-          <p className="px-5 py-8 text-[14px] leading-relaxed text-muted">Nothing yet. Pick something and it shows up here.</p>
+          <p className="px-5 py-8 text-[14px] leading-relaxed text-muted-foreground">Nothing yet. Pick something and it shows up here.</p>
         ) : (
           <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto py-3">
             {groups.map((g) => (
               <div key={g} className="flex flex-col">
-                <span className="px-5 pb-1 text-[11px] font-medium tracking-[0.06em] text-muted uppercase">{g}</span>
+                <span className="px-5 pb-1 text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">{g}</span>
                 <ul>
                   {all
                     .filter((l) => l.group === g)
                     .map((l, i) => (
                       <li key={l.label + i} className="group flex items-center gap-3 px-5 py-1.5">
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-[13px] text-muted">{l.label}</span>
+                          <span className="truncate text-[13px] text-muted-foreground">{l.label}</span>
                           <span className="tabular truncate text-[14px]">{l.value}</span>
                         </span>
                         <button
                           type="button"
                           aria-label={`Remove ${l.label}`}
                           onClick={() => setDraft(l.remove)}
-                          className="grid size-7 place-items-center rounded-md text-muted opacity-60 transition-opacity group-hover:opacity-100 hover:bg-subtle hover:text-ink focus-visible:opacity-100"
+                          className="grid size-7 place-items-center rounded-md text-muted-foreground opacity-60 transition-opacity group-hover:opacity-100 hover:bg-subtle hover:text-ink focus-visible:opacity-100"
                         >
                           <X className="size-3.5" />
                         </button>

@@ -1,10 +1,10 @@
-import { ArrowRight, Download, Power, RotateCw } from 'lucide-react';
+import { ArrowRight, Download, Power, RotateCw, ServerCrash, Timer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
 import { Button, Panel, StatusLine } from '../components/ui';
 import { useEngine } from '../lib/engine';
-import { droppedEarly, ps5LeftWaiting } from '../lib/sg';
+import { droppedEarly, ps5LeftWaiting, type GarlicHealth } from '../lib/sg';
 
 /** Automatic tries after the PS5 drops the connection before the copy starts, and the wait before each. */
 const AUTO_TRIES = 2;
@@ -59,6 +59,7 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
       }
       aside={
         <Panel className="flex min-h-[300px] flex-col gap-6 p-6">
+          <GarlicStatus health={state?.garlicHealth} />
           {job?.stage === 'need_power' && running ? (
             <div className="flex flex-col items-start gap-4">
               <span className="soft-pulse grid size-14 place-items-center rounded-full bg-select-soft text-select">
@@ -155,5 +156,25 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
         ]}
       />
     </Step>
+  );
+}
+
+/** GarlicSaves' key service, as the engine has seen it answer in the last 15 minutes (nothing extra is sent to find out). */
+function GarlicStatus({ health }: { health?: GarlicHealth }) {
+  if (!health || health.state === 'ok') return null;
+  const ago = health.minutes != null ? (health.minutes < 1 ? 'just now' : `${health.minutes} min ago`) : '';
+  const what = health.kind === 'job' ? 'an unlock job waited' : 'the transfer keys took';
+  const text =
+    health.state === 'limited'
+      ? `GarlicSaves is limiting requests from your sign-in for about ${health.minutes ?? 'a few'} more minutes. Copying will fail until then.`
+      : health.state === 'busy'
+        ? `GarlicSaves’ key service is busy: ${what} ${health.seconds ?? 'too many'} s or didn’t answer (${ago}). A copy started now may stop. Waiting 5–10 minutes usually helps.`
+        : `GarlicSaves’ key service is slow: ${what} ${health.seconds ?? 'over 10'} s (${ago}). It should still work.`;
+  const bad = health.state !== 'slow';
+  return (
+    <div className={`flex gap-3 rounded-xl border px-4 py-3 text-[13.5px] leading-relaxed ${bad ? 'border-bad/30 bg-bad-soft/40' : 'border-warn/30 bg-warn-soft/40'}`}>
+      {bad ? <ServerCrash className="mt-0.5 size-4 shrink-0 text-bad" /> : <Timer className="mt-0.5 size-4 shrink-0 text-warn" />}
+      <span>{text}</span>
+    </div>
   );
 }

@@ -91,7 +91,11 @@ export type Slot = {
 
 export type Console = { host: string; name: string; hostId?: string; firmware?: string; sameSubnet?: boolean };
 
+export type GarlicHealth = { state: 'ok' | 'slow' | 'busy' | 'limited'; kind?: 'keys' | 'job'; seconds?: number; minutes?: number } | null;
+
 export type SgState = {
+  /** How GarlicSaves has been answering the engine's own requests in the last 15 minutes. */
+  garlicHealth?: GarlicHealth;
   console: Console | null;
   paired: boolean;
   network: { ok: boolean } | null;

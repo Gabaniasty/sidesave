@@ -59,7 +59,7 @@ export function Connect({ onBack, onNext }: { onBack: () => void; onNext: () => 
   };
 
   const checks = [
-    { label: 'PS5 found on your network', ok: !!state?.console },
+    { label: 'PS5 found on your network', ok: state?.console ? true : searching || picking ? null : false },
     { label: 'Same network as this computer', ok: state?.console ? state.console.sameSubnet !== false : null },
     { label: 'GarlicSaves can be reached', ok: state?.network ? state.network.ok : null },
   ];

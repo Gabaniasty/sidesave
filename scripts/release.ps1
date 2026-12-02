@@ -16,7 +16,7 @@ try {
   foreach ($a in $assets) { if (-not (Test-Path $a)) { throw "Missing $a" } }
 
   git add -A
-  git commit -q -m "Release $version"
+  git commit -q -m "Release ${version}: $Notes" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   git push -q origin main
   gh release create "v$version" @assets --title "Sidesave $version" --notes $Notes
   if ($LASTEXITCODE) { throw 'Upload failed.' }

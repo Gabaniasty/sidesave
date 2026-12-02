@@ -158,6 +158,8 @@ async function start() {
   const port = await freePort();
   const token = crypto.randomBytes(32).toString('base64url');
   const origin = `http://127.0.0.1:${port}`;
+  engineUrl = origin;
+  engineToken = token;
 
   engine = spawn(ENGINE_EXE, [], {
     env: {
@@ -167,10 +169,11 @@ async function start() {
       SAVEGARAGE_PORT: String(port),
       SAVEGARAGE_TOKEN: token,
       SAVEGARAGE_SHELL: `windows/sidesave-${app.getVersion()}`,
-      // The engine watches this pipe and exits as soon as the app is gone, even after a crash.
-      SAVEGARAGE_LIFELINE: 'stdin',
     },
-    stdio: ['pipe', 'pipe', 'pipe'],
+    // No stdin pipe: the engine's helper processes (PS5 search, transfer) inherit the engine's stdin, and an open
+    // pipe there made them hang on Windows until the engine's 30 s timeout. Without it the engine ends itself
+    // 10 minutes after the window is gone (its own idle watch), and stopEngine() below ends it at once on quit.
+    stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });
   const log = openLog();
@@ -209,14 +212,18 @@ function fail(message) {
   app.quit();
 }
 
+let engineUrl = null;
+let engineToken = null;
+
 function stopEngine() {
   if (!engine || engine.exitCode !== null) return;
-  try {
-    engine.stdin.end();
-  } catch {
-    /* already closed */
-  }
   const e = engine;
+  // Ask the engine to quit cleanly (it stops its helpers); end it outright if it doesn't within 3 s.
+  if (engineUrl) {
+    const req = http.request(`${engineUrl}/api/quit`, { method: 'POST', headers: { 'X-SaveGarage-Token': engineToken, 'Content-Type': 'application/json' }, timeout: 2000 });
+    req.on('error', () => {});
+    req.end('{}');
+  }
   setTimeout(() => {
     if (e.exitCode === null) e.kill();
   }, 3000).unref();

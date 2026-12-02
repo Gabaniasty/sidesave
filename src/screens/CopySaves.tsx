@@ -4,7 +4,7 @@ import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
 import { Button, Panel, StatusLine } from '../components/ui';
 import { useEngine } from '../lib/engine';
-import { droppedEarly } from '../lib/sg';
+import { droppedEarly, ps5LeftWaiting } from '../lib/sg';
 
 /** Automatic tries after the PS5 drops the connection before the copy starts, and the wait before each. */
 const AUTO_TRIES = 2;
@@ -104,6 +104,17 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
               <Button variant="ghost" size="sm" onClick={() => setWait(null)}>
                 Stop
               </Button>
+            </div>
+          )}
+          {ps5LeftWaiting(job) && (
+            <div className="flex flex-col gap-2 rounded-xl border border-warn/30 bg-warn-soft/40 px-4 py-3 text-[14px] leading-relaxed">
+              <span className="font-medium">Your PS5 is probably stuck on “Preparing to transfer”. To get it back:</span>
+              <ol className="ml-4 list-decimal text-muted-foreground">
+                <li>Hold the PS5 power button for about 7 seconds, until it beeps a second time. The PS5 turns off.</li>
+                <li>Wait until its light is off, then press the power button once to turn it on again.</li>
+                <li>Leave it on the home screen with nothing open, wait 2–3 minutes for GarlicSaves, then press Try again.</li>
+              </ol>
+              <span className="text-muted-foreground">Nothing on your PS5 was changed: copying only reads your saves.</span>
             </div>
           )}
           {job?.status === 'error' && wait == null && (

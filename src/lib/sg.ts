@@ -187,6 +187,10 @@ export const logText = (log?: unknown[]) => (log ?? []).map((e) => (typeof e ===
 /** True when the job's log shows GarlicSaves' key service kept the PS5 waiting (the engine notes each late key request). */
 export const keyServiceSlow = (log?: unknown[]) => /key service|no answer after|derive failed|trying again/i.test(logText(log));
 
+/** A copy that stopped after the power-button restart: the PS5 is left on its "Preparing to transfer" screen. */
+export const ps5LeftWaiting = (job: Job | null | undefined) =>
+  !!job && job.kind === 'download' && job.status === 'error' && ['need_power', 'reading_list', 'choose_account', 'downloading'].includes(job.stage) && job.error?.code !== 'power_timeout';
+
 /** A copy, pair or send that broke off before anything was transferred: worth trying again by itself. */
 export const droppedEarly = (job: Job | null | undefined) => {
   if (!job || job.status !== 'error') return false;
@@ -211,7 +215,7 @@ export const errorText = (code: string | undefined, detail?: string, log?: unkno
     return keyServiceSlow(log)
       ? `The PS5 closed the connection because GarlicSaves’ key service was slow to answer. That’s on GarlicSaves’ side, not your setup. ${CLOSE_GAME} Then press Try again; if it happens again, wait 2–3 minutes before the next try.`
       : `The PS5 closed the connection before the copy started. This usually means a game (GTA VI) is still open or the PS5 was busy. ${CLOSE_GAME} Then press Try again.`;
-  if (code === 'key_timeout') return `GarlicSaves’ key service didn’t answer in time, so the PS5 stopped waiting. That’s on GarlicSaves’ side, not your setup. ${CLOSE_GAME} Then try again; if it keeps happening, wait 2–3 minutes between tries.`;
+  if (code === 'key_timeout') return 'GarlicSaves’ key service didn’t answer in time: the consoles GarlicSaves uses to work out transfer keys were busy. Nothing is wrong with your PS5, your network or this app. Wait 2–3 minutes, then try again.';
   if (code === 'console_timeout') return `The PS5 stopped answering. ${CLOSE_GAME} Check it’s on the same network as this computer, then try again.`;
   if (code === 'internal' || code === 'tool_failed') return `The engine hit an error it didn’t expect${detail ? `: ${detail}` : '.'}`;
   return known || (detail ? `Something went wrong (${code ?? 'error'}): ${detail}` : 'Something went wrong. Try again.');

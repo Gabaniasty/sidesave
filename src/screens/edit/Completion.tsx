@@ -5,7 +5,7 @@ import { useLoad } from '../../lib/engine';
 import { Loading, PickRow, Section, Unavailable, type TabProps } from './common';
 
 type Line = { key: string; label: string; value: number; of: number; percent: number; done: boolean };
-type Comp = Record<string, any> & {
+export type Comp = Record<string, any> & {
   checklist: { lines: Line[]; overall: unknown } | null;
   cheats: { cheats: { id: string; name: string | null; unlocked: boolean }[]; unlocked?: number; storyFlag?: { set: boolean } | null; problem?: string } | null;
 };
@@ -20,7 +20,7 @@ const EXPERIMENTAL_COLL = ['bookswaps', 'magazinestyles', 'flamingos', 'scantarg
 const keysOf = (x: any): string[] => (Array.isArray(x) ? x.map((y) => (typeof y === 'string' ? y : y?.key)).filter(Boolean) : x && typeof x === 'object' ? Object.keys(x) : []);
 
 /** Each part of the 100% checklist the engine can complete, and the choice it takes (docs/API.md, Completion). */
-const PARTS: { key: string; label: string; note: string; choice: (C: Comp) => unknown | null }[] = [
+export const PARTS: { key: string; label: string; note: string; choice: (C: Comp) => unknown | null }[] = [
   { key: 'robberies', label: 'Robberies', note: 'Bank jobs, payday loans, smash and grabs, stick ups and vaults.', choice: () => ({ lines: 'all', vaults: 'likely' }) },
   {
     key: 'activities2',

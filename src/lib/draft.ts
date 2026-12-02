@@ -41,7 +41,12 @@ export type Draft = {
   completionLabels: Record<string, string>;
   /** Single save values (the engine's Save data edits), keyed by section + path. */
   raw?: Record<string, RawEdit>;
+  /** Stat edits from the engine (e.g. /api/stunt-edits), keyed "group:row", with a label for the change list. */
+  stats?: Record<string, StatEdit>;
+  statsLabel?: string;
 };
+
+export type StatEdit = { group: string; row: number; base: unknown; qual: unknown; owner: unknown; value: unknown; newValue: unknown; label?: string };
 
 /** One value in the save: the engine checks `value` is still what's there, applies its rules, writes `newValue`. */
 export type RawEdit = { section: string; path: (string | number)[]; value: string; newValue: number | boolean; label: string; group: string };
@@ -68,7 +73,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   const body: Record<string, unknown> = { slot: slot.file, ...(selectionId ? { selectionId } : {}) };
   body.money = Object.values(d.money).map(strip);
   body.ammo = Object.values(d.ammo).map(strip);
-  body.stats = [];
+  body.stats = Object.values(d.stats ?? {});
   body.raw = Object.values(d.raw ?? {}).map(({ section, path, value, newValue, label }) => ({ section, path, value, newValue, label }));
   body.world = d.world;
   body.completion = d.completion;
@@ -179,6 +184,16 @@ export function lines(d: Draft): Line[] {
       label: d.completionLabels[k] ?? k,
       value: 'Complete',
       remove: (x) => ({ ...x, completion: omit(x.completion, k) }),
+    });
+  if (d.stats && Object.keys(d.stats).length)
+    out.push({
+      group: 'Completion',
+      label: d.statsLabel ?? 'Stats',
+      value: `${Object.keys(d.stats).length} values`,
+      remove: (x) => {
+        const { stuntDiscovery: _, ...completion } = x.completion;
+        return { ...x, stats: {}, statsLabel: undefined, completion };
+      },
     });
   for (const [k, r] of Object.entries(d.raw ?? {}))
     out.push({

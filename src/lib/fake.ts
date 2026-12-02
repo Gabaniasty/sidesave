@@ -136,6 +136,10 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return FAKE_COMPLETION;
     case '/api/preview':
       return { ok: true, overall: { percent: 100 }, lines: [] };
+    case '/api/trophies':
+      return FAKE_TROPHIES;
+    case '/api/stunt-edits':
+      return { edits: [{ group: '/usr/bin/bashx085ee24c', row: 12, base: 1, qual: 0, owner: 0, value: '20', newValue: 50, label: 'Stunt jumps found' }] };
     case '/api/savedata':
       return fakeSavedata(file, new URLSearchParams(qs));
   }
@@ -345,3 +349,19 @@ const FAKE_COMPLETION = {
   cheats: { cheats: Array.from({ length: 62 }, (_, i) => ({ id: i.toString(16).padStart(8, '0'), name: `Cheat ${i + 1}`, unlocked: i < 4 })), unlocked: 4, storyFlag: { set: false } },
   errors: {},
 };
+
+const FAKE_TROPHIES = {
+  summary: { total: 8, settable: 4, settableDone: 1 },
+  awards: { done: 2, of: 54, problem: null },
+  trophies: [
+    { id: 'stunts', name: 'Airborne', grade: 'silver', hidden: false, req: 'Complete every stunt jump.', settable: true, plan: { lines: [], stunts: true, fog: false, levels: null }, reason: null, state: 'partial', detail: { value: 20, of: 50, unit: 'count' }, tested: true },
+    { id: 'map', name: 'Leonida Explorer', grade: 'bronze', hidden: false, req: 'Uncover the whole map.', settable: true, plan: { lines: [], stunts: false, fog: true, levels: null }, reason: null, state: 'partial', detail: { value: 330, of: 889, unit: 'count' }, tested: true },
+    { id: 'strong', name: 'Built Different', grade: 'bronze', hidden: false, req: 'Max out strength for both characters.', settable: true, plan: { lines: [], stunts: false, fog: false, levels: { lucia: { muscle: 4 }, jason: { muscle: 4 } } }, reason: null, state: 'none', detail: { value: 3, of: 8, unit: 'count' }, tested: false },
+    { id: 'heists', name: 'Big Score', grade: 'gold', hidden: false, req: 'Rob every bank vault.', settable: true, plan: { lines: ['vaults'], stunts: false, fog: false, levels: null }, reason: null, state: 'done', detail: { value: 13, of: 13, unit: 'count' }, tested: true },
+    { id: 'story1', name: 'Ride or Die', grade: 'gold', hidden: true, req: 'Complete the story.', settable: false, plan: null, reason: 'story', state: null, detail: null, tested: false },
+    { id: 'spend', name: 'Big Spender', grade: 'bronze', hidden: false, req: 'Spend $1,000,000 in shops.', settable: false, plan: null, reason: 'money', state: null, detail: null, tested: false },
+    { id: 'hundred', name: 'A Long Road', grade: 'gold', hidden: false, req: 'Reach 100% completion.', settable: false, plan: null, reason: 'hundred', state: 'partial', detail: { value: 38.4, of: 100, unit: 'percent' }, tested: false },
+    { id: 'plat', name: 'Leonida Legend', grade: 'platinum', hidden: false, req: 'Unlock every other trophy.', settable: false, plan: null, reason: 'platinum', state: null, detail: null, tested: false },
+  ],
+};
+

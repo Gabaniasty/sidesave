@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs';
-import { ArrowRight, Car, Crosshair, MapPin, Shirt, SlidersHorizontal, Trophy, User, Wallet, X } from 'lucide-react';
+import { ArrowRight, Award, Car, Crosshair, MapPin, Shirt, SlidersHorizontal, Trophy, User, Wallet, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Step } from '../components/layout';
@@ -12,6 +12,7 @@ import { Character } from './edit/Character';
 import { Advanced } from './edit/Advanced';
 import { Completion } from './edit/Completion';
 import { Teleport } from './edit/Teleport';
+import { Trophies } from './edit/Trophies';
 import { Garage } from './edit/Garage';
 import { Money } from './edit/Money';
 import { Wardrobe } from './edit/Wardrobe';
@@ -34,6 +35,7 @@ const TABS = [
   { id: 'weapons', label: 'Weapons', icon: Crosshair, C: Weapons },
   { id: 'character', label: 'Character', icon: User, C: Character },
   { id: 'completion', label: 'Completion', icon: Trophy, C: Completion },
+  { id: 'trophies', label: 'Trophies', icon: Award, C: Trophies },
   { id: 'teleport', label: 'Teleport', icon: MapPin, C: Teleport },
   { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal, C: Advanced },
 ] as const;

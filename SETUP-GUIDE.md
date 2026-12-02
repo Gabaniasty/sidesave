@@ -29,7 +29,7 @@ Nothing is installed on the PS5. No jailbreak. GTA Online is never touched.
 | 4. Copy saves | In GTA VI save into an **empty slot** (*Pause › Game › Save Game*). That spare is what you'll edit. Press the PS button for the home screen, press **Copy from PS5**, and when asked tap the PS5 **power button** once (short press, until it beeps). | |
 | 5. Choose save | The app picks the newest manual save, your spare. Confirm it. The autosave is never edited. | |
 | 6. Edit | Money, garage, wardrobe, weapons, character and completion. Every pick shows on the right. | |
-| 7. Send back | On the PS5: turn off *Auto-Sync Saved Data* and **delete the GTA VI saved data**. Press **Send to PS5**, then on the PS5 open *Data Transfer*, pick **Save Garage** and start the transfer. | |
+| 7. Send back | On the PS5: turn off *Auto-Sync Saved Data* and **delete the GTA VI saved data**. Press **Send to PS5**, then on the PS5 open *Data Transfer*, pick **Save Garage**, tick **User data** only (not Console settings) and press **Start transfer**. The PS5 counts to 100% and restarts by itself. | |
 
 **Why "Save Garage" on the PS5?** The engine inside Sidesave is Save Garage's, and that is the name it shows the PS5.
 

@@ -130,6 +130,9 @@ export function Send({
             ) : (
               <span className="text-[14px] text-muted-foreground">Getting your saves ready…</span>
             )}
+            {patchJob?.status === 'done' && saved && !sending && (
+              <span className="text-[14px] leading-relaxed"><strong className="font-medium text-ok">Your changes are saved and ready.</strong> Now do steps 1 and 2 on your PS5 (left), then press Send to PS5.</span>
+            )}
             {error && <ErrorNote>{error}</ErrorNote>}
           </Panel>
 

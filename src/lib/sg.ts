@@ -72,6 +72,8 @@ export type MoneyItem = {
   kind: 'bank' | 'savings' | 'cash' | 'stash' | 'pending' | 'other' | string;
   value: number;
   max?: number;
+  /** Bank only: the most with extra $85,000 stacks (experimental, may not be spendable). */
+  maxStacks?: number;
   experimental?: boolean;
   empty?: boolean;
 };

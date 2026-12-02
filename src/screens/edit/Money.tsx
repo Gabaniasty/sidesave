@@ -37,12 +37,13 @@ export function Money({ slot, draft, setDraft, safe }: TabProps) {
             <Row
               key={key}
               item={x}
+              stacksMax={!safe && x.kind === 'bank' && (x.maxStacks ?? 0) > (x.max ?? 0) ? x.maxStacks : undefined}
               edit={draft.money[key]?.newValue}
               onEdit={(v) =>
                 setDraft((d) => {
                   const m = { ...d.money };
                   if (v === undefined || v === x.value) delete m[key];
-                  else m[key] = { inv: x.inv, idx: x.idx, value: x.value, newValue: v, label: NAME(x) };
+                  else m[key] = { inv: x.inv, idx: x.idx, value: x.value, newValue: v, label: NAME(x), ...(x.kind === 'bank' && x.max != null && v > x.max ? { stacks: true } : {}) };
                   return { ...d, money: m };
                 })
               }
@@ -54,9 +55,10 @@ export function Money({ slot, draft, setDraft, safe }: TabProps) {
   );
 }
 
-function Row({ item, edit, onEdit }: { item: MoneyItem; edit?: number; onEdit: (v: number | undefined) => void }) {
+function Row({ item, edit, onEdit, stacksMax }: { item: MoneyItem; edit?: number; onEdit: (v: number | undefined) => void; stacksMax?: number }) {
   const [text, setText] = useState(edit != null ? edit.toLocaleString('en-US') : '');
-  const max = item.max ?? Infinity;
+  const max = stacksMax ?? item.max ?? Infinity;
+  const inStacks = stacksMax != null && edit != null && item.max != null && edit > item.max;
   const typed = parse(text);
   const over = typed != null && typed > max;
   const set = (v: number | undefined) => {
@@ -98,15 +100,32 @@ function Row({ item, edit, onEdit }: { item: MoneyItem; edit?: number; onEdit: (
           )}
         </div>
         {over && <span className="text-[13px] text-warn">Capped at {money(max)}, the most this can hold. That amount is what gets saved.</span>}
-        {item.max != null && (
-          <button
-            type="button"
-            onClick={() => set(item.max)}
-            className="h-8 self-start rounded-lg border border-line px-3 text-[12px] text-muted-foreground transition-colors hover:border-line-strong hover:text-ink"
-          >
-            Max · {money(item.max)}
-          </button>
+        {inStacks && (
+          <span className="text-[13px] leading-relaxed text-warn">
+            Experimental: everything above {money(item.max)} goes into extra $85,000 stacks. The game may not let you spend it,
+            and very many stacks have made it freeze when paying.
+          </span>
         )}
+        <span className="flex flex-wrap gap-2">
+          {item.max != null && (
+            <button
+              type="button"
+              onClick={() => set(item.max)}
+              className="h-8 rounded-lg border border-line px-3 text-[12px] text-muted-foreground transition-colors hover:border-line-strong hover:text-ink"
+            >
+              Max · {money(item.max)}
+            </button>
+          )}
+          {stacksMax != null && (
+            <button
+              type="button"
+              onClick={() => set(stacksMax)}
+              className="h-8 rounded-lg border border-warn/40 px-3 text-[12px] text-warn transition-colors hover:bg-warn-soft"
+            >
+              With stacks · {money(stacksMax)}
+            </button>
+          )}
+        </span>
       </div>
     </div>
   );

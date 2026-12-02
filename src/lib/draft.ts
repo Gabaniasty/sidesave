@@ -9,7 +9,7 @@ export const WHO: Who[] = ['lucia', 'jason'];
 export const whoName = (w: Who) => (w === 'lucia' ? 'Lucia' : 'Jason');
 export const invOf = (w: Who) => (w === 'lucia' ? 0 : 1);
 
-export type ValueEdit = { inv: number; idx: number; value: number; newValue: number; label: string };
+export type ValueEdit = { inv: number; idx: number; value: number; newValue: number; label: string; stacks?: boolean };
 
 export type LevelKey = 'muscle' | 'cardio' | 'focus';
 export type GrowthKey = 'healthmax' | 'staminamax' | 'meleestaminamax' | 'specialabilitymax';
@@ -38,7 +38,13 @@ export type Draft = {
   world: WorldEdit;
   completion: Record<string, unknown>;
   completionLabels: Record<string, string>;
+  /** Single save values (the engine's Save data edits), keyed by section + path. */
+  raw?: Record<string, RawEdit>;
 };
+
+/** One value in the save: the engine checks `value` is still what's there, applies its rules, writes `newValue`. */
+export type RawEdit = { section: string; path: (string | number)[]; value: string; newValue: number | boolean; label: string; group: string };
+export const rawKey = (section: string, path: (string | number)[]) => `${section}|${JSON.stringify(path)}`;
 
 export const emptyDraft = (): Draft => ({
   money: {},
@@ -55,14 +61,14 @@ export const emptyDraft = (): Draft => ({
   completionLabels: {},
 });
 
-const strip = (e: ValueEdit) => ({ inv: e.inv, idx: e.idx, value: e.value, newValue: e.newValue });
+const strip = (e: ValueEdit) => ({ inv: e.inv, idx: e.idx, value: e.value, newValue: e.newValue, ...(e.stacks ? { stacks: true } : {}) });
 
 export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   const body: Record<string, unknown> = { slot: slot.file, ...(selectionId ? { selectionId } : {}) };
   body.money = Object.values(d.money).map(strip);
   body.ammo = Object.values(d.ammo).map(strip);
   body.stats = [];
-  body.raw = [];
+  body.raw = Object.values(d.raw ?? {}).map(({ section, path, value, newValue, label }) => ({ section, path, value, newValue, label }));
   body.world = d.world;
   body.completion = d.completion;
   const guns = Object.fromEntries(Object.entries(d.guns).filter(([, v]) => v && v.ids.length).map(([k, v]) => [k, v!.ids]));
@@ -165,7 +171,25 @@ export function lines(d: Draft): Line[] {
       value: 'Complete',
       remove: (x) => ({ ...x, completion: omit(x.completion, k) }),
     });
+  for (const [k, r] of Object.entries(d.raw ?? {}))
+    out.push({
+      group: r.group,
+      label: r.label,
+      value: typeof r.newValue === 'boolean' ? (r.newValue ? 'On' : 'Off') : String(Math.round(r.newValue * 100) / 100),
+      remove: (x) => ({ ...x, raw: omit(x.raw ?? {}, k) }),
+    });
   return out;
+}
+
+/** Add or replace single save values in a draft (identical new and old values are dropped). */
+export function withRaw(d: Draft, edits: RawEdit[]): Draft {
+  const raw = { ...(d.raw ?? {}) };
+  for (const e of edits) {
+    const k = rawKey(e.section, e.path);
+    if (String(e.newValue) === e.value || (typeof e.newValue === 'number' && Number(e.value) === e.newValue)) delete raw[k];
+    else raw[k] = e;
+  }
+  return { ...d, raw };
 }
 
 export const GROWTH_NAME: Record<GrowthKey, string> = {

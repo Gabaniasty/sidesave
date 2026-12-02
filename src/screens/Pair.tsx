@@ -56,7 +56,10 @@ export function Pair({ onBack, onNext }: { onBack: () => void; onNext: () => voi
             The PS5 looks for devices. Pick <strong className="font-medium">Save Garage Pairing</strong> (the engine
             inside this app uses that name).
           </>,
-          <>When this screen says Paired, press the PS5's back button to leave Data Transfer. Nothing is copied yet.</>,
+          <>
+            When this screen says Paired, the PS5 shows <strong className="font-medium">Can’t transfer data</strong>{' '}
+            (CE-112069-9). That’s normal: pairing only reads its request. Press OK and go back to the home screen.
+          </>,
         ]}
       />
       <p className="mt-6 text-[13px] leading-relaxed text-muted-foreground">

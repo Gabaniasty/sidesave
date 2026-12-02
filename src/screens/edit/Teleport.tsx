@@ -73,45 +73,73 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
       </Section>
 
       <Section
-        title="Jump to a place from your other saves"
-        note="Each of your saves remembers exactly where you stood, so these are real spots in the game, on solid ground."
+        title="Your Leonida spots"
+        note={`Every place one of your saves was made is kept here, ${spots.length} so far. They’re real spots in the game, on solid ground, so they’re the safe places to teleport to. Save somewhere new in the game and copy your saves again, and that place is added too. Click a dot on the map or a spot in the list.`}
       >
-        {others.length === 0 ? (
+        {spots.length < 2 ? (
           <Why>
-            None of your other saves has a position the editor can read, so there are no places to pick here. Save in a few spots in the game, copy your
-            saves again, and they’ll show up. You can still type coordinates below.
+            Only this save’s own position is known so far. Save in a few different places in the game (a safehouse, a beach, the airport), copy your saves
+            again, and each place shows up here and stays, even after those saves are overwritten. You can still type coordinates below.
           </Why>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {others.map(({ slot: s, pos }) => {
-              const on = target && Math.abs(target.x - pos.x) < 0.01 && Math.abs(target.y - pos.y) < 0.01;
-              const same = Math.abs(here.x - pos.x) < 1 && Math.abs(here.y - pos.y) < 1;
-              return (
-                <li key={s.file}>
-                  <Explain why={same ? 'This save already puts you right here, so jumping there changes nothing. Pick another place.' : undefined}>
-                  <button
-                    type="button"
-                    disabled={same}
-                    onClick={() => go(pos, `where ${slotTitle(s)} was saved`)}
-                    className={cn(
-                      'flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                      on ? 'border-primary/60 bg-select-soft' : 'border-line bg-white/[0.03] hover:border-line-strong',
-                    )}
-                  >
-                    <MapPin className={cn('size-5 shrink-0', on ? 'text-primary' : 'text-muted-foreground')} />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-[14.5px] font-medium">{missionName(s)}</span>
-                      <span className="tabular text-[12.5px] text-muted-foreground">
-                        {isAutosave(s) ? 'Autosave' : slotTitle(s)} · {fmt(pos.x)}, {fmt(pos.y)}, {fmt(pos.z)}
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <SpotMap spots={shownSpots} here={here} target={target} onPick={(s) => go(s, s.name)} />
+            <div className="flex min-w-0 flex-col gap-3">
+              <SearchBox value={find} onChange={setFind} placeholder="Search your spots" />
+              <ul className="flex max-h-[420px] flex-col gap-2 overflow-y-auto pr-1">
+                {shownSpots.map((s) => {
+                  const on = !!target && Math.abs(target.x - s.x) < 0.01 && Math.abs(target.y - s.y) < 0.01;
+                  const same = Math.abs(here.x - s.x) < 3 && Math.abs(here.y - s.y) < 3;
+                  return (
+                    <li
+                      key={s.id}
+                      className={cn('flex items-center gap-2 rounded-xl border px-3 py-2', on ? 'border-primary/60 bg-select-soft' : 'border-line bg-white/[0.03]')}
+                    >
+                      <button
+                        type="button"
+                        aria-label={s.fav ? 'Remove from favourites' : 'Add to favourites'}
+                        aria-pressed={!!s.fav}
+                        onClick={() => update(spots.map((x) => (x.id === s.id ? { ...x, fav: !x.fav } : x)))}
+                        className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-white/[0.06]"
+                      >
+                        <Star className={cn('size-4', s.fav ? 'fill-primary text-primary' : 'text-muted-foreground')} />
+                      </button>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <input
+                          aria-label="Spot name"
+                          value={s.name}
+                          onChange={(e) => update(spots.map((x) => (x.id === s.id ? { ...x, name: e.target.value.slice(0, 60) } : x)))}
+                          className="w-full truncate bg-transparent text-[14px] font-medium outline-none focus:underline"
+                        />
+                        <span className="tabular text-[12px] text-muted-foreground">
+                          {fmt(s.x)}, {fmt(s.y)}, {fmt(s.z)}
+                        </span>
                       </span>
-                    </span>
-                    {same ? <Tag>Same spot</Tag> : on ? <Tag tone="select">Chosen</Tag> : null}
-                  </button>
-                  </Explain>
-                </li>
-              );
-            })}
-          </ul>
+                      {same ? (
+                        <Tag>You’re here</Tag>
+                      ) : on ? (
+                        <Tag tone="select">Chosen</Tag>
+                      ) : (
+                        <Button size="sm" variant="secondary" onClick={() => go(s, s.name)}>
+                          <Navigation className="size-3.5" />
+                          Go
+                        </Button>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={`Delete ${s.name}`}
+                        onClick={() => update(spots.filter((x) => x.id !== s.id))}
+                        className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </li>
+                  );
+                })}
+                {shownSpots.length === 0 && <li className="text-[13px] text-muted-foreground">No spot matches that search.</li>}
+              </ul>
+            </div>
+          </div>
         )}
       </Section>
 
@@ -152,8 +180,8 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
       </Section>
 
       <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-        Experimental: the game reads this position when the save loads. A clickable Leonida map is planned once a properly
-        licensed map is available.
+        Experimental: the game reads this position when the save loads. The map draws your own spots to scale (north is up); it has no game
+        artwork behind it, because there is no freely licensed Leonida map. Your spots are kept on this computer only.
       </p>
     </div>
   );

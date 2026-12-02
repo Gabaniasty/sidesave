@@ -3,10 +3,11 @@
     "version": "0.1.17",
     "date": "2026-12-02",
     "notes": [
-      "Police, emergency and military cars now save: the app sends the permission they need, and picked cars no longer cause save_model_not_garageable",
+      "Police, emergency and military cars now save: the app sends the permission they need, so picked cars no longer cause save_model_not_garageable",
       "Races, ranges and games with Bret's Target Decks now saves (fixes save_unverified), also for picks made in older versions",
-      "When a save is refused, the card lists the exact picks to remove by name, with experimental ones first and a button that removes only those",
-      "Trophies: every trophy has its own Set done and Undo, and Set progress now marks them all and shows what was marked",
+      "When a save is refused, the card lists the exact picks to remove by name, experimental ones first, with a button that removes only those",
+      "Send step: when your PS5 connects and asks what to transfer, the app tells you exactly what to press: User data only (not Console settings), Start transfer, then Yes, then wait",
+      "Trophies: every trophy has its own Set done and Undo, and Set progress marks them all and shows what was marked",
       "Garage: planes, boats, trains and trailers are hidden (they can't leave a car garage); special vehicles like the Rhino are tagged tested or untested"
     ]
   },

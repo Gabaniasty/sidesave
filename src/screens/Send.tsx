@@ -112,10 +112,20 @@ export function Send({
                     <PathChips parts={['Settings', 'System', 'System Software', 'Data Transfer']} />
                   </div>,
                   <>
-                    Pick <strong className="font-medium">Save Garage</strong> (the engine inside this app) and start the
-                    transfer.
+                    Pick <strong className="font-medium">Save Garage</strong> from the list (that's this app).
                   </>,
-                  <>Keep this window open until it says your saves are back.</>,
+                  <div className="flex flex-col gap-2">
+                    <span>
+                      On <strong className="font-medium">Select what to transfer</strong>: tick <strong className="font-medium">User data</strong> only. Leave{' '}
+                      <strong className="font-medium">Console settings</strong> unticked.
+                    </span>
+                    <PathChips parts={['User data ✓', 'Console settings ✗', 'Start transfer']} />
+                  </div>,
+                  <>
+                    Press <strong className="font-medium">Start transfer</strong>. The PS5 shows Preparing, counts to 100% and then restarts by itself.
+                    That's normal.
+                  </>,
+                  <>Don't touch the PS5, and keep this window open until it says your saves are back.</>,
                 ]}
               />
             </Panel>

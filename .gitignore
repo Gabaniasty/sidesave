@@ -7,3 +7,4 @@ public/art
 .claude/
 *.log
 release-assets
+tsconfig.tsbuildinfo

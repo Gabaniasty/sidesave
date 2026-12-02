@@ -51,11 +51,14 @@ export function EngineProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
+  // Ask the engine twice a second while something is under way (a sign-in waiting for approval, or a
+  // pairing / copy / send), so the screen moves on the moment it's done; once a second otherwise.
+  const busyNow = state?.job?.status === 'running' || state?.garlic?.signin.status === 'waiting' || state?.garlic?.signin.status === 'starting';
   useEffect(() => {
     void refresh();
-    const t = setInterval(() => void refresh(), 1000);
+    const t = setInterval(() => void refresh(), busyNow ? 500 : 1000);
     return () => clearInterval(t);
-  }, [refresh]);
+  }, [refresh, busyNow]);
 
   return <Ctx.Provider value={{ state, offline, refresh, act }}>{children}</Ctx.Provider>;
 }

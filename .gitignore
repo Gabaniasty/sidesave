@@ -6,3 +6,4 @@ release
 public/art
 .claude/
 *.log
+release-assets

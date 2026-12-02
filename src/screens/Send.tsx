@@ -1,8 +1,9 @@
-import { Gamepad2, Lock, Upload } from 'lucide-react';
+import { Check, Gamepad2, Lock, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
-import { Button, Checkbox, Panel, Tag } from '../components/ui';
+import { Button, Panel, Tag } from '../components/ui';
+import { cn } from '../lib/cn';
 import { toPatch, type Draft } from '../lib/draft';
 import { fixFor } from '../lib/fixes';
 import { useEngine } from '../lib/engine';
@@ -81,6 +82,15 @@ export function Send({
       title={mode === 'edits' ? 'Send it back to your PS5' : 'Put your original saves back'}
       lead="Two things on your PS5 first, then press Send. The app tells you what to pick on the PS5 after that."
       onBack={uploadJob?.status === 'running' ? undefined : onBack}
+      footerNote={
+        uploadJob?.status === 'running'
+          ? 'Sending. Keep this window open.'
+          : !saved
+            ? 'Getting your changes ready…'
+            : !ready
+              ? `Finish step ${BEFORE.map((s, i) => (ticks[s.id] ? null : i + 1)).filter(Boolean).join(' and ')} on your PS5 and press “I did this”. Then Send unlocks.`
+              : 'Ready. Press Send, then pick Save Garage in Data Transfer on your PS5.'
+      }
       primary={
         <Button disabled={!saved || !ready || uploadJob?.status === 'running'} onClick={() => void send()}>
           <Upload className="size-4" />
@@ -116,7 +126,7 @@ export function Send({
             ) : patchJob ? (
               <JobLine job={patchJob} stages={STAGES.patch} />
             ) : saved ? (
-              <span className="text-[14px] text-muted-foreground">Saved and locked to your account. Ready to send.</span>
+              <span className="text-[14px] leading-relaxed"><strong className="font-medium text-ok">Your changes are saved and ready.</strong> Now do steps 1 and 2 on your PS5 (left), then press Send to PS5.</span>
             ) : (
               <span className="text-[14px] text-muted-foreground">Getting your saves ready…</span>
             )}
@@ -182,27 +192,37 @@ export function Send({
         </div>
       }
     >
-      <ol className="flex flex-col">
-        {BEFORE.map((s, i) => (
-          <li key={s.id} className="flex gap-4 border-t border-line py-5 first:border-t-0 first:pt-0">
-            <div className="pt-0.5">
-              <Checkbox id={`chk-${s.id}`} checked={!!ticks[s.id]} onChange={(v) => setTicks((t) => ({ ...t, [s.id]: v }))} />
-            </div>
-            <div className="flex min-w-0 flex-col gap-2">
-              <label htmlFor={`chk-${s.id}`} className="cursor-pointer text-[15px] font-medium">
-                <span className="tabular mr-2 font-mono text-[13px] font-normal text-muted-foreground">{i + 1}</span>
-                {s.title}
-              </label>
-              <p className="text-[14px] leading-relaxed text-muted-foreground">{s.body}</p>
-              <PathChips parts={[...s.path]} />
-            </div>
-          </li>
-        ))}
-        <li className="flex gap-4 border-t border-line py-5">
-          <span className="tabular w-5 shrink-0 pt-0.5 text-center font-mono text-[13px] text-muted-foreground">3</span>
-          <p className="text-[15px] leading-relaxed">
-            Press <strong className="font-medium">Send to PS5</strong>. Then pick <strong className="font-medium">Save Garage</strong> in
-            Data Transfer on the PS5.
+      <ol className="flex flex-col gap-3">
+        {BEFORE.map((s, i) => {
+          const done = !!ticks[s.id];
+          return (
+            <li key={s.id} className={cn('glass flex flex-col gap-3 rounded-2xl p-5 transition-colors', done && 'border-ok/40')}>
+              <div className="flex items-start gap-3">
+                <span className={cn('tabular grid size-7 shrink-0 place-items-center rounded-full font-mono text-[13px]', done ? 'bg-ok text-[#06140c]' : 'bg-white/[0.08]')}>
+                  {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <span className="text-[15.5px] font-medium">On your PS5: {s.title.charAt(0).toLowerCase() + s.title.slice(1)}</span>
+                  <p className="text-[14px] leading-relaxed text-muted-foreground">{s.body}</p>
+                  <PathChips parts={[...s.path]} />
+                </div>
+              </div>
+              <Button
+                variant={done ? 'ghost' : 'secondary'}
+                size="sm"
+                className="self-end"
+                onClick={() => setTicks((t) => ({ ...t, [s.id]: !t[s.id] }))}
+              >
+                {done ? 'Done · undo' : (<><Check className="size-3.5" />I did this</>)}
+              </Button>
+            </li>
+          );
+        })}
+        <li className={cn('glass flex items-start gap-3 rounded-2xl p-5', !ready && 'opacity-60')}>
+          <span className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-white/[0.08] font-mono text-[13px]">3</span>
+          <p className="pt-0.5 text-[15px] leading-relaxed">
+            Press <strong className="font-medium">Send to PS5</strong> (bottom right). Then on the PS5 open Data Transfer and pick{' '}
+            <strong className="font-medium">Save Garage</strong>. This screen shows you where.
           </p>
         </li>
       </ol>

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.18",
+    "date": "2026-12-02",
+    "notes": [
+      "Bank limit raised: with Experimental features on you can now go well past the old 10.5M cap (up to 1,000 extra stacks, about 85M more). Past 10.5M the app warns you, since a far bigger bank once made the game freeze when paying",
+      "Teleport: every place you've saved is kept as a named spot you can rename, star or delete, and it grows as you play",
+      "Teleport map: click a pin to teleport. Load your own Leonida map picture, click two spots to line it up, and your pins sit on the real map",
+      "Garage: the vehicles a PS5 has shown working (Rhino tank, Brigade, '20 Marshall) are always listed, with a Tested on PS5 filter. Police cars stay Experimental: none has been confirmed to spawn complete yet"
+    ]
+  },
+  {
     "version": "0.1.17",
     "date": "2026-12-02",
     "notes": [

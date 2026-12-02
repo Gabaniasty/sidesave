@@ -42,10 +42,17 @@ export const PARTS: { key: string; label: string; note: string; choice: (C: Comp
     key: 'activities2',
     label: 'Races, ranges and games',
     note: 'Races, race challenges, shooting ranges, drone trials, pool, mini golf and video games: gold where it’s been confirmed on a PS5, the counter elsewhere.',
+    // activities2.py: Bret's decks and 'counter_only' lines are refused (save_unverified) unless unverified_ok is set,
+    // so they come only with Experimental features, and then the flag goes with them.
     choice: (C, exp) => {
-      const lines = (C.activities2?.lines ?? []).filter((l: any) => l.key !== 'vc' && (exp || l.key !== 'bret'));
+      const lines = (C.activities2?.lines ?? []).filter((l: any) => l.key !== 'vc' && (exp || (l.key !== 'bret' && l.confidence !== 'counter_only')));
       if (!lines.length) return null;
-      return { lines: lines.map((l: any) => l.key), level: Object.fromEntries(lines.map((l: any) => [l.key, l.confidence === 'verified' ? 'full' : 'counter'])), unverified_ok: false };
+      const unverified = lines.some((l: any) => l.key === 'bret' || l.confidence === 'counter_only');
+      return {
+        lines: lines.map((l: any) => l.key),
+        level: Object.fromEntries(lines.map((l: any) => [l.key, l.confidence === 'verified' ? 'full' : 'counter'])),
+        unverified_ok: unverified,
+      };
     },
   },
   {
@@ -95,8 +102,12 @@ const EXP_PARTS: { key: string; label: string; note: string; choice: unknown }[]
   },
 ];
 
+/** The experimental parts' choices and names, for the Trophies tab. */
+export const EXP_CHOICE: Record<string, unknown> = Object.fromEntries(EXP_PARTS.map((p) => [p.key, p.choice]));
+export const EXP_LABEL: Record<string, string> = Object.fromEntries(EXP_PARTS.map((p) => [p.key, p.label]));
+
 /** Which pick completes each checklist line. `exp` lines need Experimental features. */
-const COVER: Record<string, { part: string; exp?: boolean; coll?: string }> = {
+export const COVER: Record<string, { part: string; exp?: boolean; coll?: string }> = {
   bankjobs: { part: 'robberies' }, paydayloans: { part: 'robberies' }, smashngrabs: { part: 'robberies' }, stickups: { part: 'robberies' }, vaults: { part: 'robberies' },
   narcotics: { part: 'fencing' }, jewelry: { part: 'fencing' }, markedbills: { part: 'fencing' }, vehiclesfenced: { part: 'fencing' },
   cardsets: { part: 'collectibles' }, magazines: { part: 'collectibles' }, styles: { part: 'collectibles' },

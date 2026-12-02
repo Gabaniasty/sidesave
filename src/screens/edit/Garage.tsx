@@ -2,14 +2,14 @@ import {
   Accessibility, Ambulance, Bike, Bus, Car, CarFront, Check, Construction, Container, Lock, Plane, Plus, Sailboat, Shield, TrainFront, Tractor, Truck,
   Warehouse, type LucideIcon,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { vehiclePic } from '../../lib/art';
 import { cn } from '../../lib/cn';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
 import { Chips, ExperimentalTag, Explain, Loading, SearchBox, Section, Unavailable, type TabProps } from './common';
 
-type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string };
+type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string; special?: boolean };
 type Vehicle = { model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean; plateWhy?: string | null };
 type Property = { id: string; kind: string; label: string; name: string; owned: boolean; experimental: boolean };
 type GarageData = {
@@ -20,6 +20,13 @@ type GarageData = {
   maxVehicles: number;
   problem: string | null;
 };
+
+/** Classes that can't leave a car garage: no story-mode hangar or dock, and trains and trailers aren't driven on their own. */
+const NEVER = new Set(['Aircraft', 'Watercraft', 'Trains', 'Trailers']);
+/** Special vehicles a PS5 has shown spawning from a garage (Rhino, Brigade, '20 Marshall). */
+const PS5_TESTED = new Set(['0x2ea68690', '0x5a9ec131', '0x49863e9c']);
+/** True when the engine takes this model only with experimental: true (see garage.py model_not_garageable). */
+export const isUnseen = (m: { tag: string; special?: boolean; edition?: unknown }) => !m.edition && m.tag !== 'garage_seen' && !m.special;
 
 const buyable0 = (d: GarageData) => d.properties.filter((p) => !p.owned && (p.kind === 'garage' || p.kind === 'edition') && !p.experimental);
 const spotsOf = (p: Property | undefined) => Number(p?.name?.match(/garage_0?(\d+)/)?.[1] ?? 0);
@@ -62,7 +69,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
 
   const models = useMemo(() => {
     if (!data) return [];
-    return data.catalogue.filter((m) => !m.edition && (!safe || m.tag === 'garage_seen'));
+    return data.catalogue.filter((m) => !m.edition && !NEVER.has(m.class) && (!safe || m.tag === 'garage_seen'));
   }, [data, safe]);
   const classes = useMemo(() => ['All', ...Array.from(new Set(models.map((m) => m.class))).sort()], [models]);
 
@@ -76,6 +83,12 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
     const byLabel = new Map((data?.catalogue ?? []).map((m) => [m.label.toLowerCase(), m]));
     return (v: Vehicle) => (v.model && byModel.get(v.model)) || byLabel.get(v.label.toLowerCase()) || null;
   }, [data]);
+  // Picks from before the unseen flag existed: fill it in from the catalogue, so only the right ones count as experimental.
+  useEffect(() => {
+    if (!data || !draft.garageAdd.some((a) => a.unseen === undefined)) return;
+    const by = new Map(data.catalogue.map((m) => [m.model, m]));
+    setDraft((d) => ({ ...d, garageAdd: d.garageAdd.map((a) => (a.unseen !== undefined || !by.has(a.model) ? a : { ...a, unseen: isUnseen(by.get(a.model)!) })) }));
+  }, [data, draft.garageAdd, setDraft]);
   const picOf = (v: Vehicle, m: Model | null) => (m && vehiclePic(art, m.name, m.model, m.label)) || vehiclePic(art, v.model, v.model, v.label);
 
   if (loading) return <Loading variant="grid" />;
@@ -91,7 +104,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
 
   const toggle = (m: Model) =>
     setDraft((d) =>
-      added.has(m.model) ? { ...d, garageAdd: d.garageAdd.filter((a) => a.model !== m.model) } : { ...d, garageAdd: [...d.garageAdd, { model: m.model, label: m.label }] },
+      added.has(m.model) ? { ...d, garageAdd: d.garageAdd.filter((a) => a.model !== m.model) } : { ...d, garageAdd: [...d.garageAdd, { model: m.model, label: m.label, unseen: isUnseen(m) }] },
     );
 
   const buyable = buyable0(data);
@@ -195,8 +208,8 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
         title="Add vehicles"
         note={
           safe
-            ? `${models.length} vehicles the game is known to park in a garage. Turn on Experimental features to see all ${data.catalogue.filter((m) => !m.edition).length}, including aircraft and boats that may not appear.`
-            : `All ${models.length} vehicles. Ones marked Experimental have never been seen in a game-written garage, so they may not spawn.`
+            ? `${models.length} vehicles the game is known to park in a garage. Turn on Experimental features at the top for ${data.catalogue.filter((m) => !m.edition && !NEVER.has(m.class)).length - models.length} more: police, emergency, military and special vehicles like the Rhino tank.`
+            : `${models.length} vehicles, police, emergency and military included. Ones marked “May not spawn” have never been in a game-written garage: they can arrive without tyres or a registration, and one may stop the save from loading, so this always goes into your spare save. Planes, boats, trains and trailers are left out because they can't leave a car garage.`
         }
         action={<SearchBox value={find} onChange={setFind} placeholder="Search vehicles" />}
       >
@@ -238,10 +251,23 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                   </span>
                 </button>
                 </Explain>
-                {m.tag !== 'garage_seen' && (
-                  <Explain why={spawnWhy(m)} className="mt-1.5 self-start">
-                    <ExperimentalTag label="May not spawn" />
+                {m.special ? (
+                  <Explain
+                    why={
+                      PS5_TESTED.has(m.model)
+                        ? 'A special vehicle with a real garage record behind it. A PS5 has shown it parked and delivered after this edit.'
+                        : 'A special vehicle with a real garage record behind it, the same way the tested Rhino is added. Not seen on a PS5 yet.'
+                    }
+                    className="mt-1.5 self-start"
+                  >
+                    <ExperimentalTag label={PS5_TESTED.has(m.model) ? 'Special, tested on PS5' : 'Special, untested'} />
                   </Explain>
+                ) : (
+                  m.tag !== 'garage_seen' && (
+                    <Explain why={spawnWhy(m)} className="mt-1.5 self-start">
+                      <ExperimentalTag label="May not spawn" />
+                    </Explain>
+                  )
                 )}
               </li>
             );

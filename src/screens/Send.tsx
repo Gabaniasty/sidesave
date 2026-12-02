@@ -1,4 +1,4 @@
-import { Check, Gamepad2, Lock, Upload } from 'lucide-react';
+import { Check, Gamepad2, Lock, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
@@ -156,10 +156,20 @@ export function Send({
                     <span className="text-[15px] font-medium">The problem is in {fix.part}</span>
                     <span className="text-[14px] leading-relaxed text-muted-foreground">{fix.what}</span>
                     <span className="text-[14px] leading-relaxed">{fix.how}</span>
+                    {fix.items && fix.items.length > 0 && (
+                      <ul className="flex flex-col gap-1.5 rounded-xl border border-line bg-white/[0.03] p-3">
+                        {fix.items.map((it, i) => (
+                          <li key={i} className="flex items-start gap-2 text-[14px] leading-snug">
+                            <X className="mt-0.5 size-4 shrink-0 text-warn" strokeWidth={2.25} aria-hidden="true" />
+                            <span className="min-w-0">{it}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <span className="flex flex-wrap gap-2 pt-1">
                       {fix.remove && (
                         <Button onClick={() => onFix(fix.remove!)}>
-                          Remove it and go back
+                          {fix.removeLabel ?? (fix.items && fix.items.length > 1 ? 'Remove these and go back' : 'Remove it and go back')}
                         </Button>
                       )}
                       <Button variant="secondary" onClick={onBack}>
@@ -171,8 +181,8 @@ export function Send({
                 ) : (
                   <>
                     <span className="text-[14px] leading-relaxed">
-                      Go back, remove the most recent picks one by one (each has an × under Changes), and save again. If it keeps failing, send
-                      the details above to support.
+                      Nothing is picked, so there is nothing to remove. The engine refused the save itself ({patchJob.error?.code ?? 'no code'}).
+                      Copy your saves from the PS5 again and retry. If it keeps failing, send the details above to support.
                     </span>
                     <Button variant="secondary" className="self-start" onClick={onBack}>
                       Back to my changes

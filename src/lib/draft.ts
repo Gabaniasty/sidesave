@@ -33,7 +33,9 @@ export type Draft = {
   items: Record<string, { owner: Who; item: string; label: string }>;
   /** Saved outfits to copy in; `clear` lists the outfit slots (8 hex) emptied first, so an outfit picked for a slot in use replaces what's there. */
   outfits: Partial<Record<Who, { ids: string[]; labels: string[]; clear?: string[] }>>;
-  garageAdd: { model: string; label: string }[];
+  /** unseen: a model never seen in a game-written garage (police, emergency, military ...); the engine takes it only with
+   *  experimental: true. Older drafts lack the flag, so a missing one counts as unseen. */
+  garageAdd: { model: string; label: string; unseen?: boolean }[];
   garageGive: { id: string; label: string }[];
   plates: Record<string, { key: string; from: string; to: string; label: string }>;
   world: WorldEdit;
@@ -76,7 +78,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   body.stats = Object.values(d.stats ?? {});
   body.raw = Object.values(d.raw ?? {}).map(({ section, path, value, newValue, label }) => ({ section, path, value, newValue, label }));
   body.world = d.world;
-  body.completion = d.completion;
+  body.completion = withPermissions(d.completion);
   const guns = Object.fromEntries(Object.entries(d.guns).filter(([, v]) => v && v.ids.length).map(([k, v]) => [k, v!.ids]));
   body.guns = guns;
   const cons = Object.fromEntries(Object.entries(d.consumables).filter(([, v]) => v).map(([k]) => [k, 'all']));
@@ -94,11 +96,22 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
       add: d.garageAdd.map((a) => ({ model: a.model })),
       ...(d.garageGive.length ? { properties: { give: d.garageGive.map((g) => g.id), ledger: true } } : {}),
       ...(Object.keys(d.plates).length ? { plates: Object.values(d.plates).map(({ key, from, to }) => ({ key, from, to })) } : {}),
-      experimental: false,
+      experimental: d.garageAdd.some((a) => a.unseen !== false),
       ...(isAutosave(slot) ? { autosave: true } : {}),
     };
   }
   return body;
+}
+
+/** activities2.py refuses (save_unverified) Bret's decks, the VC line, and 'full' on an inferred line unless unverified_ok
+ *  is set. Picks kept from older versions lack the flag, so it is worked out again here from what the pick asks for. */
+const VERIFIED_LINES = new Set(['videogames', 'shootingranges']);
+function withPermissions(c: Record<string, unknown>) {
+  const a = c.activities2 as { lines?: unknown; level?: Record<string, string>; unverified_ok?: boolean } | undefined;
+  if (!a || !Array.isArray(a.lines)) return c;
+  const lines = a.lines as string[];
+  const needs = lines.some((k) => k === 'bret' || k === 'vc' || (a.level?.[k] === 'full' && !VERIFIED_LINES.has(k)));
+  return needs && !a.unverified_ok ? { ...c, activities2: { ...a, unverified_ok: true } } : c;
 }
 
 export type Line = { group: string; label: string; value: string; remove: (d: Draft) => Draft };
@@ -146,8 +159,8 @@ export function lines(d: Draft): Line[] {
         value: `+${itemCount[w]}`,
         remove: (x) => ({ ...x, items: Object.fromEntries(Object.entries(x.items).filter(([, v]) => v.owner !== w)) }),
       });
-  d.garageAdd.forEach((a, i) =>
-    out.push({ group: 'Garage', label: 'Add car', value: a.label, remove: (x) => ({ ...x, garageAdd: x.garageAdd.filter((_, j) => j !== i) }) }),
+  d.garageAdd.forEach((a) =>
+    out.push({ group: 'Garage', label: a.unseen ? 'Add car (experimental)' : 'Add car', value: a.label, remove: (x) => ({ ...x, garageAdd: x.garageAdd.filter((y) => y.model !== a.model) }) }),
   );
   for (const g of d.garageGive)
     out.push({ group: 'Garage', label: 'Get property', value: g.label, remove: (x) => ({ ...x, garageGive: x.garageGive.filter((y) => y.id !== g.id) }) });

@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Copy, ExternalLink, Info, LogIn } from 'lucide-react';
+import { ArrowRight, Check, Copy, ExternalLink, Info, LogIn, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorNote, Numbered, Step } from '../components/layout';
 import { Button, Panel, StatusLine } from '../components/ui';
@@ -8,11 +8,17 @@ export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => v
   const { state, act } = useEngine();
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const busy = state?.job?.status === 'running';
   const g = state?.garlic;
   const signin = g?.signin;
   const waiting = !!signin?.code && !g?.signedIn;
 
   const start = async () => setError(await act('/api/signin', {}));
+  const signOut = async () => {
+    setConfirmOut(false);
+    setError(await act('/api/signout', {}));
+  };
   const copy = async () => {
     if (!signin?.code) return;
     try {
@@ -40,7 +46,38 @@ export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => v
         <div className="flex flex-col gap-5">
           <Panel className="flex flex-col gap-6 p-6">
             {g?.signedIn ? (
-              <StatusLine state="done">Signed in{g.username ? ` as ${g.username}` : ''}</StatusLine>
+              <div className="flex flex-col gap-4">
+                <StatusLine state="done">Signed in{g.username ? ` as ${g.username}` : ''}</StatusLine>
+                {confirmOut ? (
+                  <div className="flex flex-col gap-3 rounded-xl border border-line bg-white/[0.03] p-4">
+                    <span className="text-[14px] leading-relaxed">
+                      Sign out{g.username ? ` of ${g.username}` : ''} on this computer? Your saves and backups stay. To copy or send saves again, you sign
+                      in with a new code.
+                    </span>
+                    <span className="flex gap-2">
+                      <Button size="sm" variant="secondary" onClick={() => void signOut()}>
+                        <LogOut className="size-3.5" />
+                        Yes, sign out
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setConfirmOut(false)}>
+                        Cancel
+                      </Button>
+                    </span>
+                  </div>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="self-start"
+                    disabled={busy}
+                    title={busy ? 'Wait for the copy or transfer that’s running to finish first.' : undefined}
+                    onClick={() => setConfirmOut(true)}
+                  >
+                    <LogOut className="size-3.5" />
+                    Sign out
+                  </Button>
+                )}
+              </div>
             ) : waiting ? (
               <>
                 <div className="flex flex-col gap-3">

@@ -85,6 +85,14 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
         S.garlic!.signin = { status: 'idle', code: null, link: null, expiresIn: null, error: null };
       }, 4500);
       return clone(S.garlic);
+    case '/api/pair/forget':
+      S.paired = false;
+      return clone(S);
+    case '/api/signout':
+      S.garlic!.signedIn = false;
+      S.garlic!.username = undefined;
+      S.garlic!.signin = { status: 'idle', code: null, link: null, expiresIn: null, error: null };
+      return clone(S.garlic);
     case '/api/signin/cancel':
       S.garlic!.signin.status = 'idle';
       return clone(S.garlic);

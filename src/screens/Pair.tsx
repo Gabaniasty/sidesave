@@ -1,4 +1,4 @@
-import { ArrowRight, Link2 } from 'lucide-react';
+import { ArrowRight, Link2, Unlink } from 'lucide-react';
 import { useState } from 'react';
 import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
@@ -10,6 +10,11 @@ export function Pair({ onBack, onNext }: { onBack: () => void; onNext: () => voi
   const [error, setError] = useState<string | null>(null);
   const job = state?.job?.kind === 'pair' ? state.job : null;
   const running = job?.status === 'running';
+  const [confirmForget, setConfirmForget] = useState(false);
+  const forget = async () => {
+    setConfirmForget(false);
+    setError(await act('/api/pair/forget', {}));
+  };
 
   return (
     <Step
@@ -25,8 +30,31 @@ export function Pair({ onBack, onNext }: { onBack: () => void; onNext: () => voi
       aside={
         <Panel className="flex flex-col gap-6 p-6">
           {state?.paired && !running ? (
-            <StatusLine state="done">Paired with this PS5</StatusLine>
-          ) : job ? (
+            <div className="flex flex-col gap-4">
+              <StatusLine state="done">Paired with this PS5</StatusLine>
+              {confirmForget ? (
+                <div className="flex flex-col gap-3 rounded-xl border border-line bg-white/[0.03] p-4">
+                  <span className="text-[14px] leading-relaxed">
+                    Forget the pairing with this PS5? You pair again before the next copy. Nothing on the PS5 or in your saves changes.
+                  </span>
+                  <span className="flex gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => void forget()}>
+                      <Unlink className="size-3.5" />
+                      Yes, forget it
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setConfirmForget(false)}>
+                      Cancel
+                    </Button>
+                  </span>
+                </div>
+              ) : (
+                <Button size="sm" variant="ghost" className="self-start" onClick={() => setConfirmForget(true)}>
+                  <Unlink className="size-3.5" />
+                  Forget this pairing
+                </Button>
+              )}
+            </div>
+          ) : job && job.status !== 'done' ? (
             <JobLine job={job} stages={STAGES.pair} />
           ) : (
             <Button className="self-start" onClick={async () => setError(await act('/api/pair', {}))}>

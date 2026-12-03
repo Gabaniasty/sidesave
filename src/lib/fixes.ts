@@ -55,7 +55,14 @@ function completionFix(d: Draft, ks: string[], what: string): Fix | null {
   };
 }
 
+/** The fix for a refusal; when the part it names has no pick in this draft, every pick is listed instead. */
 export function fixFor(code: string | undefined, d: Draft): Fix | null {
+  const f = fixForPart(code, d);
+  if (f && f.items && f.items.length === 0) return fallback((code ?? '').replace(/^save_/, ''), d) ?? { ...f, items: undefined };
+  return f;
+}
+
+function fixForPart(code: string | undefined, d: Draft): Fix | null {
   const c = (code ?? '').replace(/^save_/, '');
   const garageCars = d.garageAdd.map((a) => a.label);
   switch (c) {

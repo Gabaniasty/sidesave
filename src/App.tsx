@@ -8,6 +8,7 @@ import { AppSidebar, type NavItem } from './components/AppSidebar';
 import { Intro } from './components/Intro';
 import { StepCtx } from './components/layout';
 import { TitleBar } from './components/TitleBar';
+import { UpdateNotice } from './components/UpdateNotice';
 import { WhatsNew } from './components/WhatsNew';
 import { emptyDraft, lines, type Draft } from './lib/draft';
 import { EngineProvider, useEngine } from './lib/engine';
@@ -62,6 +63,7 @@ export function App() {
           <Flow />
           <Toaster position="bottom-right" />
           <WhatsNew />
+          <UpdateNotice />
         </TooltipProvider>
       </MotionConfig>
     </EngineProvider>

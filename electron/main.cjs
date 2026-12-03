@@ -2,7 +2,7 @@
 // its own frameless window,
 // and stops the engine when the window closes. The engine serves the app and its API on 127.0.0.1 only,
 // on a random port, and only answers requests that carry this session's token.
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -16,6 +16,8 @@ const APP_NAME = 'GTA 6 Unlocks';
 // theme carry over. (Saves, backups, the PS5 pairing and the GarlicSaves sign-in are the engine's, in
 // %LOCALAPPDATA%\SaveGarage, and never depended on the app's name.)
 app.setPath('userData', path.join(app.getPath('appData'), 'Sidesave'));
+// Windows shows notifications only for an app that names itself like its Start-menu shortcut (the installer's appId).
+if (process.platform === 'win32') app.setAppUserModelId('app.sidesave.desktop');
 
 // Light or dark: the player's choice (sent by the page, kept in theme.json), else Windows' own setting.
 const THEME_FILE = path.join(app.getPath('userData'), 'theme.json');
@@ -68,10 +70,37 @@ function openLog() {
 }
 
 // ---------------------------------------------------------------- updates
+// While the app is open it looks for a new release every minute (GitHub's releases feed; more often would risk
+// GitHub throttling everyone's checks). A new version downloads by itself; the page plays a chime and shows a card
+// with the progress, then "Restart now". If the window isn't in front, Windows shows a notification too.
+const CHECK_EVERY = 60_000;
+const CHECK_AFTER_ERROR = 5 * 60_000;
 let updateStatus = { state: 'idle', version: null };
 function sendUpdate(s) {
   updateStatus = s;
   if (win && !win.isDestroyed()) win.webContents.send('update:status', s);
+}
+/** GitHub release notes arrive as HTML; the card shows them as plain lines. */
+function noteLines(n) {
+  const text = Array.isArray(n) ? n.map((x) => x.note || '').join('\n') : String(n || '');
+  return text
+    .replace(/<\/(li|p|h\d)>|<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .split('\n')
+    .map((l) => l.replace(/^\s*[-*•]\s*/, '').trim())
+    .filter(Boolean)
+    .slice(0, 8);
+}
+function notify(title, body) {
+  if (!win || win.isDestroyed() || win.isFocused() || !Notification.isSupported()) return;
+  const n = new Notification({ title, body, silent: true });
+  n.on('click', () => {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  });
+  n.show();
 }
 function startUpdater() {
   if (!app.isPackaged || !UPDATES.owner) return;
@@ -84,13 +113,40 @@ function startUpdater() {
   autoUpdater.setFeedURL({ provider: UPDATES.provider, owner: UPDATES.owner, repo: UPDATES.repo });
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('checking-for-update', () => sendUpdate({ state: 'checking', version: null }));
-  autoUpdater.on('update-not-available', () => sendUpdate({ state: 'latest', version: app.getVersion() }));
-  autoUpdater.on('update-available', (i) => sendUpdate({ state: 'downloading', version: i.version }));
-  autoUpdater.on('download-progress', (p) => sendUpdate({ state: 'downloading', version: updateStatus.version, percent: Math.round(p.percent) }));
-  autoUpdater.on('update-downloaded', (i) => sendUpdate({ state: 'ready', version: i.version }));
-  autoUpdater.on('error', () => sendUpdate({ state: 'idle', version: null }));
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  let notes = [];
+  let timer = null;
+  const busy = () => updateStatus.state === 'downloading' || updateStatus.state === 'ready';
+  const next = (ms) => {
+    clearTimeout(timer);
+    timer = setTimeout(check, ms);
+    timer.unref?.();
+  };
+  const check = () => {
+    // Nothing to look for while one is downloading or waiting for the restart.
+    if (busy()) return next(CHECK_EVERY);
+    autoUpdater.checkForUpdates().catch(() => {});
+    next(CHECK_EVERY);
+  };
+  autoUpdater.on('update-not-available', () => {
+    if (!busy()) sendUpdate({ state: 'latest', version: app.getVersion() });
+  });
+  autoUpdater.on('update-available', (i) => {
+    notes = noteLines(i.releaseNotes);
+    sendUpdate({ state: 'downloading', version: i.version, percent: 0, notes });
+    notify(`${APP_NAME} ${i.version} is available`, 'Downloading it now. You can keep using the app.');
+  });
+  autoUpdater.on('download-progress', (p) =>
+    sendUpdate({ state: 'downloading', version: updateStatus.version, percent: Math.round(p.percent), notes }),
+  );
+  autoUpdater.on('update-downloaded', (i) => {
+    sendUpdate({ state: 'ready', version: i.version, notes });
+    notify(`${APP_NAME} ${i.version} is ready`, 'Restart the app to use it. Your saves and picks are kept.');
+  });
+  autoUpdater.on('error', () => {
+    // A failed check or download: say nothing, try again later (also covers GitHub asking us to slow down).
+    if (updateStatus.state !== 'ready') sendUpdate({ state: 'idle', version: null });
+    next(CHECK_AFTER_ERROR);
+  });
   ipcMain.on('update:check', check);
   ipcMain.on('update:restart', () => {
     if (updateStatus.state !== 'ready') return;
@@ -99,8 +155,7 @@ function startUpdater() {
     // Silent install, then start the new version.
     setImmediate(() => autoUpdater.quitAndInstall(true, true));
   });
-  setTimeout(check, 5_000);
-  setInterval(check, 30 * 60_000).unref();
+  next(5_000);
 }
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.on('update:ready-for-status', (e) => e.sender.send('update:status', updateStatus));

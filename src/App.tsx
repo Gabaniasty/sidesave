@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { Boot } from './components/Boot';
 import { Header, Scene } from './components/layout';
 import { Sidebar } from './components/Sidebar';
+import { TitleBar } from './components/TitleBar';
 import { WhatsNew } from './components/WhatsNew';
 import { emptyDraft, lines, type Draft } from './lib/draft';
 import { EngineProvider, useEngine } from './lib/engine';
@@ -24,7 +25,16 @@ import { Welcome } from './screens/Welcome';
 const DRAFTS_KEY = 'sidesave-drafts-v1';
 
 type Screen = 'welcome' | 'offline' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'done';
-const STEP_OF: Partial<Record<Screen, StepId>> = { connect: 'connect', signin: 'signin', pair: 'pair', copy: 'copy', choose: 'choose', edit: 'edit', send: 'send', restore: 'send' };
+const STEP_OF: Partial<Record<Screen, StepId>> = {
+  connect: 'connect',
+  signin: 'signin',
+  pair: 'pair',
+  copy: 'copy',
+  choose: 'choose',
+  edit: 'edit',
+  send: 'send',
+  restore: 'send',
+};
 const ORDER: StepId[] = ['connect', 'signin', 'pair', 'copy', 'choose', 'edit', 'send'];
 
 /** The header's title and a few words of context for each screen. */
@@ -135,10 +145,7 @@ function Flow() {
 
   const slot = state?.slots.find((s) => s.file === file) ?? null;
   const draft = (file && drafts[file]) || emptyDraft();
-  const setDraft = useCallback(
-    (fn: (d: Draft) => Draft) => file && setDrafts((all) => ({ ...all, [file]: fn(all[file] ?? emptyDraft()) })),
-    [file],
-  );
+  const setDraft = useCallback((fn: (d: Draft) => Draft) => file && setDrafts((all) => ({ ...all, [file]: fn(all[file] ?? emptyDraft()) })), [file]);
 
   const current = STEP_OF[screen] ?? null;
   const changes = slot ? lines(draft).length : 0;
@@ -152,81 +159,90 @@ function Flow() {
   const showSave = slot && ['choose', 'edit', 'send', 'restore', 'done'].includes(screen);
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full flex-col">
       <Scene image={SCENE[screen]} />
       <Boot ready={!!state || offline} />
-      <Sidebar steps={steps} current={current} locked={locked} onGo={go} />
-      <main className="flex min-w-0 flex-1 flex-col">
-        <Header
-          index={current ? ORDER.indexOf(current) : undefined}
-          title={title}
-          sub={sub}
-          right={
-            showSave && slot ? (
-              <span className="flex min-w-0 items-center gap-2 rounded-full border border-line bg-white/[0.04] py-1 pr-3 pl-1.5 text-[12.5px]">
-                <span className="rounded-full bg-select-soft px-2 py-0.5 font-medium text-select">{slotTitle(slot)}</span>
-                <span className="truncate text-muted-foreground">{missionName(slot)}</span>
-              </span>
-            ) : undefined
-          }
-        />
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={screen}
-            className="flex min-h-0 flex-1 flex-col"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
-          >
-            {screens()}
-          </motion.div>
-        </AnimatePresence>
-      </main>
+      <TitleBar />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar steps={steps} current={current} locked={locked} onGo={go} />
+        <main className="flex min-w-0 flex-1 flex-col">
+          <Header
+            index={current ? ORDER.indexOf(current) : undefined}
+            title={title}
+            sub={sub}
+            right={
+              showSave && slot ? (
+                <span className="flex min-w-0 items-center gap-2 rounded-full border border-line bg-tint/[0.04] py-1 pr-3 pl-1.5 text-[12.5px]">
+                  <span className="rounded-full bg-select-soft px-2 py-0.5 font-medium text-select">{slotTitle(slot)}</span>
+                  <span className="truncate text-muted-foreground">{missionName(slot)}</span>
+                </span>
+              ) : undefined
+            }
+          />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={screen}
+              className="flex min-h-0 flex-1 flex-col"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
+            >
+              {screens()}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
     </div>
   );
 
   function screens() {
     return (
       <>
-      {screen === 'welcome' && <Welcome onStart={resume} />}
-      {screen === 'offline' && (
-        <Offline
-          onBack={() => setScreen('welcome')}
-          onDemo={() => {
-            enterDemo();
-            void refresh().then(() => setScreen('connect'));
-          }}
-        />
-      )}
-      {screen === 'connect' && <Connect onBack={() => setScreen('welcome')} onNext={() => setScreen(state?.garlic?.signedIn ? 'pair' : 'signin')} />}
-      {screen === 'signin' && <SignIn onBack={() => setScreen('connect')} onNext={() => setScreen(state?.paired ? 'copy' : 'pair')} />}
-      {screen === 'pair' && <Pair onBack={() => setScreen('signin')} onNext={() => setScreen('copy')} />}
-      {screen === 'copy' && <CopySaves onBack={() => setScreen('pair')} onNext={() => setScreen('choose')} />}
-      {screen === 'choose' && <ChooseSave file={file} onFile={setFile} onBack={() => setScreen('copy')} onNext={() => setScreen('edit')} />}
-      {screen === 'edit' && slot && (
-        <Edit slot={slot} draft={draft} setDraft={setDraft} safe={safe} setSafe={setSafe} onBack={() => setScreen('choose')} onNext={() => setScreen('send')} />
-      )}
-      {(screen === 'send' || screen === 'restore') && slot && (
-        <Send
-          key={screen}
-          mode={screen === 'send' ? 'edits' : 'restore'}
-          slot={slot}
-          draft={draft}
-          onBack={() => setScreen(screen === 'send' ? 'edit' : 'done')}
-          onFix={(fn) => {
-            setDraft(fn);
-            setScreen('edit');
-          }}
-          onDone={() => {
-            setRestored(screen === 'restore');
-            setScreen('done');
-          }}
-        />
-      )}
-      {screen === 'done' && slot && (
-        <Done slot={slot} restored={restored} onMore={() => setScreen('edit')} onRestore={() => setScreen('restore')} />
-      )}
+        {screen === 'welcome' && <Welcome onStart={resume} />}
+        {screen === 'offline' && (
+          <Offline
+            onBack={() => setScreen('welcome')}
+            onDemo={() => {
+              enterDemo();
+              void refresh().then(() => setScreen('connect'));
+            }}
+          />
+        )}
+        {screen === 'connect' && <Connect onBack={() => setScreen('welcome')} onNext={() => setScreen(state?.garlic?.signedIn ? 'pair' : 'signin')} />}
+        {screen === 'signin' && <SignIn onBack={() => setScreen('connect')} onNext={() => setScreen(state?.paired ? 'copy' : 'pair')} />}
+        {screen === 'pair' && <Pair onBack={() => setScreen('signin')} onNext={() => setScreen('copy')} />}
+        {screen === 'copy' && <CopySaves onBack={() => setScreen('pair')} onNext={() => setScreen('choose')} />}
+        {screen === 'choose' && <ChooseSave file={file} onFile={setFile} onBack={() => setScreen('copy')} onNext={() => setScreen('edit')} />}
+        {screen === 'edit' && slot && (
+          <Edit
+            slot={slot}
+            draft={draft}
+            setDraft={setDraft}
+            safe={safe}
+            setSafe={setSafe}
+            onBack={() => setScreen('choose')}
+            onNext={() => setScreen('send')}
+          />
+        )}
+        {(screen === 'send' || screen === 'restore') && slot && (
+          <Send
+            key={screen}
+            mode={screen === 'send' ? 'edits' : 'restore'}
+            slot={slot}
+            draft={draft}
+            onBack={() => setScreen(screen === 'send' ? 'edit' : 'done')}
+            onFix={(fn) => {
+              setDraft(fn);
+              setScreen('edit');
+            }}
+            onDone={() => {
+              setRestored(screen === 'restore');
+              setScreen('done');
+            }}
+          />
+        )}
+        {screen === 'done' && slot && <Done slot={slot} restored={restored} onMore={() => setScreen('edit')} onRestore={() => setScreen('restore')} />}
       </>
     );
   }

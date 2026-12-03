@@ -1,4 +1,5 @@
-// The only things the app page can ask the desktop shell for: update status, and restarting into an update.
+// The only things the app page can ask the desktop shell for: update status, restarting into an update, and matching
+// the window's own buttons to the light or dark theme.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('sidesave', {
@@ -11,4 +12,5 @@ contextBridge.exposeInMainWorld('sidesave', {
   },
   restartToUpdate: () => ipcRenderer.send('update:restart'),
   checkForUpdates: () => ipcRenderer.send('update:check'),
+  setTheme: (t) => ipcRenderer.send('app:theme', t === 'dark' ? 'dark' : 'light'),
 });

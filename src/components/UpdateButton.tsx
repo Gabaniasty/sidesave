@@ -12,6 +12,10 @@ declare global {
       onUpdate: (cb: (s: Status) => void) => () => void;
       restartToUpdate: () => void;
       checkForUpdates: () => void;
+      /** Matches the window's minimise/maximise/close buttons to the theme. */
+      setTheme?: (t: 'light' | 'dark') => void;
+      /** Fullscreen and window size, for the title bar. */
+      isMaximized?: () => Promise<boolean>;
     };
   }
 }
@@ -52,7 +56,7 @@ export function UpdateButton({ collapsed = false }: { collapsed?: boolean }) {
             {s.percent != null && <span className="tabular ml-auto font-mono">{s.percent}%</span>}
           </span>
         )}
-        <span className="h-[3px] overflow-hidden rounded-full bg-white/[0.08]">
+        <span className="h-[3px] overflow-hidden rounded-full bg-tint/[0.08]">
           <span className="block h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${s.percent ?? 0}%` }} />
         </span>
       </span>

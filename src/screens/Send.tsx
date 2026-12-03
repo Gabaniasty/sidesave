@@ -174,7 +174,7 @@ export function Send({
                     <span className="text-[14px] leading-relaxed text-muted-foreground">{fix.what}</span>
                     <span className="text-[14px] leading-relaxed">{fix.how}</span>
                     {fix.items && fix.items.length > 0 && (
-                      <ul className="flex flex-col gap-1.5 rounded-xl border border-line bg-white/[0.03] p-3">
+                      <ul className="flex flex-col gap-1.5 rounded-xl border border-line bg-tint/[0.03] p-3">
                         {fix.items.map((it, i) => (
                           <li key={i} className="flex items-start gap-2 text-[14px] leading-snug">
                             <X className="mt-0.5 size-4 shrink-0 text-warn" strokeWidth={2.25} aria-hidden="true" />
@@ -238,7 +238,7 @@ export function Send({
           return (
             <li key={s.id} className={cn('glass flex flex-col gap-3 rounded-2xl p-5 transition-colors', done && 'border-ok/40')}>
               <div className="flex items-start gap-3">
-                <span className={cn('tabular grid size-7 shrink-0 place-items-center rounded-full font-mono text-[13px]', done ? 'bg-ok text-[#06140c]' : 'bg-white/[0.08]')}>
+                <span className={cn('tabular grid size-7 shrink-0 place-items-center rounded-full font-mono text-[13px]', done ? 'bg-ok text-background' : 'bg-tint/[0.08]')}>
                   {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -259,7 +259,7 @@ export function Send({
           );
         })}
         <li className={cn('glass flex items-start gap-3 rounded-2xl p-5', !ready && 'opacity-60')}>
-          <span className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-white/[0.08] font-mono text-[13px]">3</span>
+          <span className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-tint/[0.08] font-mono text-[13px]">3</span>
           <p className="pt-0.5 text-[15px] leading-relaxed">
             Press <strong className="font-medium">Send to PS5</strong> (bottom right). Then on the PS5 open Data Transfer and pick{' '}
             <strong className="font-medium">Save Garage</strong>. This screen shows you where.

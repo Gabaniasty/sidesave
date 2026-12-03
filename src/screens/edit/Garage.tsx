@@ -132,7 +132,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
             {data.vehicles.map((v, i) => {
               const m = modelOf(v);
               return (
-              <li key={(v.key ?? v.model ?? v.label) + i} className="flex flex-col gap-3 rounded-2xl border border-line bg-white/[0.03] p-3">
+              <li key={(v.key ?? v.model ?? v.label) + i} className="flex flex-col gap-3 rounded-2xl border border-line bg-tint/[0.03] p-3">
                 <VehicleArt src={picOf(v, m)} label={v.label} cls={m?.class} />
                 <div className="flex flex-col gap-2 px-1 pb-1">
                   <span className="flex items-baseline justify-between gap-2">
@@ -191,7 +191,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                     }
                     className={cn(
                       'flex h-14 w-full items-center gap-3 rounded-xl border px-4 text-left text-[14px] transition-colors',
-                      on ? 'border-primary/60 bg-select-soft' : 'border-line bg-white/[0.03] hover:border-line-strong',
+                      on ? 'border-primary/60 bg-select-soft' : 'border-line bg-tint/[0.03] hover:border-line-strong',
                     )}
                   >
                     <Warehouse className={cn('size-5 shrink-0', on ? 'text-primary' : 'text-muted-foreground')} strokeWidth={1.75} />
@@ -232,7 +232,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                   onClick={() => toggle(m)}
                   className={cn(
                     'group flex w-full flex-col gap-2 rounded-2xl border p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
-                    on ? 'border-primary/60 bg-select-soft' : 'border-line bg-white/[0.03] hover:border-line-strong',
+                    on ? 'border-primary/60 bg-select-soft' : 'border-line bg-tint/[0.03] hover:border-line-strong',
                   )}
                 >
                   <div className="relative">
@@ -240,7 +240,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                     <span
                       className={cn(
                         'absolute top-2 right-2 grid size-7 place-items-center rounded-full',
-                        on ? 'bg-primary text-primary-foreground' : 'bg-black/60 text-foreground/80 group-hover:text-foreground',
+                        on ? 'bg-primary text-primary-foreground' : 'bg-background/75 text-foreground/80 group-hover:text-foreground',
                       )}
                     >
                       {on ? <Check className="size-4" strokeWidth={2.5} /> : <Plus className="size-4" />}
@@ -317,11 +317,11 @@ function VehicleArt({ src, label, cls }: { src: string | null; label: string; cl
     <div
       role="img"
       aria-label={cls ? `${label}, ${cls}` : label}
-      className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-xl bg-[radial-gradient(120%_90%_at_15%_0%,rgb(255_122_77/0.16),transparent_60%),linear-gradient(160deg,rgb(255_255_255/0.06),rgb(255_255_255/0.015))] ring-1 ring-white/[0.06] ring-inset"
+      className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-xl bg-[radial-gradient(120%_90%_at_15%_0%,rgb(255_122_77/0.16),transparent_60%),linear-gradient(160deg,rgb(255_255_255/0.06),rgb(255_255_255/0.015))] ring-1 ring-tint/[0.06] ring-inset"
     >
-      <Icon aria-hidden="true" className="absolute -right-3 -bottom-4 size-24 text-white/[0.04]" strokeWidth={1.25} />
+      <Icon aria-hidden="true" className="absolute -right-3 -bottom-4 size-24 text-tint/[0.04]" strokeWidth={1.25} />
       <span className="flex min-w-0 flex-col items-center gap-1.5 px-3 text-center">
-        <span className="grid size-10 place-items-center rounded-full bg-white/[0.07] ring-1 ring-white/10">
+        <span className="grid size-10 place-items-center rounded-full bg-tint/[0.07] ring-1 ring-tint/10">
           <Icon aria-hidden="true" className="size-5 text-primary/90" strokeWidth={1.6} />
         </span>
         <span className="line-clamp-1 font-heading text-[13.5px] font-semibold text-foreground/85">{label}</span>

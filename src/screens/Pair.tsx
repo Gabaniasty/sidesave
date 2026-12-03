@@ -33,7 +33,7 @@ export function Pair({ onBack, onNext }: { onBack: () => void; onNext: () => voi
             <div className="flex flex-col gap-4">
               <StatusLine state="done">Paired with this PS5</StatusLine>
               {confirmForget ? (
-                <div className="flex flex-col gap-3 rounded-xl border border-line bg-white/[0.03] p-4">
+                <div className="flex flex-col gap-3 rounded-xl border border-line bg-tint/[0.03] p-4">
                   <span className="text-[14px] leading-relaxed">
                     Forget the pairing with this PS5? You pair again before the next copy. Nothing on the PS5 or in your saves changes.
                   </span>

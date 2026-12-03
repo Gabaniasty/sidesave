@@ -87,7 +87,7 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
             const f = fillOf(i);
             const live = running && at === i;
             return (
-              <div key={i} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+              <div key={i} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-tint/[0.07]">
                 <motion.div
                   className={cn('absolute inset-y-0 left-0 rounded-full', failed && at === i ? 'bg-bad' : job.status === 'done' ? 'bg-ok' : 'bg-primary', live && 'bar-flow')}
                   initial={false}
@@ -118,7 +118,7 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
           const last = i === stages.length - 1;
           return (
             <li key={s} className="relative flex gap-3 pb-3 last:pb-0">
-              {!last && <span aria-hidden="true" className={cn('absolute top-6 bottom-0 left-[9.5px] w-px', done ? 'bg-ok/40' : 'bg-white/[0.08]')} />}
+              {!last && <span aria-hidden="true" className={cn('absolute top-6 bottom-0 left-[9.5px] w-px', done ? 'bg-ok/40' : 'bg-tint/[0.08]')} />}
               <span className="relative z-[1] mt-px grid size-5 shrink-0 place-items-center">
                 {done ? (
                   <DoneMark />
@@ -130,7 +130,7 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
                 ) : stopped ? (
                   <span className="grid size-5 place-items-center rounded-full bg-bad text-[11px] font-bold text-background">!</span>
                 ) : (
-                  <span className="size-2 rounded-full bg-white/[0.16]" />
+                  <span className="size-2 rounded-full bg-tint/[0.16]" />
                 )}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -139,7 +139,7 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
                 </div>
                 {now && detail && <span className="text-[12.5px] text-muted-foreground">{detail}</span>}
                 {now && ratio !== null && (
-                  <div className="h-1 overflow-hidden rounded-full bg-white/[0.07]">
+                  <div className="h-1 overflow-hidden rounded-full bg-tint/[0.07]">
                     <motion.div className="bar-flow h-full rounded-full bg-primary/80" animate={{ width: `${Math.round(ratio * 100)}%` }} />
                   </div>
                 )}
@@ -165,7 +165,7 @@ function JobDetails({ entries }: { entries: LogEntry[] }) {
     .map((e) => e.m ?? JSON.stringify(e))
     .join('\n');
   return (
-    <details className="group rounded-xl border border-line bg-black/30 text-[12.5px]">
+    <details className="group rounded-xl border border-line bg-tint/[0.03] text-[12.5px]">
       <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-muted-foreground hover:text-foreground">
         Details from the engine
         <button
@@ -174,7 +174,7 @@ function JobDetails({ entries }: { entries: LogEntry[] }) {
             e.preventDefault();
             void navigator.clipboard.writeText(text).catch(() => {});
           }}
-          className="rounded-md px-2 py-0.5 text-[12px] hover:bg-white/[0.08]"
+          className="rounded-md px-2 py-0.5 text-[12px] hover:bg-tint/[0.08]"
         >
           Copy
         </button>

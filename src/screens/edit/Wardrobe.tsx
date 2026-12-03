@@ -456,7 +456,7 @@ function Outfits({
       ) : (
         <>
           {slots.length > 0 && (
-            <div className="flex flex-col gap-3 rounded-xl border border-line bg-white/[0.02] p-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-line bg-tint/[0.02] p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-[14px] font-medium">
                   {name}’s outfit slots{' '}
@@ -496,7 +496,7 @@ function Outfits({
                         type="button"
                         onClick={() => toggleSlot(s.slot)}
                         aria-label={s.cleared ? `Keep ${s.now} in slot ${s.n}` : `Remove ${s.now} from slot ${s.n}`}
-                        className="shrink-0 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-white/[0.07] hover:text-foreground"
+                        className="shrink-0 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-tint/[0.07] hover:text-foreground"
                       >
                         {s.cleared ? 'Undo' : 'Remove'}
                       </button>
@@ -610,7 +610,7 @@ function OutfitCard({
       <span
         className={cn(
           'grid size-9 shrink-0 place-items-center rounded-full',
-          state === 'on' ? 'bg-primary/20 text-primary' : state === 'replace' ? 'bg-warn-soft text-warn' : state === 'has' ? 'bg-ok-soft text-ok' : 'bg-white/[0.06] text-muted-foreground',
+          state === 'on' ? 'bg-primary/20 text-primary' : state === 'replace' ? 'bg-warn-soft text-warn' : state === 'has' ? 'bg-ok-soft text-ok' : 'bg-tint/[0.06] text-muted-foreground',
         )}
       >
         {state === 'has' || state === 'on' ? <Check className="size-4" strokeWidth={2.5} /> : state === 'replace' ? <Replace className="size-4" /> : <Shirt className="size-4" strokeWidth={1.75} />}

@@ -181,7 +181,7 @@ export function Connect({ onBack, onNext }: { onBack: () => void; onNext: () => 
                 {c.ok === null && <span className="size-4 rounded-full border border-line-strong" />}
                 <span className={c.ok ? '' : 'text-muted-foreground'}>{c.label}</span>
                 {'retry' in c && c.ok === false && (
-                  <button type="button" onClick={() => void checkNet()} className="ml-auto rounded-md px-2 py-0.5 text-[12.5px] text-primary hover:bg-white/[0.07]">
+                  <button type="button" onClick={() => void checkNet()} className="ml-auto rounded-md px-2 py-0.5 text-[12.5px] text-primary hover:bg-tint/[0.07]">
                     Check again
                   </button>
                 )}

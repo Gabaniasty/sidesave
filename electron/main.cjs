@@ -1,7 +1,8 @@
-// Sidesave desktop shell: starts the save engine hidden in the background, opens the app in its own window,
+// GTA 6 Unlocks desktop shell (formerly Sidesave): starts the save engine hidden in the background, opens the app in
+// its own frameless window,
 // and stops the engine when the window closes. The engine serves the app and its API on 127.0.0.1 only,
 // on a random port, and only answers requests that carry this session's token.
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -9,6 +10,46 @@ const http = require('node:http');
 const net = require('node:net');
 const path = require('node:path');
 const UPDATES = require('./updates.cjs');
+
+const APP_NAME = 'GTA 6 Unlocks';
+// The app's settings folder stays %APPDATA%\Sidesave from before the rename, so picks, teleport spots, the map and the
+// theme carry over. (Saves, backups, the PS5 pairing and the GarlicSaves sign-in are the engine's, in
+// %LOCALAPPDATA%\SaveGarage, and never depended on the app's name.)
+app.setPath('userData', path.join(app.getPath('appData'), 'Sidesave'));
+
+// Light or dark: the player's choice (sent by the page, kept in theme.json), else Windows' own setting.
+const THEME_FILE = path.join(app.getPath('userData'), 'theme.json');
+function savedTheme() {
+  try {
+    const t = JSON.parse(fs.readFileSync(THEME_FILE, 'utf8')).theme;
+    if (t === 'light' || t === 'dark') return t;
+  } catch {
+    /* no choice yet */
+  }
+  return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+}
+// The window's own minimise / maximise / close buttons sit over the app's title bar, in its colours.
+const CHROME = {
+  dark: { color: '#07080a', symbolColor: '#f3f1ec', height: 44 },
+  light: { color: '#f5f3ef', symbolColor: '#16171b', height: 44 },
+};
+ipcMain.on('app:theme', (_e, t) => {
+  if (t !== 'light' && t !== 'dark') return;
+  try {
+    fs.mkdirSync(path.dirname(THEME_FILE), { recursive: true });
+    fs.writeFileSync(THEME_FILE, JSON.stringify({ theme: t }));
+  } catch {
+    /* not remembered for the splash */
+  }
+  if (win && !win.isDestroyed()) {
+    try {
+      win.setTitleBarOverlay(CHROME[t]);
+    } catch {
+      /* no overlay on this system */
+    }
+    win.setBackgroundColor(CHROME[t].color);
+  }
+});
 
 // The engine's output goes to a log next to the app's settings, for troubleshooting:
 // %APPDATA%\Sidesave\logs\engine.log (the previous run's is kept as engine.old.log).
@@ -22,7 +63,7 @@ function openLog() {
     /* first run */
   }
   const out = fs.createWriteStream(LOG, { flags: 'a' });
-  out.write(`Sidesave ${app.getVersion()} · ${new Date().toISOString()}\n`);
+  out.write(`${APP_NAME} ${app.getVersion()} · ${new Date().toISOString()}\n`);
   return out;
 }
 
@@ -134,27 +175,41 @@ try {
   /* no icon: the screen shows the name and status without it */
 }
 
-// The window's first screen while the engine starts: the app's icon, the name and what is
-// happening right now (setLoading() below updates the line as each phase starts). Same colours as the app.
-const LOADING = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html><head><meta charset="utf-8"><title>Sidesave</title>
+// The window's first screen while the engine starts: a short cinematic reveal (the icon, the name letter by letter, a
+// light sweeping the progress line) and what is happening right now (setLoading() below updates the line). In the
+// theme the player picked. The whole screen drags the window, since it has no frame.
+function loadingPage(theme) {
+  const d = theme === 'dark';
+  const [bg, fg, mute, glow, track] = d
+    ? ['#07080a', '#f3f1ec', '#a9a69e', 'rgba(255,122,77,.16)', 'rgba(255,255,255,.08)']
+    : ['#f5f3ef', '#16171b', '#63646b', 'rgba(240,98,47,.14)', 'rgba(18,19,24,.08)'];
+  const accent = d ? '#ff7a4d' : '#f0622f';
+  const letters = [...APP_NAME].map((c, i) => `<span style="animation-delay:${0.35 + i * 0.035}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+  return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html><head><meta charset="utf-8"><title>${APP_NAME}</title>
 <style>
 html,body{height:100%;margin:0}
-body{display:grid;place-items:center;background:#07080a;color:#f3f1ec;font:14px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
-body:before{content:"";position:fixed;inset:0;background:radial-gradient(60% 50% at 50% 42%,rgba(255,122,77,.11),transparent 70%)}
-main{position:relative;display:flex;flex-direction:column;align-items:center;gap:22px}
-img{width:64px;height:64px;border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 20px 50px -20px #000;opacity:0;transform:translateY(8px) scale(.92);animation:rise .7s cubic-bezier(.2,.7,.2,1) forwards}
-h1{margin:0;font:600 21px "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.02em}
-#status{color:#a9a69e;font-size:13px;min-height:18px;text-align:center;max-width:340px;line-height:1.45}
-.bar{position:relative;width:168px;height:2px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden}
-.bar i{position:absolute;top:0;bottom:0;width:34%;border-radius:2px;background:#ff7a4d;animation:sweep 1.3s cubic-bezier(.6,0,.3,1) infinite}
-small{position:fixed;bottom:18px;color:rgba(169,166,158,.6);font-size:11.5px}
-@keyframes rise{to{opacity:1;transform:none}}
-@keyframes sweep{from{left:-35%}to{left:100%}}
-@media (prefers-reduced-motion:reduce){img{animation:none;opacity:1;transform:none}.bar i{animation:none;left:33%}}
-</style></head><body><main>
+body{display:grid;place-items:center;background:${bg};color:${fg};font:14px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-app-region:drag}
+.orb{position:fixed;width:70vmax;height:70vmax;border-radius:50%;background:radial-gradient(circle,${glow},transparent 62%);filter:blur(10px);animation:float 9s ease-in-out infinite alternate}
+.orb.a{left:-25vmax;top:-30vmax}.orb.b{right:-30vmax;bottom:-35vmax;animation-duration:11s;animation-direction:alternate-reverse}
+main{position:relative;display:flex;flex-direction:column;align-items:center;gap:20px}
+img{width:76px;height:76px;border-radius:22px;box-shadow:0 0 0 1px ${track},0 26px 60px -24px ${d ? '#000' : 'rgba(40,30,20,.45)'};opacity:0;transform:translateY(10px) scale(.86);filter:blur(6px);animation:rise .9s cubic-bezier(.2,.7,.2,1) forwards}
+h1{margin:0;font:700 26px "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.02em;display:flex}
+h1 span{opacity:0;transform:translateY(8px);filter:blur(5px);animation:letter .6s cubic-bezier(.2,.7,.2,1) forwards}
+#status{color:${mute};font-size:13px;min-height:18px;text-align:center;max-width:360px;line-height:1.45;opacity:0;animation:fade .6s .9s forwards}
+.bar{position:relative;width:200px;height:3px;border-radius:3px;background:${track};overflow:hidden;opacity:0;animation:fade .6s .8s forwards}
+.bar i{position:absolute;top:0;bottom:0;width:38%;border-radius:3px;background:linear-gradient(90deg,transparent,${accent},transparent);box-shadow:0 0 14px ${accent};animation:sweep 1.4s cubic-bezier(.6,0,.3,1) infinite}
+small{position:fixed;bottom:20px;color:${mute};opacity:.7;font-size:11.5px;letter-spacing:.02em}
+@keyframes rise{to{opacity:1;transform:none;filter:none}}
+@keyframes letter{to{opacity:1;transform:none;filter:none}}
+@keyframes fade{to{opacity:1}}
+@keyframes sweep{from{left:-40%}to{left:100%}}
+@keyframes float{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(6vmax,4vmax,0) scale(1.12)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}}
+</style></head><body><div class="orb a"></div><div class="orb b"></div><main>
 ${ICON ? `<img src="${ICON}" alt="">` : ''}
-<h1>Sidesave</h1><div id="status" role="status">Opening…</div><div class="bar"><i></i></div>
-</main><small>Edits a spare copy of your GTA VI story save</small></body></html>`)}`;
+<h1 aria-label="${APP_NAME}">${letters}</h1><div class="bar"><i></i></div><div id="status" role="status">Opening…</div>
+</main><small>Edits a spare copy of your GTA VI story save · by JTA2K</small></body></html>`)}`;
+}
 
 /** Change the loading screen's line (the phase that's starting). Ignored once the app itself has loaded. */
 function setLoading(text) {
@@ -165,13 +220,17 @@ function setLoading(text) {
 }
 
 async function start() {
+  const theme = savedTheme();
   win = new BrowserWindow({
     width: 1240,
     height: 840,
-    minWidth: 900,
-    minHeight: 640,
-    title: 'Sidesave',
-    backgroundColor: '#07080a',
+    minWidth: 860,
+    minHeight: 600,
+    title: APP_NAME,
+    backgroundColor: CHROME[theme].color,
+    // Frameless: the app draws its own title bar; Windows keeps its real minimise / maximise / close buttons on top.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: CHROME[theme],
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -187,7 +246,7 @@ async function start() {
   win.on('closed', () => {
     win = null;
   });
-  await win.loadURL(LOADING);
+  await win.loadURL(loadingPage(theme));
   setLoading('Starting the save engine…');
 
   const port = await freePort();
@@ -203,7 +262,7 @@ async function start() {
       SAVEGARAGE_NO_BROWSER: '1',
       SAVEGARAGE_PORT: String(port),
       SAVEGARAGE_TOKEN: token,
-      SAVEGARAGE_SHELL: `windows/sidesave-${app.getVersion()}`,
+      SAVEGARAGE_SHELL: `windows/gta6unlocks-${app.getVersion()}`,
     },
     // No stdin pipe: the engine's helper processes (PS5 search, transfer) inherit the engine's stdin, and an open
     // pipe there made them hang on Windows until the engine's 30 s timeout. Without it the engine ends itself
@@ -214,9 +273,9 @@ async function start() {
   const log = openLog();
   engine.stdout.pipe(log, { end: false });
   engine.stderr.pipe(log, { end: false });
-  engine.on('error', (e) => fail(`The save engine couldn't start.\n\n${e.message}\n\nReinstalling Sidesave usually fixes this.`));
+  engine.on('error', (e) => fail(`The save engine couldn't start.\n\n${e.message}\n\nReinstalling ${APP_NAME} usually fixes this.`));
   engine.on('exit', (code) => {
-    if (!quitting) fail(`The save engine stopped unexpectedly (code ${code}).\n\nOpen Sidesave again. Your saves and backups are safe.\nDetails: ${LOG}`);
+    if (!quitting) fail(`The save engine stopped unexpectedly (code ${code}).\n\nOpen ${APP_NAME} again. Your saves and backups are safe.\nDetails: ${LOG}`);
   });
 
   // Say so when the engine takes a while (the first start after an install unpacks it), with the real time waited.
@@ -228,7 +287,7 @@ async function start() {
   const ready = await waitReady(port, token, 30_000);
   clearInterval(slow);
   if (!ready) {
-    return fail('The save engine didn’t answer in time.\n\nCheck that your antivirus isn’t blocking SidesaveEngine.exe, then open Sidesave again.');
+    return fail(`The save engine didn’t answer in time.\n\nCheck that your antivirus isn’t blocking SidesaveEngine.exe, then open ${APP_NAME} again.`);
   }
 
   // Links (GarlicSaves sign-in, GitHub, support pages) open in the normal browser; the window only shows the app.
@@ -243,7 +302,7 @@ async function start() {
     }
   });
 
-  setLoading('Engine ready. Opening Sidesave…');
+  setLoading(`Engine ready. Opening ${APP_NAME}…`);
   // ?sg_token sets the session cookie, then the engine redirects to the app.
   await win.loadURL(`${origin}/?sg_token=${token}`);
 }
@@ -251,7 +310,7 @@ async function start() {
 function fail(message) {
   if (quitting) return;
   quitting = true;
-  dialog.showErrorBox('Sidesave', message);
+  dialog.showErrorBox(APP_NAME, message);
   stopEngine();
   app.quit();
 }

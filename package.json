@@ -1,12 +1,12 @@
 {
   "name": "sidesave",
-  "productName": "Sidesave",
+  "productName": "GTA 6 Unlocks",
   "description": "Edit a copy of your GTA VI story save on PS5. Based on Save Garage by NotHGM.",
   "private": true,
   "version": "0.1.20",
   "license": "GPL-3.0-only",
   "repository": "github:Gabaniasty/sidesave",
-  "author": "Sidesave",
+  "author": "JTA2K",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -49,7 +49,7 @@
   },
   "build": {
     "appId": "app.sidesave.desktop",
-    "productName": "Sidesave",
+    "productName": "GTA 6 Unlocks",
     "copyright": "GPL-3.0. Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)",
     "directories": {
       "output": "release",
@@ -92,7 +92,7 @@
         }
       ],
       "icon": "build-resources/icon.png",
-      "artifactName": "Sidesave-Setup-${version}.${ext}"
+      "artifactName": "GTA6Unlocks-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -100,7 +100,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Sidesave",
+      "shortcutName": "GTA 6 Unlocks",
       "license": "LICENSE",
       "include": "build-resources/installer.nsh",
       "runAfterFinish": true

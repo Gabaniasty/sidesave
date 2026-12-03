@@ -115,14 +115,14 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
                   return (
                     <li
                       key={s.id}
-                      className={cn('flex items-center gap-2 rounded-xl border px-3 py-2', on ? 'border-primary/60 bg-select-soft' : 'border-line bg-white/[0.03]')}
+                      className={cn('flex items-center gap-2 rounded-xl border px-3 py-2', on ? 'border-primary/60 bg-select-soft' : 'border-line bg-tint/[0.03]')}
                     >
                       <button
                         type="button"
                         aria-label={s.fav ? 'Remove from favourites' : 'Add to favourites'}
                         aria-pressed={!!s.fav}
                         onClick={() => update(spots.map((x) => (x.id === s.id ? { ...x, fav: !x.fav } : x)))}
-                        className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-white/[0.06]"
+                        className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-tint/[0.06]"
                       >
                         <Star className={cn('size-4', s.fav ? 'fill-primary text-primary' : 'text-muted-foreground')} />
                       </button>
@@ -151,7 +151,7 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
                         type="button"
                         aria-label={`Delete ${s.name}`}
                         onClick={() => update(spots.filter((x) => x.id !== s.id))}
-                        className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+                        className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-tint/[0.06] hover:text-foreground"
                       >
                         <Trash2 className="size-4" />
                       </button>
@@ -178,7 +178,7 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
                 value={typed[a]}
                 placeholder={fmt(here[a])}
                 onChange={(e) => setTyped((t) => ({ ...t, [a]: e.target.value.replace(/[^0-9.\-]/g, '') }))}
-                className="tabular h-11 w-36 rounded-[10px] border border-line bg-white/[0.03] px-3 font-mono text-[15px] text-foreground outline-none focus:border-ring"
+                className="tabular h-11 w-36 rounded-[10px] border border-line bg-tint/[0.03] px-3 font-mono text-[15px] text-foreground outline-none focus:border-ring"
               />
             </label>
           ))}
@@ -211,11 +211,11 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
 
 function PosCard({ title, pos, highlight, onClear }: { title: string; pos: { x: number; y: number; z: number } | null; highlight?: boolean; onClear?: () => void }) {
   return (
-    <div className={cn('flex flex-col gap-2 rounded-xl border p-4', highlight ? 'border-primary/50 bg-select-soft' : 'border-line bg-white/[0.03]')}>
+    <div className={cn('flex flex-col gap-2 rounded-xl border p-4', highlight ? 'border-primary/50 bg-select-soft' : 'border-line bg-tint/[0.03]')}>
       <span className="flex items-center justify-between text-[12.5px] text-muted-foreground">
         {title}
         {onClear && (
-          <button type="button" onClick={onClear} className="rounded-md px-2 py-0.5 text-[12px] hover:bg-white/[0.08]">
+          <button type="button" onClick={onClear} className="rounded-md px-2 py-0.5 text-[12px] hover:bg-tint/[0.08]">
             Undo
           </button>
         )}

@@ -82,7 +82,7 @@ export function Ring({ value, of, size = 112, thickness = 9, tone = 'primary', c
 export function Meter({ value, of, next, tone = 'primary', className }: { value: number; of: number; next?: number; tone?: Tone; className?: string }) {
   const w = (n: number) => `${of > 0 ? Math.max(0, Math.min(100, (n / of) * 100)) : 0}%`;
   return (
-    <div className={cn('relative h-1.5 overflow-hidden rounded-full bg-white/[0.07]', className)}>
+    <div className={cn('relative h-1.5 overflow-hidden rounded-full bg-tint/[0.07]', className)}>
       {next != null && next > value && (
         <motion.div
           className="absolute inset-y-0 left-0 rounded-full bg-primary/30 bar-flow"

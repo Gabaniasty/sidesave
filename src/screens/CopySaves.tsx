@@ -103,7 +103,7 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
             </div>
           )}
           {job?.status === 'error' && wait != null && (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white/[0.03] px-4 py-3 text-[14px]">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-tint/[0.03] px-4 py-3 text-[14px]">
               <RotateCw className="size-4 animate-spin text-primary [animation-duration:2.5s]" />
               <span className="flex-1">
                 Trying again by itself in <span className="tabular font-medium">{wait} s</span> (try {auto + 2} of {AUTO_TRIES + 1}). Keep the PS5 on its home screen.

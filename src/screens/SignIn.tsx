@@ -49,7 +49,7 @@ export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => v
               <div className="flex flex-col gap-4">
                 <StatusLine state="done">Signed in{g.username ? ` as ${g.username}` : ''}</StatusLine>
                 {confirmOut ? (
-                  <div className="flex flex-col gap-3 rounded-xl border border-line bg-white/[0.03] p-4">
+                  <div className="flex flex-col gap-3 rounded-xl border border-line bg-tint/[0.03] p-4">
                     <span className="text-[14px] leading-relaxed">
                       Sign out{g.username ? ` of ${g.username}` : ''} on this computer? Your saves and backups stay. To copy or send saves again, you sign
                       in with a new code.

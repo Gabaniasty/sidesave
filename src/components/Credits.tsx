@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { APP_NAME } from './layout';
+import { APP_NAME, AUTHOR } from './layout';
 import { Button } from './ui';
 
 /** Where this app's own source code is published (the GPL asks for it to be offered with every copy). */
@@ -16,7 +16,7 @@ const PEOPLE: [string, string, string][] = [
   ['Research saves', 'slaysohard', 'The "mega" and "100%" saves much of the garage and outfit data comes from.'],
 ];
 
-const LIBS = 'React (MIT), Radix UI (MIT), Tailwind CSS (MIT), Lucide icons (ISC), Geist and Geist Mono fonts (SIL OFL 1.1), Electron (MIT).';
+const LIBS = 'React (MIT), Radix UI (MIT), Tailwind CSS (MIT), Lucide icons (ISC), Motion (MIT), Geist, Geist Mono and Bricolage Grotesque fonts (SIL OFL 1.1), Electron (MIT).';
 
 export function Credits({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -44,6 +44,12 @@ export function Credits({ open, onClose }: { open: boolean; onClose: () => void 
           </button>
         </header>
         <div className="flex flex-col gap-7 overflow-y-auto px-6 py-6 text-[14px] leading-relaxed">
+          <section className="flex flex-col gap-1">
+            <p className="font-heading text-[20px] font-semibold tracking-[-0.02em]">{APP_NAME}</p>
+            <p className="text-muted-foreground">
+              Made by <span className="font-medium text-foreground">{AUTHOR}</span>.
+            </p>
+          </section>
           <section className="flex flex-col gap-2">
             <p className="text-[15px] font-medium">
               Based on Save Garage by NotHGM (

@@ -1,5 +1,5 @@
 import { Play, RefreshCw } from 'lucide-react';
-import { Numbered, Step } from '../components/layout';
+import { APP_NAME, Numbered, Step } from '../components/layout';
 import { Button, Panel, Spinner } from '../components/ui';
 
 export function Offline({ onBack, onDemo }: { onBack: () => void; onDemo: () => void }) {
@@ -25,7 +25,7 @@ export function Offline({ onBack, onDemo }: { onBack: () => void; onDemo: () => 
       <Numbered
         items={[
           <>
-            Using the installed Sidesave app? Close it and open it again. It starts the engine by itself.
+            Using the installed {APP_NAME} app? Close it and open it again. It starts the engine by itself.
           </>,
           <>
             Running from the project folder? Double-click <strong className="font-medium">start.bat</strong> and leave its

@@ -28,8 +28,8 @@ export function Button({ className, variant = 'primary', size = 'md', type = 'bu
         size === 'sm' && 'h-9 px-3.5 text-[13px]',
         variant === 'primary' &&
           'bg-primary text-primary-foreground shadow-[0_8px_28px_-10px_rgb(255_122_77/0.8)] hover:bg-primary/90 hover:shadow-[0_10px_34px_-10px_rgb(255_122_77/0.95)] disabled:opacity-35 disabled:shadow-none',
-        variant === 'secondary' && 'border-line-strong bg-white/[0.04] text-foreground backdrop-blur hover:bg-white/[0.09]',
-        variant === 'ghost' && 'text-muted-foreground hover:bg-white/[0.07] hover:text-foreground',
+        variant === 'secondary' && 'border-line-strong bg-tint/[0.04] text-foreground backdrop-blur hover:bg-tint/[0.09]',
+        variant === 'ghost' && 'text-muted-foreground hover:bg-tint/[0.07] hover:text-foreground',
         className,
       )}
       {...props}
@@ -49,7 +49,7 @@ export function Tag({ tone = 'neutral', children }: { tone?: 'neutral' | 'ok' | 
       variant="outline"
       className={cn(
         'h-6 rounded-full border-transparent px-2.5 text-[12px] font-medium whitespace-nowrap',
-        tone === 'neutral' && 'bg-white/[0.07] text-muted-foreground',
+        tone === 'neutral' && 'bg-tint/[0.07] text-muted-foreground',
         tone === 'ok' && 'bg-ok-soft text-ok',
         tone === 'warn' && 'bg-warn-soft text-warn',
         tone === 'select' && 'bg-select-soft text-select',
@@ -91,7 +91,7 @@ export function DoneMark({ size = 20 }: { size?: number }) {
       initial={{ scale: 0.6, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-      className="grid shrink-0 place-items-center rounded-full bg-ok text-[#06140c]"
+      className="grid shrink-0 place-items-center rounded-full bg-ok text-background"
       style={{ width: size, height: size }}
     >
       <motion.span
@@ -119,7 +119,7 @@ export function StatusLine({ state, children }: { state: 'working' | 'done' | 'i
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex h-8 items-center rounded-lg border border-line bg-white/[0.05] px-3 text-[14px] whitespace-nowrap">
+    <span className="inline-flex h-8 items-center rounded-lg border border-line bg-tint/[0.05] px-3 text-[14px] whitespace-nowrap">
       {children}
     </span>
   );

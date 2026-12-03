@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import changelog from '../changelog.json';
+import { APP_NAME, AUTHOR } from './layout';
 import { Button } from './ui';
 
 type Entry = { version: string; date: string; notes: string[] };
@@ -51,12 +52,12 @@ export function WhatsNew() {
       onClose={() => setEntries(null)}
       entries={entries ?? []}
       title={`What's new in ${version ?? ''}`}
-      subtitle="Sidesave updated itself. Here's what changed."
+      subtitle={`${APP_NAME} updated itself. Here's what changed.`}
     />
   );
 }
 
-/** Every Sidesave version and what it changed, newest first, with who makes it. Opened from the sidebar. */
+/** Every version and what it changed, newest first, with who makes it. Opened from the title bar. */
 export function Changelog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [version, setVersion] = useState<string | null>(null);
   useEffect(() => {
@@ -71,7 +72,7 @@ export function Changelog({ open, onClose }: { open: boolean; onClose: () => voi
       title="Changelog"
       subtitle={
         <>
-          Sidesave by Gabaniasty{version ? ` · you’re on ${version}` : ''}. Based on Save Garage by NotHGM (
+          {APP_NAME} by {AUTHOR}{version ? ` · you’re on ${version}` : ''}. Based on Save Garage by NotHGM (
           <a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
             github.com/NotHGM/save-garage
           </a>
@@ -137,7 +138,7 @@ function ChangelogDialog({
                   <span className="text-[13px] leading-relaxed text-muted-foreground">{subtitle}</span>
                 </div>
               </div>
-              <button type="button" aria-label="Close" onClick={onClose} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-white/[0.08] hover:text-foreground">
+              <button type="button" aria-label="Close" onClick={onClose} className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-tint/[0.08] hover:text-foreground">
                 <X className="size-4" />
               </button>
             </div>

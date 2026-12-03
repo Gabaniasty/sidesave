@@ -196,7 +196,7 @@ export function Trophies({ slot, draft, setDraft, safe }: TabProps) {
           ['Cheats switch trophies off', 'Using a cheat in the game turns trophies off for that session. Load the save without using cheats to earn them.'],
           ['Trophy sites can flag it', 'Sites like PSNProfiles may flag trophy lists earned with a save editor.'],
         ].map(([h, p]) => (
-          <div key={h} className="flex gap-3 rounded-xl border border-line bg-white/[0.03] p-4">
+          <div key={h} className="flex gap-3 rounded-xl border border-line bg-tint/[0.03] p-4">
             <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <span className="flex flex-col gap-1">
               <span className="text-[14px] font-medium">{h}</span>
@@ -320,7 +320,7 @@ function TrophyRow({
     <li
       className={cn(
         'flex flex-col gap-2 rounded-xl border px-4 py-3',
-        t.state === 'done' ? 'border-ok/30 bg-ok-soft/40' : picked ? 'border-primary/50 bg-select-soft' : 'border-line bg-white/[0.03]',
+        t.state === 'done' ? 'border-ok/30 bg-ok-soft/40' : picked ? 'border-primary/50 bg-select-soft' : 'border-line bg-tint/[0.03]',
       )}
     >
       <span className="flex items-center gap-2">
@@ -334,7 +334,7 @@ function TrophyRow({
       <span className="text-[12.5px] leading-relaxed text-muted-foreground">{t.req}</span>
       {t.settable && t.state !== 'done' && (
         <span className="flex items-center gap-2">
-          <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+          <span className="h-1 flex-1 overflow-hidden rounded-full bg-tint/[0.07]">
             <span className={cn('block h-full rounded-full transition-[width]', picked ? 'bg-ok' : 'bg-primary/80')} style={{ width: `${pct}%` }} />
           </span>
           {t.detail && (

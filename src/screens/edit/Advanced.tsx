@@ -72,7 +72,7 @@ export function Advanced({ slot, draft, setDraft, safe }: TabProps) {
                   setPath([]);
                   setNode(null);
                 }}
-                className="flex w-full items-center gap-3 rounded-xl border border-line bg-white/[0.03] px-4 py-3 text-left transition-colors hover:border-line-strong"
+                className="flex w-full items-center gap-3 rounded-xl border border-line bg-tint/[0.03] px-4 py-3 text-left transition-colors hover:border-line-strong"
               >
                 <Database className="size-4 shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-1 flex-col">
@@ -104,7 +104,7 @@ export function Advanced({ slot, draft, setDraft, safe }: TabProps) {
       action={<SearchBox value={find} onChange={setFind} placeholder="Filter values" />}
     >
       <nav className="flex flex-wrap items-center gap-1 text-[13px]" aria-label="Where you are in the save">
-        <button type="button" onClick={() => setSec(null)} className="rounded-md px-2 py-1 text-primary hover:bg-white/[0.06]">
+        <button type="button" onClick={() => setSec(null)} className="rounded-md px-2 py-1 text-primary hover:bg-tint/[0.06]">
           All parts
         </button>
         {crumbs.map((c, i) => (
@@ -114,7 +114,7 @@ export function Advanced({ slot, draft, setDraft, safe }: TabProps) {
               type="button"
               onClick={() => setPath(path.slice(0, i))}
               disabled={i === crumbs.length - 1}
-              className="rounded-md px-2 py-1 hover:bg-white/[0.06] disabled:text-foreground"
+              className="rounded-md px-2 py-1 hover:bg-tint/[0.06] disabled:text-foreground"
             >
               {String(c)}
             </button>
@@ -122,7 +122,7 @@ export function Advanced({ slot, draft, setDraft, safe }: TabProps) {
         ))}
         {busy && <Spinner className="ml-2 size-4 text-muted-foreground" />}
       </nav>
-      <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-white/[0.02]">
+      <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-tint/[0.02]">
         {items.map((i) => (
           <Row
             key={String(i.key)}
@@ -183,7 +183,7 @@ function Row({
         {m && <span className="truncate text-[12px] text-muted-foreground">{m}</span>}
       </span>
       {container ? (
-        <button type="button" onClick={onOpen} className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-muted-foreground hover:bg-white/[0.07] hover:text-foreground">
+        <button type="button" onClick={onOpen} className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-muted-foreground hover:bg-tint/[0.07] hover:text-foreground">
           <FolderOpen className="size-4" />
           {item.count} {item.kind === 'array' ? 'entries' : 'values'}
           <ChevronRight className="size-3.5" />
@@ -219,7 +219,7 @@ function Row({
               onSet(v);
             }}
             className={cn(
-              'tabular h-9 w-40 rounded-lg border bg-white/[0.03] px-2.5 text-right font-mono text-[13.5px] outline-none focus:border-ring',
+              'tabular h-9 w-40 rounded-lg border bg-tint/[0.03] px-2.5 text-right font-mono text-[13.5px] outline-none focus:border-ring',
               draftValue != null ? 'border-primary/60' : 'border-line',
             )}
           />

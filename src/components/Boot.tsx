@@ -32,7 +32,7 @@ export function Boot({ ready }: { ready: boolean }) {
               <span className="font-heading text-[20px] font-semibold tracking-[-0.02em]">{APP_NAME}</span>
               <span className="text-[13px] text-muted-foreground">{slow ? 'Still starting. The first start can take a few seconds.' : 'Starting the save engine…'}</span>
             </div>
-            <span className="relative h-[2px] w-40 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
+            <span className="relative h-[2px] w-40 overflow-hidden rounded-full bg-tint/[0.08]" aria-hidden="true">
               <span className="boot-sweep absolute inset-y-0 w-1/3 rounded-full bg-primary" />
             </span>
           </div>
@@ -57,7 +57,7 @@ export function BootMark({ size = 64 }: { size?: number }) {
         src="icon.png"
         alt=""
         draggable={false}
-        className="relative size-full rounded-[18px] shadow-[0_20px_50px_-20px_rgb(0_0_0/0.9)] ring-1 ring-white/10"
+        className="relative size-full rounded-[18px] shadow-[0_20px_50px_-20px_rgb(0_0_0/0.9)] ring-1 ring-tint/10"
         initial={{ opacity: 0, y: 8, scale: 0.92 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1] }}

@@ -98,7 +98,7 @@ export function Section({ title, note, action, children }: { title: string; note
 
 export function WhoSwitch({ who, onWho }: { who: Who; onWho: (w: Who) => void }) {
   return (
-    <div role="tablist" aria-label="Character" className="inline-flex gap-1 rounded-full bg-white/[0.06] p-1">
+    <div role="tablist" aria-label="Character" className="inline-flex gap-1 rounded-full bg-tint/[0.06] p-1">
       {WHO.map((w) => (
         <button
           key={w}
@@ -107,7 +107,7 @@ export function WhoSwitch({ who, onWho }: { who: Who; onWho: (w: Who) => void })
           onClick={() => onWho(w)}
           className={cn(
             'flex h-9 items-center gap-2 rounded-full py-1 pr-4 pl-1 text-[13.5px] font-medium transition-colors',
-            who === w ? 'bg-white/[0.12] text-foreground ring-1 ring-primary/50' : 'text-muted-foreground hover:text-foreground',
+            who === w ? 'bg-tint/[0.12] text-foreground ring-1 ring-primary/50' : 'text-muted-foreground hover:text-foreground',
           )}
         >
           <img src={`art/${w}-avatar-256.webp`} alt="" className={cn('size-7 rounded-full object-cover transition', who !== w && 'grayscale-[0.6] opacity-70')} />

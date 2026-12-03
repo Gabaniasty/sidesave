@@ -1,6 +1,6 @@
 # Publishes a new version: bumps the patch version, writes the notes into the in-app changelog (src/changelog.json,
 # shown in the "What's new" window after the update), builds the installer and uploads it as a GitHub release.
-# Every installed Sidesave checks these releases, downloads the new version in the background and offers
+# Every installed copy of GTA 6 Unlocks checks these releases, downloads the new version in the background and offers
 # "Restart to update".
 # Usage: powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Notes "First change | Second change | ..." [-NoBump]
 # Separate changes with " | "; each becomes one line in What's new.
@@ -20,7 +20,7 @@ try {
   npm run installer
   if ($LASTEXITCODE) { throw 'Build failed.' }
 
-  $exe = "release\Sidesave-Setup-$version.exe"
+  $exe = "release\GTA6Unlocks-Setup-$version.exe"
   $assets = @($exe, "$exe.blockmap", 'release\latest.yml')
   foreach ($a in $assets) { if (-not (Test-Path $a)) { throw "Missing $a" } }
 
@@ -28,9 +28,9 @@ try {
   git add -A
   git commit -q -m "Release ${version}" -m $body -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   git push -q origin main
-  gh release create "v$version" @assets --title "Sidesave $version" --notes $body
+  gh release create "v$version" @assets --title "GTA 6 Unlocks $version" --notes $body
   if ($LASTEXITCODE) { throw 'Upload failed.' }
-  Write-Host "Published Sidesave $version. Installed apps will offer the update within 30 minutes, or on their next start."
+  Write-Host "Published GTA 6 Unlocks $version. Installed apps will offer the update within 30 minutes, or on their next start."
 } finally {
   Pop-Location
 }

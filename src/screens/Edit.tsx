@@ -112,7 +112,7 @@ export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: P
                     {active && (
                       <motion.span
                         layoutId="edit-tab"
-                        className="absolute inset-0 rounded-xl bg-white/[0.1] shadow-[inset_0_1px_0_rgb(255_255_255/0.07)] ring-1 ring-white/[0.08]"
+                        className="absolute inset-0 rounded-xl bg-tint/[0.1] shadow-[inset_0_1px_0_rgb(255_255_255/0.07)] ring-1 ring-tint/[0.08]"
                         transition={{ type: 'spring', stiffness: 440, damping: 36 }}
                       />
                     )}
@@ -176,7 +176,7 @@ function ExperimentalSwitch({ on, onChange }: { on: boolean; onChange: (v: boole
       htmlFor="experimental"
       className={cn(
         'flex cursor-pointer items-center gap-3 rounded-xl border py-2 pr-2.5 pl-3 transition-colors',
-        on ? 'border-warn/35 bg-warn-soft' : 'border-line bg-white/[0.04] hover:border-line-strong',
+        on ? 'border-warn/35 bg-warn-soft' : 'border-line bg-tint/[0.04] hover:border-line-strong',
       )}
     >
       <FlaskConical className={cn('size-4', on ? 'text-warn' : 'text-muted-foreground')} />
@@ -201,7 +201,7 @@ function ChangesButton({ draft, setDraft, target }: { draft: Draft; setDraft: (f
           className="glass flex h-11 shrink-0 items-center gap-2 rounded-2xl px-3 text-[13px] transition-colors hover:border-line-strong @6xl:hidden"
         >
           <ListTodo className="size-4 text-muted-foreground" />
-          <span className={cn('tabular grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold', n ? 'bg-primary text-primary-foreground' : 'bg-white/[0.08] text-muted-foreground')}>
+          <span className={cn('tabular grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold', n ? 'bg-primary text-primary-foreground' : 'bg-tint/[0.08] text-muted-foreground')}>
             {n}
           </span>
         </button>

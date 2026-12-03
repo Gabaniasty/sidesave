@@ -32,7 +32,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
             className="flex flex-col gap-7"
           >
             <span className="text-[12px] font-medium tracking-[0.16em] text-primary uppercase">GTA VI story save editor · PS5</span>
-            <h1 className="max-w-[13ch] text-[56px] leading-[0.98] font-semibold tracking-[-0.04em] drop-shadow-[0_4px_30px_rgb(0_0_0/0.7)] sm:text-[68px]">
+            <h1 className="max-w-[13ch] text-[56px] leading-[0.98] font-semibold tracking-[-0.04em] dark:drop-shadow-[0_4px_30px_rgb(0_0_0/0.7)] sm:text-[68px]">
               Your save. Your rules.
             </h1>
             <p className="max-w-[44ch] text-[17px] leading-relaxed text-foreground/75">
@@ -64,7 +64,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
                   initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.2 + i * 0.1, duration: 0.6 }}
-                  className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/10"
+                  className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-tint/10"
                 >
                   <img
                     src={`art/${who}-portrait-1200.webp`}
@@ -90,7 +90,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
                     transition={{ delay: 0.35 + i * 0.09 }}
                     className={cn(
                       'flex h-14 items-center justify-between gap-4 rounded-xl px-4',
-                      s.copy ? 'border border-primary/40 bg-select-soft' : 'bg-white/[0.04]',
+                      s.copy ? 'border border-primary/40 bg-select-soft' : 'bg-tint/[0.04]',
                     )}
                   >
                     <span className="flex items-center gap-3 text-[15px]">
@@ -117,7 +117,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
               transition={{ delay: 0.5 + i * 0.08 }}
             >
               <Panel className="flex h-full items-start gap-4 p-5">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/[0.07]">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint/[0.07]">
                   <Icon className="size-5 text-primary" strokeWidth={1.75} />
                 </span>
                 <span className="flex flex-col gap-1">

@@ -92,7 +92,7 @@ function Card({ title, icon: Icon, span, onOpen, children, i }: { title: string;
           <button
             type="button"
             onClick={onOpen}
-            className="-mr-1.5 ml-auto flex h-7 items-center gap-1 rounded-lg px-2 text-[12px] text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+            className="-mr-1.5 ml-auto flex h-7 items-center gap-1 rounded-lg px-2 text-[12px] text-muted-foreground transition-colors hover:bg-tint/[0.06] hover:text-foreground"
           >
             Open
             <ArrowUpRight className="size-3.5" />
@@ -214,14 +214,14 @@ function MoneyBody({ slot, draft }: { slot: Slot; draft: Draft }) {
                 <span className="tabular">
                   {next != null && next !== x.value ? (
                     <>
-                      <span className="text-muted-foreground line-through decoration-white/30">{usd(x.value)}</span> <span className="text-select">{usd(next)}</span>
+                      <span className="text-muted-foreground line-through decoration-tint/30">{usd(x.value)}</span> <span className="text-select">{usd(next)}</span>
                     </>
                   ) : (
                     <CountUp value={x.value} format={usd} />
                   )}
                 </span>
               </span>
-              {x.max ? <Meter value={x.value} of={x.max} next={next} /> : <div className="h-1.5 rounded-full bg-white/[0.04]" />}
+              {x.max ? <Meter value={x.value} of={x.max} next={next} /> : <div className="h-1.5 rounded-full bg-tint/[0.04]" />}
               <span className="tabular text-[11.5px] text-muted-foreground">{x.max ? `${Math.round((x.value / x.max) * 100)}% of ${usd(x.max)}` : 'No limit read'}</span>
             </li>
           );
@@ -346,7 +346,7 @@ function OutfitBody({ data, error, loading, draft }: Loaded<ItemsData> & { draft
                     initial={{ opacity: 0, scaleY: 0.3 }}
                     animate={{ opacity: 1, scaleY: 1 }}
                     transition={{ delay: 0.15 + i * 0.03 }}
-                    className={cn('h-5 flex-1 rounded-[4px]', s.empty ? 'bg-white/[0.06]' : 'bg-primary/85')}
+                    className={cn('h-5 flex-1 rounded-[4px]', s.empty ? 'bg-tint/[0.06]' : 'bg-primary/85')}
                   />
                 ))}
               </div>
@@ -408,13 +408,13 @@ function CharacterBody({ data, error, loading }: Loaded<World>) {
           <div className="h-[150px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} barGap={4} barCategoryGap="28%" margin={{ top: 6, right: 4, bottom: 0, left: -28 }}>
-                <CartesianGrid vertical={false} stroke="rgb(255 255 255 / 0.06)" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: '#a9a69e', fontSize: 11.5 }} />
-                <YAxis domain={[0, top]} allowDecimals={false} ticks={Array.from({ length: top + 1 }, (_, i) => i)} tickLine={false} axisLine={false} tick={{ fill: '#a9a69e', fontSize: 11 }} />
+                <CartesianGrid vertical={false} stroke="var(--line)" />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11.5 }} />
+                <YAxis domain={[0, top]} allowDecimals={false} ticks={Array.from({ length: top + 1 }, (_, i) => i)} tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
                 <ChartTip
-                  cursor={{ fill: 'rgb(255 255 255 / 0.04)' }}
-                  contentStyle={{ background: '#121318', border: '1px solid rgb(255 255 255 / 0.09)', borderRadius: 10, fontSize: 12 }}
-                  labelStyle={{ color: '#f3f1ec' }}
+                  cursor={{ fill: 'var(--subtle)' }}
+                  contentStyle={{ background: 'var(--popover)', border: '1px solid var(--line)', borderRadius: 10, fontSize: 12 }}
+                  labelStyle={{ color: 'var(--foreground)' }}
                   formatter={(v, name, item) => [`Level ${v} of ${(item?.payload as Record<string, number>)?.max ?? '?'}`, whoName(name as Who)]}
                 />
                 <Bar dataKey="lucia" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={22} />
@@ -511,7 +511,7 @@ function Pending({ draft, setDraft, onSend }: { draft: Draft; setDraft: (fn: (d:
               type="button"
               aria-label={`Remove ${l.label}`}
               onClick={() => setDraft(l.remove)}
-              className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-50 transition-opacity group-hover:opacity-100 hover:bg-white/[0.08] hover:text-foreground focus-visible:opacity-100"
+              className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-50 transition-opacity group-hover:opacity-100 hover:bg-tint/[0.08] hover:text-foreground focus-visible:opacity-100"
             >
               <X className="size-3.5" />
             </button>

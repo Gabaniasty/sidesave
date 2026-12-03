@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.2.3",
+    "date": "2026-12-03",
+    "notes": [
+      "Official GTA VI artwork from Rockstar now sits behind every screen, fading into soft violet light, with a different picture for home, setup, choosing a save, the editor and the finish",
+      "Cards are frosted so the artwork shows through, and the window has a gentle violet glow around the sidebar",
+      "The minimise, maximise and close buttons no longer draw a dark box: the app's background runs behind them",
+      "The intro uses the official Jason and Lucia artwork and drops the sparkle icon"
+    ]
+  },
+  {
     "version": "0.2.2",
     "date": "2026-12-03",
     "notes": [

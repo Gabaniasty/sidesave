@@ -1,32 +1,39 @@
-import { Crosshair, ImagePlus, MapPin, MapPinned, RotateCcw, X } from 'lucide-react';
+import { Crosshair, ImagePlus, Map as MapIcon, MapPin, RotateCcw, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import type { Spot } from '../../lib/spots';
 
 type P = { x: number; y: number };
-/** Two spots and where each sits on the player's map image, in image pixels: enough for scale and offset (north up). */
+/** Two spots and where each sits on the map image, in image pixels: enough for scale and offset (north up). */
 type Fit = { a: P; b: P; pa: P; pb: P };
 
+/** Rockstar's official Leonida map poster (rockstargames.com/VI, see public/art/CREDITS.md), cropped to its frame. */
+const LEONIDA = 'art/official/leonida-map-1800.webp';
+
 /**
- * The player's spots on a map. With no image: the spots drawn to scale on a plain grid, fitted to their spread.
- * With a map image the player loads from their own computer (kept in this computer's IndexedDB, never shipped with
- * the app), lined up once by clicking two known spots on it, the dots sit on that map.
+ * The player's spots on a map: Rockstar's official Leonida map by default, or a map image the player loads from their
+ * own computer (kept in this computer's IndexedDB). The save's positions are game metres, and the poster has no
+ * published scale, so the map is lined up once: the player clicks where two of their spots are, which gives the scale
+ * and offset. After that every dot sits on the map. Each map keeps its own lining-up.
  */
 export function SpotMap({ spots, here, target, onPick }: { spots: Spot[]; here: P; target: P | null; onPick: (s: Spot) => void }) {
-  const [img, setImg] = useState<string | null>(null);
+  const [own, setOwn] = useState<string | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const [fit, setFit] = useState<Fit | null>(() => readFit());
+  const [fit, setFit] = useState<Fit | null>(() => readFit(LEONIDA_FIT));
   const [lining, setLining] = useState<null | { step: 0 | 1; a?: P; pa?: P }>(null);
-    const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const fitKey = own ? FIT_KEY : LEONIDA_FIT;
 
   useEffect(() => {
     let url: string | null = null;
     void getMap().then((b) => {
       if (!b) return;
       url = URL.createObjectURL(b);
-      setImg(url);
+      setSize(null);
+      setOwn(url);
+      setFit(readFit(FIT_KEY));
     });
     return () => {
       if (url) URL.revokeObjectURL(url);
@@ -51,36 +58,29 @@ export function SpotMap({ spots, here, target, onPick }: { spots: Spot[]; here: 
   const onFile = async (f: File | undefined) => {
     if (!f || !f.type.startsWith('image/')) return;
     await putMap(f);
-    if (img) URL.revokeObjectURL(img);
-    setImg(URL.createObjectURL(f));
+    if (own) URL.revokeObjectURL(own);
+    setSize(null);
+    setOwn(URL.createObjectURL(f));
     setFit(null);
-    writeFit(null);
+    writeFit(FIT_KEY, null);
     if (pair) setLining({ step: 0 });
   };
-  const removeMap = async () => {
+  const backToLeonida = async () => {
     await putMap(null);
-    if (img) URL.revokeObjectURL(img);
-    setImg(null);
-    setFit(null);
-    writeFit(null);
+    if (own) URL.revokeObjectURL(own);
+    setSize(null);
+    setOwn(null);
+    setFit(readFit(LEONIDA_FIT));
+    writeFit(FIT_KEY, null);
     setLining(null);
   };
 
-  // World (metres, north up) to the drawing's own units: image pixels with a lined-up map, else a fitted square.
+  // World (metres, north up) to image pixels on the lined-up map.
   const toView = useMemo(() => {
-    if (img && fit && size) {
-      const s = Math.hypot(fit.pb.x - fit.pa.x, fit.pb.y - fit.pa.y) / Math.max(1e-6, Math.hypot(fit.b.x - fit.a.x, fit.b.y - fit.a.y));
-      return { w: size.w, h: size.h, f: (p: P) => ({ x: fit.pa.x + s * (p.x - fit.a.x), y: fit.pa.y - s * (p.y - fit.a.y) }) };
-    }
-    const all = [...spots, here];
-    const xs = all.map((p) => p.x);
-    const ys = all.map((p) => p.y);
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const span = Math.max(x1 - x0, y1 - y0, 200) * 1.15;
-    const cx = (x0 + x1) / 2;
-    const cy = (y0 + y1) / 2;
-    return { w: 1000, h: 1000, f: (p: P) => ({ x: 500 + ((p.x - cx) / span) * 1000, y: 500 - ((p.y - cy) / span) * 1000 }) };
-  }, [img, fit, size, spots, here]);
+    if (!fit || !size) return null;
+    const s = Math.hypot(fit.pb.x - fit.pa.x, fit.pb.y - fit.pa.y) / Math.max(1e-6, Math.hypot(fit.b.x - fit.a.x, fit.b.y - fit.a.y));
+    return (p: P) => ({ x: ((fit.pa.x + s * (p.x - fit.a.x)) / size.w) * 100, y: ((fit.pa.y - s * (p.y - fit.a.y)) / size.h) * 100 });
+  }, [fit, size]);
 
   const clickMap = (e: React.MouseEvent) => {
     if (!lining || !pair || !size || !box.current) return;
@@ -90,40 +90,29 @@ export function SpotMap({ spots, here, target, onPick }: { spots: Spot[]; here: 
     else {
       const f: Fit = { a: { x: pair[0].x, y: pair[0].y }, pa: lining.pa!, b: { x: pair[1].x, y: pair[1].y }, pb: p };
       setFit(f);
-      writeFit(f);
+      writeFit(fitKey, f);
       setLining(null);
     }
   };
 
-  const showImg = !!img;
-  const ready = !showImg || (!!fit && !lining);
-  /** A world point as a percentage of the map box. */
-  const pct = (p: P) => {
-    const v = toView.f(p);
-    return { x: (v.x / toView.w) * 100, y: (v.y / toView.h) * 100 };
-  };
+  const pct = toView && !lining ? toView : null;
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div
         ref={box}
         onClick={clickMap}
-        className={cn(
-          'relative w-full overflow-hidden rounded-2xl border border-line bg-[radial-gradient(ellipse_at_center,rgb(255_255_255/0.05),transparent_70%)]',
-          lining && 'cursor-crosshair',
-        )}
-        style={{ aspectRatio: showImg && size ? `${size.w} / ${size.h}` : '1 / 1' }}
+        className={cn('relative mx-auto w-full overflow-hidden rounded-2xl border border-line bg-[#2fb7d4]', lining && 'cursor-crosshair')}
+        style={{ aspectRatio: size ? `${size.w} / ${size.h}` : '1800 / 2517', maxWidth: size ? `calc(76vh * ${size.w / size.h})` : 'calc(76vh * 0.715)' }}
       >
-        {showImg && (
-          <img
-            src={img!}
-            alt="Your Leonida map"
-            className="absolute inset-0 size-full object-fill select-none"
-            draggable={false}
-            onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-          />
-        )}
-        {(!showImg || size) && ready && (
+        <img
+          src={own ?? LEONIDA}
+          alt={own ? 'Your map' : 'Map of Leonida'}
+          className="absolute inset-0 size-full object-fill select-none"
+          draggable={false}
+          onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+        />
+        {pct && (
           <div className="absolute inset-0">
             {spots.map((s) => {
               const p = pct(s);
@@ -145,7 +134,7 @@ export function SpotMap({ spots, here, target, onPick }: { spots: Spot[]; here: 
                     className={cn('size-6 drop-shadow-[0_2px_3px_rgb(0_0_0/0.8)] transition-transform group-hover:scale-125', on ? 'fill-primary text-white' : s.fav ? 'fill-[#fbd26b] text-black/70' : 'fill-white text-black/70')}
                     strokeWidth={1.75}
                   />
-                  <span className="pointer-events-none absolute top-full left-1/2 mt-0.5 hidden -translate-x-1/2 rounded-md bg-black/85 px-2 py-0.5 text-[12px] whitespace-nowrap text-white group-hover:block">
+                  <span className="pointer-events-none absolute top-full left-1/2 z-10 mt-0.5 hidden -translate-x-1/2 rounded-md bg-black/85 px-2 py-0.5 text-[12px] whitespace-nowrap text-white group-hover:block">
                     {s.name}
                   </span>
                 </button>
@@ -165,12 +154,29 @@ export function SpotMap({ spots, here, target, onPick }: { spots: Spot[]; here: 
           />
         )}
         {lining && pair && (
-          <div className="pointer-events-none absolute inset-x-3 top-3 rounded-xl bg-black/75 px-4 py-3 text-[13.5px] leading-relaxed backdrop-blur">
+          <div className="pointer-events-none absolute inset-x-3 top-3 rounded-xl bg-black/80 px-4 py-3 text-[13.5px] leading-relaxed text-white backdrop-blur">
             <span className="flex items-center gap-2 font-medium">
               <Crosshair className="size-4 text-primary" />
               Line up the map ({lining.step + 1} of 2)
             </span>
-            Click exactly where <strong className="font-medium">{pair[lining.step].name}</strong> is on the map.
+            Click exactly where <strong className="font-medium">{pair[lining.step].name}</strong> is on the map
+            {lining.step === 0 ? ' (where you saved that save; the pause map in the game shows it).' : '.'}
+          </div>
+        )}
+        {!fit && !lining && pair && size && (
+          <div className="absolute inset-x-3 bottom-3 flex flex-col gap-2.5 rounded-xl bg-black/80 px-4 py-3.5 text-[13.5px] leading-relaxed text-white backdrop-blur">
+            <span className="flex items-center gap-2 font-medium">
+              <Crosshair className="size-4 text-primary" />
+              Line the map up once
+            </span>
+            <span className="text-white/80">
+              Your saves store places in game metres, so the map needs two of your spots to know its scale: click where{' '}
+              <strong className="font-medium text-white">{pair[0].name}</strong> and <strong className="font-medium text-white">{pair[1].name}</strong> are.
+              Then every spot shows up on it.
+            </span>
+            <Button size="sm" className="self-start" onClick={() => setLining({ step: 0 })}>
+              <Crosshair className="size-3.5" /> Start
+            </Button>
           </div>
         )}
       </div>
@@ -181,47 +187,46 @@ export function SpotMap({ spots, here, target, onPick }: { spots: Spot[]; here: 
         <span className="flex items-center gap-1.5">
           <MapPin className="size-3.5 fill-[#fbd26b] text-black/70" /> Favourite
         </span>
-        <span className="ml-auto flex gap-2">
+        <span className="ml-auto flex flex-wrap gap-2">
           <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
-          {showImg ? (
-            <>
-              <Button size="sm" variant="ghost" onClick={() => pair && setLining({ step: 0 })} disabled={!pair}>
-                <RotateCcw className="size-3.5" /> Line up again
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => void removeMap()}>
-                <X className="size-3.5" /> Remove map
-              </Button>
-            </>
+          {fit && (
+            <Button size="sm" variant="ghost" onClick={() => pair && setLining({ step: 0 })} disabled={!pair}>
+              <RotateCcw className="size-3.5" /> Line up again
+            </Button>
+          )}
+          {lining && (
+            <Button size="sm" variant="ghost" onClick={() => setLining(null)}>
+              <X className="size-3.5" /> Cancel
+            </Button>
+          )}
+          {own ? (
+            <Button size="sm" variant="ghost" onClick={() => void backToLeonida()}>
+              <MapIcon className="size-3.5" /> Back to the Leonida map
+            </Button>
           ) : (
-            <Button size="sm" variant="secondary" onClick={() => file.current?.click()}>
-              <ImagePlus className="size-3.5" /> Use your own map image
+            <Button size="sm" variant="ghost" onClick={() => file.current?.click()}>
+              <ImagePlus className="size-3.5" /> Use your own map
             </Button>
           )}
         </span>
       </div>
-      {!showImg && (
-        <p className="flex gap-2 text-[12.5px] leading-relaxed text-muted-foreground">
-          <MapPinned className="mt-0.5 size-4 shrink-0" />
-          Have a picture of the Leonida map (a screenshot of the pause map works)? Load it here and click where two of your spots are; the dots then sit on
-          it. It stays on this computer.
-        </p>
-      )}
     </div>
   );
 }
 
+const LEONIDA_FIT = 'gta6u-map-fit-leonida';
 const FIT_KEY = 'sidesave-map-fit';
-function readFit(): Fit | null {
+function readFit(key: string): Fit | null {
   try {
-    return JSON.parse(localStorage.getItem(FIT_KEY) ?? 'null');
+    return JSON.parse(localStorage.getItem(key) ?? 'null');
   } catch {
     return null;
   }
 }
-function writeFit(f: Fit | null) {
+function writeFit(key: string, f: Fit | null) {
   try {
-    if (f) localStorage.setItem(FIT_KEY, JSON.stringify(f));
-    else localStorage.removeItem(FIT_KEY);
+    if (f) localStorage.setItem(key, JSON.stringify(f));
+    else localStorage.removeItem(key);
   } catch {}
 }
 

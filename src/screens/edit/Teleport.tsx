@@ -202,8 +202,8 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
       </Section>
 
       <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-        Experimental: the game reads this position when the save loads. The map draws your own spots to scale (north is up); it has no game
-        artwork behind it, because there is no freely licensed Leonida map. Your spots are kept on this computer only.
+        Experimental: the game reads this position when the save loads. The map is Rockstar’s official Leonida map (north is up). Your spots and
+        how the map is lined up are kept on this computer only.
       </p>
     </div>
   );

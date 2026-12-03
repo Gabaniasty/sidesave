@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.7",
+    "date": "2026-12-03",
+    "notes": [
+      "Back to one simple flow: the app copies your saves from the PS5 for you, so there's nothing to open or drop in by hand"
+    ]
+  },
+  {
     "version": "0.2.6",
     "date": "2026-12-03",
     "notes": [

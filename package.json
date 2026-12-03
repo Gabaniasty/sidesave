@@ -1,9 +1,9 @@
 {
   "name": "sidesave",
   "productName": "GTA 6 Unlocks",
-  "description": "Edit a copy of your GTA VI story save on PS5. Based on Save Garage by NotHGM.",
+  "description": "Edit your GTA VI story save on PS5 from a Windows PC, no jailbreak. One-click installer. Based on Save Garage by NotHGM.",
   "private": true,
-  "version": "0.2.8",
+  "version": "0.2.9",
   "license": "GPL-3.0-only",
   "repository": "github:Gabaniasty/sidesave",
   "author": "JTA2K",
@@ -97,15 +97,14 @@
       "artifactName": "GTA6Unlocks-Setup-${version}.${ext}"
     },
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": true,
-      "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "GTA 6 Unlocks",
-      "license": "LICENSE",
       "include": "build-resources/installer.nsh",
-      "runAfterFinish": true
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
     }
   },
   "dependencies": {

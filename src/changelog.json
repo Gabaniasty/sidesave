@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.2.9",
+    "date": "2026-12-03",
+    "notes": [
+      "One-click install: open the installer and it installs everything and opens the app, no questions",
+      "The installer checks your Windows is new enough before it starts",
+      "New README and setup guide on GitHub"
+    ]
+  },
+  {
     "version": "0.2.8",
     "date": "2026-12-03",
     "notes": [

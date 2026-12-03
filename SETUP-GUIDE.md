@@ -1,4 +1,4 @@
-# Setup guide: edit a GTA VI save on PS5 with Sidesave
+# Setup guide: edit a GTA VI save on PS5 with GTA 6 Unlocks
 
 Everything a player does, start to finish. Written to follow along in a video.
 
@@ -14,8 +14,8 @@ Nothing is installed on the PS5. No jailbreak. GTA Online is never touched.
 
 ## Before you start: two settings
 
-1. **Windows firewall:** the first time the app runs, Windows asks whether to allow it on networks. Tick
-   **Private networks** and press **Allow**. (The PS5 transfer uses TCP ports 1004 and 1005 and UDP port 1006.)
+1. **Windows network:** your home network must be set to **Private** in Windows. The installer already allows the
+   app through the firewall on private networks. (The PS5 transfer uses TCP ports 1004 and 1005 and UDP port 1006.)
 2. **PS5 auto-sync:** turn off automatic upload of saved data while you edit, so the PS Plus cloud copy doesn't
    replace your edited save: *Settings › Saved Data and Game/App Settings › Auto-Sync Saved Data*.
 
@@ -31,7 +31,7 @@ Nothing is installed on the PS5. No jailbreak. GTA Online is never touched.
 | 6. Edit | Money, garage, wardrobe, weapons, character and completion. Every pick shows on the right. | |
 | 7. Send back | On the PS5: turn off *Auto-Sync Saved Data* and **delete the GTA VI saved data**. Press **Send to PS5**, then on the PS5 open *Data Transfer*, pick **Save Garage**, tick **User data** only (not Console settings) and press **Start transfer**. The PS5 counts to 100% and restarts by itself. | |
 
-**Why "Save Garage" on the PS5?** The engine inside Sidesave is Save Garage's, and that is the name it shows the PS5.
+**Why "Save Garage" on the PS5?** The engine inside GTA 6 Unlocks is Save Garage's, and that is the name it shows the PS5.
 
 ### Everything you do on the PS5, in order
 
@@ -45,8 +45,8 @@ Then in GTA VI: *Pause › Game › Load Game ›* your spare save.
 ### Why the PS5 save has to be deleted
 
 The PS5 only accepts a Data Transfer when the game has no saves on it. Every save goes back in the transfer, your real
-ones unchanged, and a backup of all of them stays on the computer. The **Put my originals back** button sends that
-backup if anything looks wrong.
+ones unchanged, and a backup of all of them stays on the computer. The **Put the original back** button on the save list
+sends that backup if anything looks wrong.
 
 ## What you can change
 
@@ -59,7 +59,7 @@ backup if anything looks wrong.
 | Character | Strength, cardio and focus levels; health, stamina and focus bars; skills to 99; health 250; full armour; time of day; reveal the map |
 | Completion | Robberies, shooting ranges, fencing, collectibles, discovery, challenges, gyms, hoops, compendium; unlock all 62 cheats; the new 100% figure before you save |
 
-**Safe mode** (on by default) hides anything that hasn't been confirmed on a real PS5 yet.
+**Experimental features** (off by default) are things that haven't been confirmed on a real PS5 yet.
 
 ## Good to know
 
@@ -67,7 +67,8 @@ backup if anything looks wrong.
   edit has been reported. Use story mode only and your own saves.
 - **Trophies** aren't stored in the save and aren't changed. Using a cheat turns off trophies for that session.
 - **Story missions** can't be completed or skipped.
-- **Money:** testers saw the game freeze with more than about $2M in the bank, so the editor stops there.
+- **Money:** the bank goes up to what your BuckMe card tier holds. More than that goes in extra money stacks
+  (experimental), and a very large amount can freeze the game when you pay for something.
 
 ## Troubleshooting
 
@@ -78,17 +79,18 @@ backup if anything looks wrong.
 | "Tap the power button" timed out | Press **Try again** and tap the button within a few seconds. A short press, not a hold. |
 | GarlicSaves is busy or limiting requests | Wait a minute and try again. Nothing is wrong with your PS5. |
 | The PS5 doesn't start the transfer | Make sure the GTA VI saved data was deleted on the PS5 and Data Transfer is open. |
-| Something looks wrong in the game | **Put my originals back**, or load your own save instead of the spare. |
+| Something looks wrong in the game | **Put the original back** on the save list, or load your own save instead of the spare. |
 
 ## Installing
 
-1. Download **Sidesave-Setup-0.1.0.exe** and double-click it.
+1. Download **GTA6Unlocks-Setup-<version>.exe** from the
+   [latest release](https://github.com/Gabaniasty/sidesave/releases/latest) and double-click it.
 2. Windows may say **"Windows protected your PC"** because the installer isn't code-signed yet. Click
    **More info › Run anyway**.
-3. Accept the licence, keep the default folder, and press **Install**. Windows asks for administrator rights once:
-   the installer adds a firewall rule so your PS5 can reach the app during Data Transfer.
-4. Open **Sidesave** from the desktop or the Start menu. Nothing else needs to run: the save engine starts hidden in
-   the background and stops when you close the window.
+3. Say **Yes** when Windows asks for administrator rights: the installer adds a firewall rule so your PS5 can reach
+   the app during Data Transfer.
+4. It installs by itself and opens **GTA 6 Unlocks**. Nothing else needs installing: the save engine, Python and the
+   Visual C++ runtime are inside the installer. Next time, open it from the desktop or the Start menu.
 
 **Your home network must be set to Private** in Windows (*Settings › Network & internet › Wi-Fi or Ethernet › your
 network › Private network*). On a Public network Windows blocks the PS5 transfer.
@@ -102,7 +104,7 @@ Needs Python 3.10+ and Node.js on the build PC only.
 
 ```
 start.bat                # first run: sets up the engine and its Python packages
-npm run installer        # builds the app, packs the engine (PyInstaller) and makes release\Sidesave-Setup-<version>.exe
+npm run installer        # builds the app, packs the engine (PyInstaller) and makes release\GTA6Unlocks-Setup-<version>.exe
 ```
 
 `npm run app` opens the desktop window straight from the project folder, using the engine in `build\engine`.

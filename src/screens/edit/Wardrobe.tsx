@@ -157,8 +157,8 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
   };
   const list = offered.filter((i) => (group === 'All' || (i.cat ?? 'other') === group) && matches(i));
   const key = (id: string) => `${who}:${id}`;
-  const picked = Object.values(draft.items).filter((i) => i.owner === who).length;
-  const room = cat.data.itemMax - (ch?.items ?? 0) - picked;
+  const picked = Object.values(draft.items).filter((i) => i.owner === who && !i.gun).length;
+  const room = cat.data.itemMax - (ch?.items ?? 0) - Object.values(draft.items).filter((i) => i.owner === who).length;
   const fullWhy = `${whoName(who)}’s inventory is full: the game allows ${cat.data.itemMax.toLocaleString('en-US')} items. Untick something you picked to make room.`;
 
   const toggle = (i: CatItem) =>

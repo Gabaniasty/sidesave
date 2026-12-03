@@ -337,6 +337,13 @@ const FAKE_CATALOG = {
   tags: { game: 'seen in a game-written save', edited: 'only seen in edited saves', edition: 'edition or bonus item', story: 'story item' },
   types: { tshirtcrewneck: 'T-shirt crew neck', pantsjeans: 'Pants jeans', shoessneakers: 'Shoes sneakers', hatcapcasual: 'Hat cap casual', brabikini: 'Bra bikini' },
   items: [
+    // gear for the demo's owned guns (5ea6e528 is Lucia's first gun, 5ea6e529 Jason's)
+    { id: 'b0000001', k: 'attachment', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['game'], n: 'weaponmod_pistol_heavy_supp_01', g: ['5ea6e528', '5ea6e529'] },
+    { id: 'b0000002', k: 'attachment', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['game'], n: 'weaponmod_pistol_heavy_mag_ext_01', t: 'Extended Clip', g: ['5ea6e528'] },
+    { id: 'b0000003', k: 'attachment', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['edited'], n: 'weaponmod_pistol_heavy_sight_dot_02', g: ['5ea6e528'] },
+    { id: 'b0000004', k: 'camo', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['game'], t: 'Leonida Tiger', g: ['5ea6e528', '5ea6e529'] },
+    { id: 'b0000005', k: 'weapon_kit', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['edited', 'edition'], n: 'weaponkit_pistol_heavy_shop_featured_01', t: 'Gold Leaf Edition', g: ['5ea6e528'] },
+    { id: 'b0000006', k: 'finish', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['game'], t: 'Brushed Steel', g: ['5ea6e529'] },
     ...GARMENTS.map(([id, cat, t, c, tg]) => ({ id, k: 'clothing', l: 4, c, s: 'x', cat, tg, n: 'garment_' + t.toLowerCase().replace(/\W+/g, '_'), t })),
     // like most of the real catalogue: an internal garment name without the game's text, or no name at all
     ...(
@@ -368,7 +375,12 @@ const OUTFITS = {
 // Lucia: 5 slots in use (Dirt Bike copied in before, and 4 of her own, one in Nudist's slot); Jason: only Dirt Bike.
 const USED: Record<'lucia' | 'jason', number[]> = { lucia: [0, 1, 4, 5, 8], jason: [0] };
 function fakeItems() {
-  const ch = (key: 'lucia' | 'jason', name: string) => ({ key, name, problem: null, items: 247, have: key === 'lucia' ? ['a1000002'] : ['a1000001'] });
+  const ch = (key: 'lucia' | 'jason', name: string) => ({
+    key, name, problem: null, items: 247, have: key === 'lucia' ? ['a1000002'] : ['a1000001'],
+    guns: key === 'lucia'
+      ? { '5ea6e528': { base: true, kitInUse: true, kits: [], parts: ['b0000002'] } }
+      : { '5ea6e529': { base: true, kitInUse: true, kits: [], parts: [] } },
+  });
   const oc = (key: 'lucia' | 'jason', name: string) => ({
     key, name, problem: null, itemsProblem: null, free: 11 - USED[key].length, inUse: USED[key].length,
     outfits: OUTFITS[key].map((n, i) => ({

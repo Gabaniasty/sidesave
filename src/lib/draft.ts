@@ -40,7 +40,8 @@ export type Draft = {
   /** Ordinary ammo types a character doesn't carry yet, added at a full load (experimental). */
   missingAmmo?: Partial<Record<Who, boolean>>;
   consumables: Partial<Record<Who, boolean>>;
-  items: Record<string, { owner: Who; item: string; label: string }>;
+  /** Items to add. gun: for an attachment, camo, finish or kit, the owned gun it goes on. */
+  items: Record<string, { owner: Who; item: string; label: string; gun?: string }>;
   /** Saved outfits to copy in; `clear` lists the outfit slots (8 hex) emptied first, so an outfit picked for a slot in use replaces what's there. */
   outfits: Partial<Record<Who, { ids: string[]; labels: string[]; clear?: string[] }>>;
   /** unseen: a model never seen in a game-written garage (police, emergency, military ...); the engine takes it only with
@@ -118,7 +119,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   const cons = Object.fromEntries(Object.entries(d.consumables).filter(([, v]) => v).map(([k]) => [k, 'all']));
   if (Object.keys(cons).length) body.consumables = cons;
   if (d.fixVariants) body.fixVariants = true;
-  const items = Object.values(d.items).map(({ owner, item }) => ({ owner, item }));
+  const items = Object.values(d.items).map(({ owner, item, gun }) => (gun ? { owner, item, gun } : { owner, item }));
   if (items.length) body.items = { add: items };
   const outfits = Object.fromEntries(
     Object.entries(d.outfits)
@@ -192,14 +193,26 @@ export function lines(d: Draft): Line[] {
         remove: (x) => ({ ...x, outfits: { ...x.outfits, [w]: undefined } }) });
   }
   const itemCount: Partial<Record<Who, number>> = {};
-  for (const i of Object.values(d.items)) itemCount[i.owner] = (itemCount[i.owner] ?? 0) + 1;
+  const partCount: Partial<Record<Who, number>> = {};
+  for (const i of Object.values(d.items)) {
+    const c = i.gun ? partCount : itemCount;
+    c[i.owner] = (c[i.owner] ?? 0) + 1;
+  }
+  for (const w of WHO)
+    if (partCount[w])
+      out.push({
+        group: 'Weapons',
+        label: `${whoName(w)} · attachments and kits`,
+        value: `+${partCount[w]}`,
+        remove: (x) => ({ ...x, items: Object.fromEntries(Object.entries(x.items).filter(([, v]) => v.owner !== w || !v.gun)) }),
+      });
   for (const w of WHO)
     if (itemCount[w])
       out.push({
         group: 'Wardrobe',
         label: `${whoName(w)} · clothes and gear`,
         value: `+${itemCount[w]}`,
-        remove: (x) => ({ ...x, items: Object.fromEntries(Object.entries(x.items).filter(([, v]) => v.owner !== w)) }),
+        remove: (x) => ({ ...x, items: Object.fromEntries(Object.entries(x.items).filter(([, v]) => v.owner !== w || !!v.gun)) }),
       });
   if (d.fixVariants) out.push({ group: 'Weapons', label: 'Weapon variants', value: 'Make equippable', remove: (x) => ({ ...x, fixVariants: undefined }) });
   d.garageAdd.forEach((a) =>

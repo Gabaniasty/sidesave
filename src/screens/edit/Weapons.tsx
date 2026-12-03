@@ -7,6 +7,7 @@ import { whoName, WHO, type Who } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
 import { Loading, PickRow, Section, Unavailable, WhoSwitch, Why, type TabProps } from './common';
+import { GunParts, type GunCatalog, type GunInv } from './GunParts';
 
 type Gun = { id: string; name: string; label: string; kind: string; fromName?: string };
 type SlotDetail = {
@@ -18,7 +19,8 @@ type SlotDetail = {
 
 export function Weapons({ slot, draft, setDraft, art, safe }: TabProps) {
   const { data, error, loading } = useLoad<SlotDetail>('/api/slot' + q(slot.file));
-  const inv = useLoad<{ variantStates?: { count: number; owned?: number; problem: string | null } | null }>('/api/items' + q(slot.file));
+  const inv = useLoad<GunInv & { variantStates?: { count: number; owned?: number; problem: string | null } | null }>('/api/items' + q(slot.file));
+  const catalog = useLoad<GunCatalog>('/api/items/catalog');
   const [who, setWho] = useState<Who>('lucia');
   if (loading) return <Loading />;
   if (error || !data) return <Unavailable why={error} />;
@@ -46,6 +48,11 @@ export function Weapons({ slot, draft, setDraft, art, safe }: TabProps) {
       },
     }));
   const plainIds = (g?.offered ?? []).map((x) => x.id);
+  // A gun's name: the slot's lists first, then the catalogue's text.
+  const gunName = (id: string) =>
+    [...(g?.owned ?? []), ...all].find((x) => x.id === id)?.label ||
+    catalog.data?.items.find((i) => i.id === id)?.t ||
+    'Gun';
   const allPlain = plainIds.length > 0 && plainIds.every((id) => picked.has(id));
 
   const ammoLow = (data.ammo ?? []).filter((a) => a.value < (a.full ?? a.max));
@@ -172,6 +179,19 @@ export function Weapons({ slot, draft, setDraft, art, safe }: TabProps) {
           </>
         )}
       </Section>
+
+      {inv.data && catalog.data && !safe && (
+        <GunParts
+          who={who}
+          catalog={catalog.data}
+          inv={inv.data}
+          gunName={gunName}
+          draft={draft}
+          setDraft={setDraft}
+          safe={safe}
+        />
+      )}
+      {safe && <Why>Turn on Experimental features at the top to add attachments, camos and kits to the guns you own.</Why>}
     </div>
   );
 }

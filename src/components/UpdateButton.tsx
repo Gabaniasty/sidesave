@@ -12,6 +12,8 @@ declare global {
       checkForUpdates: () => void;
       /** Matches the window's minimise/maximise/close buttons to the theme. */
       setTheme?: (t: 'light' | 'dark') => void;
+      /** Light window-button symbols while the intro's dark artwork fills the window. */
+      setOverlay?: (s: 'light' | 'theme') => void;
     };
   }
 }

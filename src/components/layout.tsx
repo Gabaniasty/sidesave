@@ -107,7 +107,7 @@ export function Numbered({ items }: { items: ReactNode[] }) {
           initial={{ opacity: 0, x: -8 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.12 + i * 0.06, duration: 0.35 }}
-          className="flex gap-3.5 rounded-xl bg-surface px-4 py-3.5"
+          className="flex gap-3.5 rounded-xl frost border border-line px-4 py-3.5"
         >
           <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-tint/[0.08] font-mono text-[12px] text-foreground/80">
             {i + 1}

@@ -48,7 +48,7 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
   const live = !!ps5 && !offline;
 
   return (
-    <aside className={cn('flex h-full shrink-0 flex-col bg-chrome transition-[width] duration-300', narrow ? 'w-[76px]' : 'w-[248px]')} aria-label="Navigation">
+    <aside className={cn('flex h-full shrink-0 flex-col transition-[width] duration-300', narrow ? 'w-[76px]' : 'w-[248px]')} aria-label="Navigation">
       <Credits open={credits} onClose={() => setCredits(false)} />
       <Changelog open={log} onClose={() => setLog(false)} />
 

@@ -13,4 +13,6 @@ contextBridge.exposeInMainWorld('sidesave', {
   restartToUpdate: () => ipcRenderer.send('update:restart'),
   checkForUpdates: () => ipcRenderer.send('update:check'),
   setTheme: (t) => ipcRenderer.send('app:theme', t === 'dark' ? 'dark' : 'light'),
+  // 'light' while something dark fills the window (the intro), 'theme' to go back to the theme's symbols.
+  setOverlay: (s) => ipcRenderer.send('app:overlay', s === 'light' ? 'light' : 'theme'),
 });

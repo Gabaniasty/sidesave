@@ -30,11 +30,27 @@ function savedTheme() {
   }
   return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
 }
-// The window's own minimise / maximise / close buttons sit over the app's title bar, in its colours.
+// The window's ground in each theme (behind the page while it loads), and the window's own minimise / maximise /
+// close buttons, drawn by Windows over the app's top bar. Their background is see-through, so they sit on whatever
+// the app shows there (the bar, or the intro's full-window artwork); only the symbols follow the theme.
 const CHROME = {
-  dark: { color: '#121216', symbolColor: '#ececf2', height: 40 },
-  light: { color: '#eceef4', symbolColor: '#15161c', height: 40 },
+  dark: { color: '#121216', symbolColor: '#ececf2' },
+  light: { color: '#eceef4', symbolColor: '#15161c' },
 };
+const overlay = (symbols) => ({ color: '#00000000', symbolColor: CHROME[symbols].symbolColor, height: 44 });
+function setOverlay(symbols) {
+  if (!win || win.isDestroyed()) return;
+  try {
+    win.setTitleBarOverlay(overlay(symbols));
+  } catch {
+    /* no overlay on this system */
+  }
+}
+// The page asks for light symbols while something dark fills the whole window (the intro), whatever the theme.
+ipcMain.on('app:overlay', (_e, symbols) => {
+  if (symbols === 'light') setOverlay('dark');
+  else if (symbols === 'theme') setOverlay(savedTheme());
+});
 ipcMain.on('app:theme', (_e, t) => {
   if (t !== 'light' && t !== 'dark') return;
   try {
@@ -44,11 +60,7 @@ ipcMain.on('app:theme', (_e, t) => {
     /* not remembered for the splash */
   }
   if (win && !win.isDestroyed()) {
-    try {
-      win.setTitleBarOverlay(CHROME[t]);
-    } catch {
-      /* no overlay on this system */
-    }
+    setOverlay(t);
     win.setBackgroundColor(CHROME[t].color);
   }
 });
@@ -303,7 +315,7 @@ async function start() {
     backgroundColor: CHROME[theme].color,
     // Frameless: the app draws its own title bar; Windows keeps its real minimise / maximise / close buttons on top.
     titleBarStyle: 'hidden',
-    titleBarOverlay: CHROME[theme],
+    titleBarOverlay: overlay(theme),
     autoHideMenuBar: true,
     show: false,
     webPreferences: {

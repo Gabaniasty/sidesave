@@ -1,4 +1,4 @@
-import { Gauge, Sparkles } from 'lucide-react';
+import { FlaskConical, Gauge } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Spinner, Tag } from '../../components/ui';
 import { cn } from '../../lib/cn';
@@ -255,7 +255,7 @@ export function Completion({ slot, draft, setDraft, safe }: TabProps) {
 
       {safe && needExp.length > 0 && (
         <div className="flex gap-3 rounded-xl border border-warn/30 bg-warn-soft/40 p-4">
-          <Sparkles className="mt-0.5 size-4 shrink-0 text-warn" />
+          <FlaskConical className="mt-0.5 size-4 shrink-0 text-warn" />
           <span className="flex flex-col gap-1 text-[13.5px] leading-relaxed">
             <span className="font-medium">
               {needExp.length} more line{needExp.length === 1 ? '' : 's'} can be filled with Experimental features

@@ -1,4 +1,4 @@
-import { ArrowRight, ShieldCheck, Sparkles, Wifi } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { BlurText, Shine } from './fx';
@@ -10,22 +10,19 @@ const HOLD = 6500;
 
 const SCENES = [
   {
-    art: 'extra-vice-city-sign-1600.webp',
-    icon: Sparkles,
+    art: 'official/jl-rooftop-1920.webp',
     eyebrow: APP_NAME,
     title: 'Your story save, unlocked.',
     body: 'Money, cars, outfits, weapons, skills and 100% completion for GTA VI story mode on PS5.',
   },
   {
-    art: 'place-leonida-keys-1600.webp',
-    icon: ShieldCheck,
+    art: 'official/jl-beach-1920.webp',
     eyebrow: 'Safe by design',
     title: 'Your real save never changes.',
     body: 'You make a spare save in the game. Only that copy is edited, and every save is backed up on this PC first.',
   },
   {
-    art: 'place-port-gellhorn-1600.webp',
-    icon: Wifi,
+    art: 'official/jl-lock-and-load-1920.webp',
     eyebrow: 'How it works',
     title: 'No jailbreak. Just your home network.',
     body: 'This PC copies your saves over, you pick your changes, and the spare goes back to your PS5. Nothing is installed on the console.',
@@ -76,6 +73,12 @@ export function Intro() {
     return () => window.removeEventListener('keydown', on);
   }, [open, next, close]);
 
+  useEffect(() => {
+    if (!open) return;
+    window.sidesave?.setOverlay?.('light');
+    return () => window.sidesave?.setOverlay?.('theme');
+  }, [open]);
+
   const s = SCENES[i];
 
   return (
@@ -121,12 +124,17 @@ export function Intro() {
             <AnimatePresence mode="wait">
               <motion.div key={i} className="flex max-w-[880px] flex-col gap-6" exit={{ opacity: 0, y: -10, filter: 'blur(6px)', transition: { duration: 0.3 } }}>
                 <motion.span
-                  className="flex items-center gap-3 font-mono text-[12px] tracking-[0.18em] text-primary uppercase"
+                  className="flex items-center gap-3 text-[13px] font-semibold tracking-[0.14em] text-white/90 uppercase"
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.5 }}
                 >
-                  <s.icon className="size-4" />
+                  <motion.span
+                    className="h-[3px] rounded-full bg-primary shadow-[0_0_12px_var(--primary)]"
+                    initial={{ width: 0 }}
+                    animate={{ width: 28 }}
+                    transition={{ duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }}
+                  />
                   {s.eyebrow}
                 </motion.span>
                 <h1 className="text-[clamp(40px,6.4vw,96px)] leading-[0.95] font-semibold tracking-[-0.045em] text-white">

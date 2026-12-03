@@ -57,6 +57,11 @@
   --bad: #d23f3f;
   --bad-soft: rgb(210 63 63 / 0.09);
   --glow: rgb(106 76 255 / 0.4);
+  --frost: rgb(245 246 250 / 0.8);
+  --art-opacity: 0.4;
+  --art-glow: rgb(122 92 255 / 0.16);
+  --art-glow-2: rgb(122 92 255 / 0.1);
+  --chrome-glow: rgb(106 76 255 / 0.13);
   --glass-shadow: 0 1px 2px rgb(20 22 40 / 0.04);
   --panel-shadow: 0 1px 3px rgb(20 22 40 / 0.06), 0 12px 40px -20px rgb(20 22 40 / 0.18);
 }
@@ -99,6 +104,11 @@
   --bad: #f06a6a;
   --bad-soft: rgb(240 106 106 / 0.12);
   --glow: rgb(123 92 255 / 0.55);
+  --frost: rgb(34 34 43 / 0.62);
+  --art-opacity: 0.58;
+  --art-glow: rgb(123 92 255 / 0.22);
+  --art-glow-2: rgb(123 92 255 / 0.14);
+  --chrome-glow: rgb(123 92 255 / 0.2);
   --glass-shadow: none;
   --panel-shadow: 0 0 0 1px rgb(255 255 255 / 0.03);
 }
@@ -134,6 +144,7 @@
   --color-chrome: var(--chrome);
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-frost: var(--frost);
   --color-subtle: var(--subtle);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
@@ -208,11 +219,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A section inside a panel: a flat, slightly raised block (the old frosted panel, now solid). */
+/* A section inside the panel: frosted, so the artwork behind the panel shows through softly. */
 .glass {
-  background: var(--surface);
+  background: var(--frost);
   border: 1px solid var(--line);
   box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+.frost {
+  background: var(--frost);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+
+/* The artwork behind the content panel (PanelArt): fades out to the left and downwards into the panel. */
+.panel-art > img {
+  opacity: var(--art-opacity);
+}
+.panel-art {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 50%), linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.6) 45%, transparent 96%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 50%), linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.6) 45%, transparent 96%);
+  mask-composite: intersect;
 }
 
 /* Slow drift on the background still */

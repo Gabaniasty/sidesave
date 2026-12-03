@@ -83,7 +83,7 @@ export function Unavailable({ why }: { why?: string | null }) {
 
 export function Section({ title, note, action, children }: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mb-4 flex flex-col gap-3 rounded-2xl bg-surface px-5 pt-4 pb-2 last:mb-0">
+    <section className="mb-4 flex flex-col gap-3 rounded-2xl frost border border-line px-5 pt-4 pb-2 last:mb-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h3 className="text-[16px] font-medium">{title}</h3>

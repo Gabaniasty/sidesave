@@ -6,6 +6,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { Boot } from './components/Boot';
 import { AppSidebar, type NavItem } from './components/AppSidebar';
 import { Intro } from './components/Intro';
+import { PanelArt, type ArtKey } from './components/PanelArt';
 import { StepCtx } from './components/layout';
 import { TitleBar } from './components/TitleBar';
 import { UpdateNotice } from './components/UpdateNotice';
@@ -37,6 +38,20 @@ const STEP_OF: Partial<Record<Screen, StepId>> = {
   edit: 'edit',
   send: 'send',
   restore: 'send',
+};
+/** Which artwork sits behind the panel on each screen. */
+const ART_OF: Record<Screen, ArtKey> = {
+  welcome: 'home',
+  offline: 'home',
+  connect: 'setup',
+  signin: 'setup',
+  pair: 'setup',
+  copy: 'setup',
+  choose: 'choose',
+  edit: 'edit',
+  send: 'setup',
+  restore: 'setup',
+  done: 'done',
 };
 const ORDER: StepId[] = ['connect', 'signin', 'pair', 'copy', 'choose', 'edit', 'send'];
 
@@ -163,7 +178,12 @@ function Flow() {
   const editPage = EDIT_NAV.find((t) => t.id === editTab);
 
   return (
-    <div className="flex h-full bg-chrome">
+    <div className="relative isolate flex h-full bg-chrome">
+      {/* The window's own ground: a violet glow low on the left under the sidebar and one at the top right. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_420px_520px_at_0%_100%,var(--chrome-glow),transparent_70%),radial-gradient(ellipse_520px_200px_at_100%_0%,var(--chrome-glow),transparent_75%)]"
+      />
       <Boot ready={ready} />
       <Intro />
       <motion.div
@@ -201,11 +221,12 @@ function Flow() {
           }
         />
         <StepCtx.Provider value={{ n, label: HEAD[screen][1] }}>
-          <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-tl-[22px] border-t border-l border-line bg-panel shadow-[var(--panel-shadow)]">
+          <main className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden rounded-tl-[22px] border-t border-l border-line bg-panel shadow-[var(--panel-shadow)]">
+            <PanelArt art={ART_OF[screen]} />
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={screen}
-                className="flex min-h-0 flex-1 flex-col"
+                className="relative flex min-h-0 flex-1 flex-col"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}

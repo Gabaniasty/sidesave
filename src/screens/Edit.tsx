@@ -67,7 +67,7 @@ export function Edit({ slot, draft, setDraft, safe, tab, setTab, onBack, onNext 
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="mx-auto flex w-full max-w-[1180px] flex-col gap-5 px-6 py-6 sm:px-8"
+              className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-6 py-6 sm:px-8"
             >
               {!safe && (
                 <p className="flex items-start gap-2.5 rounded-xl bg-warn-soft px-4 py-3 text-[13.5px] leading-relaxed text-warn">

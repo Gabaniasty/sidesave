@@ -83,10 +83,10 @@ export function Unavailable({ why }: { why?: string | null }) {
 
 export function Section({ title, note, action, children }: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 border-t border-line pt-6 first:border-t-0 first:pt-0">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h3 className="text-[15px] font-medium">{title}</h3>
+    <section className="mb-4 flex flex-col gap-3 rounded-2xl bg-surface px-5 pt-4 pb-2 last:mb-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="text-[16px] font-medium">{title}</h3>
           {note && <p className="max-w-[60ch] text-[13px] leading-relaxed text-muted-foreground">{note}</p>}
         </div>
         {action}
@@ -175,7 +175,7 @@ export function PickRow({
   why?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-5 border-b border-line py-4 last:border-b-0">
+    <div className="flex items-center gap-5 border-b border-line py-3.5 last:border-b-0">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex flex-wrap items-center gap-2 text-[15px] font-medium">
           {title}

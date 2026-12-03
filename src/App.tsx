@@ -1,4 +1,4 @@
-import { Home, Pencil } from 'lucide-react';
+import { CircleCheck, Home, Pencil } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -171,9 +171,9 @@ function Flow() {
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <TitleBar
-          icon={editing ? (editPage?.icon ?? Pencil) : current ? STEP_META.find((m) => m.id === current)!.icon : Home}
-          section={editing ? 'Editor' : current ? 'Setup' : 'Home'}
-          page={editing ? editPage?.label : current ? HEAD[screen][0] : HEAD[screen][0]}
+          icon={editing ? (editPage?.icon ?? Pencil) : current ? STEP_META.find((m) => m.id === current)!.icon : screen === 'done' ? CircleCheck : Home}
+          section={editing ? 'Editor' : current ? 'Setup' : screen === 'done' ? 'Finished' : 'Home'}
+          page={editing ? editPage?.label : HEAD[screen][0]}
           right={
             editing ? (
               <ExperimentalSwitch on={!safe} onChange={(v) => setSafe(!v)} />

@@ -57,7 +57,7 @@ export function WhatsNew() {
   );
 }
 
-/** Every version and what it changed, newest first, with who makes it. Opened from the title bar. */
+/** Every version and what it changed, newest first, with who makes it. Opened from the sidebar. */
 export function Changelog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [version, setVersion] = useState<string | null>(null);
   useEffect(() => {

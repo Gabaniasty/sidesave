@@ -39,7 +39,7 @@ export function Money({ slot, draft, setDraft, safe }: TabProps) {
       />
     );
   return (
-    <Section title="Money" note="Type an amount, or use Max. Shorthand works: 250k, 1.5m.">
+    <Section title="Accounts" note="Type an amount, or use Max. Shorthand works: 250k, 1.5m.">
       {hidden.length > 0 && (
         <Why>
           {hidden.join(' and ')} {hidden.length === 1 ? 'is' : 'are'} hidden because {hidden.length === 1 ? 'it isn’t' : 'they aren’t'} tested on a PS5 yet. Turn on Experimental features at the top to change {hidden.length === 1 ? 'it' : 'them'}.
@@ -94,7 +94,7 @@ function Row({
     onEdit(v);
   };
   return (
-    <div className="grid gap-x-8 gap-y-3 border-b border-line py-5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <div className="grid gap-x-8 gap-y-3 border-b border-line py-4 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <div className="flex flex-col gap-1">
         <label htmlFor={`m-${item.inv}-${item.idx}`} className="flex items-center gap-2 text-[15px] font-medium">
           {NAME(item)}

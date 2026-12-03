@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.2.0",
+    "date": "2026-12-03",
+    "notes": [
+      "All-new look: dark graphite and violet, with a one-click light mode (the sun and moon button at the bottom left)",
+      "New name: GTA 6 Unlocks, made by JTA2K",
+      "A short intro the first time you open the app, and a home screen that checks your engine, PS5, sign-in, pairing and saves at a glance",
+      "The steps live in the sidebar; while editing, the sidebar switches to the editor's sections (Money, Garage, Wardrobe and the rest)",
+      "On big screens your picked changes stay in view beside the editor",
+      "Works from a small window up to full screen, with much less scrolling",
+      "The window has its own title bar that matches the theme"
+    ]
+  },
+  {
     "version": "0.1.20",
     "date": "2026-12-03",
     "notes": [

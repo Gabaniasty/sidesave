@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.2.1",
+    "date": "2026-12-03",
+    "notes": [
+      "No logo anywhere in the app any more: the GTA 6 Unlocks name is the header",
+      "Smoother start: the loading screen spells out the name, then glides away into the app instead of cutting over",
+      "The app slides in once it's ready, with the menu items following one by one",
+      "New window and taskbar icon"
+    ]
+  },
+  {
     "version": "0.2.0",
     "date": "2026-12-03",
     "notes": [

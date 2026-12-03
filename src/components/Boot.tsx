@@ -1,67 +1,92 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { APP_NAME } from './layout';
+import { AUTHOR } from './layout';
+
+const WORD = 'GTA 6 UNLOCKS';
 
 /**
- * The first moment after the window opens, until the save engine answers (or is found not to be running): the app's
- * icon and what's happening, so the window is never blank.
+ * Shown only while the save engine hasn't answered yet (in the desktop app that's normally already done behind the
+ * loading screen, so this is skipped). Same look as the desktop loading screen (electron/main.cjs, loadingPage), so
+ * one flows into the other: the name rising in letter by letter, a thin violet line sweeping under it, and what's
+ * happening. It only appears after a short moment, so a fast start never flashes it.
  */
 export function Boot({ ready }: { ready: boolean }) {
+  const [shown, setShown] = useState(false);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (ready) return;
-    const t = setTimeout(() => setSlow(true), 4000);
-    return () => clearTimeout(t);
+    const a = setTimeout(() => setShown(true), 250);
+    const b = setTimeout(() => setSlow(true), 4000);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
   }, [ready]);
 
   return (
     <AnimatePresence>
-      {!ready && (
+      {!ready && shown && (
         <motion.div
           key="boot"
-          className="fixed inset-0 z-50 grid place-items-center bg-background"
-          initial={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.45, ease: 'easeOut' } }}
+          className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-background"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.5, ease: [0.4, 0, 0.2, 1] } }}
           role="status"
           aria-live="polite"
         >
-          <div className="absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_40%,var(--glow),transparent_70%)]" aria-hidden="true" />
-          <div className="relative flex flex-col items-center gap-6">
-            <BootMark />
-            <div className="flex flex-col items-center gap-2">
-              <span className="font-heading text-[20px] font-semibold tracking-[-0.02em]">{APP_NAME}</span>
-              <span className="text-[13px] text-muted-foreground">{slow ? 'Still starting. The first start can take a few seconds.' : 'Starting the save engine…'}</span>
-            </div>
-            <span className="relative h-[2px] w-40 overflow-hidden rounded-full bg-tint/[0.08]" aria-hidden="true">
-              <span className="boot-sweep absolute inset-y-0 w-1/3 rounded-full bg-primary" />
-            </span>
-          </div>
+          <Orbs />
+          <motion.div className="relative flex flex-col items-center gap-7" exit={{ y: -10, filter: 'blur(6px)', opacity: 0, transition: { duration: 0.4 } }}>
+            <h1 className="flex font-display text-[30px] leading-none font-extrabold" aria-label="GTA 6 Unlocks">
+              {[...WORD].map((c, i) => (
+                <motion.span
+                  key={i}
+                  aria-hidden="true"
+                  className={c === '6' ? 'text-primary' : undefined}
+                  initial={{ opacity: 0, y: 10, filter: 'blur(6px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  transition={{ delay: 0.05 + i * 0.035, duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }}
+                >
+                  {c === ' ' ? ' ' : c}
+                </motion.span>
+              ))}
+            </h1>
+            <motion.span
+              className="relative h-[3px] w-[220px] overflow-hidden rounded-full bg-tint/[0.08]"
+              initial={{ opacity: 0, scaleX: 0.6 }}
+              animate={{ opacity: 1, scaleX: 1 }}
+              transition={{ delay: 0.5, duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }}
+              aria-hidden="true"
+            >
+              <span className="boot-sweep absolute inset-y-0 w-[38%] rounded-full bg-[linear-gradient(90deg,transparent,var(--primary),transparent)] shadow-[0_0_14px_var(--primary)]" />
+            </motion.span>
+            <motion.span className="h-5 text-[13px] text-muted-foreground" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }}>
+              {slow ? 'Still starting. The first start after an update takes longest.' : 'Starting the save engine…'}
+            </motion.span>
+          </motion.div>
+          <motion.small className="absolute bottom-6 text-[11.5px] text-muted-foreground/70" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }}>
+            Edits a spare copy of your GTA VI story save · by {AUTHOR}
+          </motion.small>
         </motion.div>
       )}
     </AnimatePresence>
   );
 }
 
-/** The app's icon, rising in with a soft coral glow behind it. */
-export function BootMark({ size = 64 }: { size?: number }) {
+/** Two soft violet glows drifting slowly behind the loader. */
+function Orbs() {
   return (
-    <span className="relative grid place-items-center" style={{ width: size, height: size }}>
-      <motion.span
-        className="absolute inset-[-30%] rounded-full bg-primary/25 blur-2xl"
-        initial={{ opacity: 0, scale: 0.6 }}
-        animate={{ opacity: [0, 0.9, 0.5], scale: 1 }}
-        transition={{ duration: 1.4, ease: 'easeOut' }}
-        aria-hidden="true"
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <motion.div
+        className="absolute -top-[30vmax] -left-[25vmax] size-[70vmax] rounded-full bg-[radial-gradient(circle,var(--glow),transparent_62%)] opacity-40 blur-[10px]"
+        animate={{ x: ['0vmax', '6vmax'], y: ['0vmax', '4vmax'], scale: [1, 1.12] }}
+        transition={{ duration: 9, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' }}
       />
-      <motion.img
-        src="icon.png"
-        alt=""
-        draggable={false}
-        className="relative size-full rounded-[18px] shadow-[0_20px_50px_-20px_rgb(0_0_0/0.9)] ring-1 ring-tint/10"
-        initial={{ opacity: 0, y: 8, scale: 0.92 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1] }}
+      <motion.div
+        className="absolute -right-[30vmax] -bottom-[35vmax] size-[70vmax] rounded-full bg-[radial-gradient(circle,var(--glow),transparent_62%)] opacity-30 blur-[10px]"
+        animate={{ x: ['0vmax', '-5vmax'], y: ['0vmax', '-4vmax'], scale: [1.1, 1] }}
+        transition={{ duration: 11, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' }}
       />
-    </span>
+    </div>
   );
 }

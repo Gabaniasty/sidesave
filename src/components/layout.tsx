@@ -7,9 +7,14 @@ import { Button } from './ui';
 export const APP_NAME = 'GTA 6 Unlocks';
 export const AUTHOR = 'JTA2K';
 
-/** The app's own icon (build-resources/icon.png, copied to public/icon.png): your save and the copy beside it. */
-export function Mark({ className }: { className?: string }) {
-  return <img src="icon.png" alt="" draggable={false} className={cn('size-[24px] rounded-[7px] ring-1 ring-tint/10', className)} />;
+/** The app's name as its only mark: wide, heavy capitals, "6" in the accent. `short` is for the icons-only sidebar. */
+export function Wordmark({ short, className }: { short?: boolean; className?: string }) {
+  return (
+    <span className={cn('font-display leading-none font-extrabold tracking-[-0.01em] whitespace-nowrap uppercase', className)}>
+      GTA <span className="text-primary">6</span>
+      {!short && ' Unlocks'}
+    </span>
+  );
 }
 
 /** Which step the screen on show is, so every Step frame can number itself (set by App). */

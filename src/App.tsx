@@ -143,6 +143,7 @@ function Flow() {
     setScreen(id);
   };
   const n = current ? ORDER.indexOf(current) + 1 : undefined;
+  const ready = !!state || offline;
   const editing = screen === 'edit' && !!slot;
   const [editTab, setEditTab] = useState('overview');
 
@@ -161,15 +162,27 @@ function Flow() {
 
   return (
     <div className="flex h-full bg-chrome">
-      <Boot ready={!!state || offline} />
+      <Boot ready={ready} />
       <Intro />
+      <motion.div
+        className="flex h-full shrink-0"
+        initial={{ opacity: 0, x: -20 }}
+        animate={ready ? { opacity: 1, x: 0 } : undefined}
+        transition={{ duration: 0.55, ease: [0.2, 0.7, 0.2, 1] }}
+      >
       <AppSidebar
         title={editing ? 'Editor' : 'Steps'}
         items={navItems}
         active={editing ? editTab : current}
         onPick={(id) => (editing ? setEditTab(id) : go(id as StepId))}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
+      </motion.div>
+      <motion.div
+        className="flex min-w-0 flex-1 flex-col"
+        initial={{ opacity: 0, y: 16 }}
+        animate={ready ? { opacity: 1, y: 0 } : undefined}
+        transition={{ duration: 0.6, delay: 0.08, ease: [0.2, 0.7, 0.2, 1] }}
+      >
         <TitleBar
           icon={editing ? (editPage?.icon ?? Pencil) : current ? STEP_META.find((m) => m.id === current)!.icon : screen === 'done' ? CircleCheck : Home}
           section={editing ? 'Editor' : current ? 'Setup' : screen === 'done' ? 'Finished' : 'Home'}
@@ -201,7 +214,7 @@ function Flow() {
             </AnimatePresence>
           </main>
         </StepCtx.Provider>
-      </div>
+      </motion.div>
     </div>
   );
 

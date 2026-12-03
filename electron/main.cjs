@@ -167,48 +167,66 @@ async function waitReady(port, token, ms) {
   return false;
 }
 
-// The app's icon (electron/icon.png, a copy of build-resources/icon.png) as a data URL for the loading screen.
-let ICON = '';
+// The app's display face (Unbounded, SIL OFL 1.1, electron/unbounded.woff2), so the loading screen's name is set
+// exactly like the app's own. Read once into a data URL: the screen is a data: page and can't load files.
+let FONT = '';
 try {
-  ICON = `data:image/png;base64,${fs.readFileSync(path.join(__dirname, 'icon.png')).toString('base64')}`;
+  FONT = `data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'unbounded.woff2')).toString('base64')}`;
 } catch {
-  /* no icon: the screen shows the name and status without it */
+  /* no font file: the name falls back to Segoe UI */
 }
 
-// The window's first screen while the engine starts: a short cinematic reveal (the icon, the name letter by letter, a
-// light sweeping the progress line) and what is happening right now (setLoading() below updates the line). In the
-// theme the player picked. The whole screen drags the window, since it has no frame.
+// The window's first screen while the engine starts, in the theme the player picked: the name rising in letter by
+// letter, a violet light sweeping a thin line under it, and what is happening right now (setLoading() updates the
+// line). It looks the same as the app's own boot screen (src/components/Boot.tsx), and leaveLoading() plays its exit
+// before the app is loaded, so the hand-over is one smooth movement. The whole screen drags the window.
 function loadingPage(theme) {
   const d = theme === 'dark';
   const [bg, fg, mute, glow, track] = d
-    ? ['#121216', '#ececf2', '#8b8b99', 'rgba(123,92,255,.2)', 'rgba(255,255,255,.07)']
-    : ['#eceef4', '#15161c', '#6a6c7a', 'rgba(106,76,255,.14)', 'rgba(20,22,40,.08)'];
+    ? ['#121216', '#ececf2', '#8b8b99', 'rgba(123,92,255,.22)', 'rgba(255,255,255,.08)']
+    : ['#eceef4', '#15161c', '#6a6c7a', 'rgba(106,76,255,.16)', 'rgba(20,22,40,.08)'];
   const accent = d ? '#7b5cff' : '#6a4cff';
-  const letters = [...APP_NAME].map((c, i) => `<span style="animation-delay:${0.35 + i * 0.035}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+  const letters = [...'GTA 6 UNLOCKS']
+    .map((c, i) => `<span${c === '6' ? ' class="six"' : ''} style="animation-delay:${0.15 + i * 0.035}s">${c === ' ' ? '&nbsp;' : c}</span>`)
+    .join('');
   return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html><head><meta charset="utf-8"><title>${APP_NAME}</title>
 <style>
+${FONT ? `@font-face{font-family:Unbounded;src:url(${FONT}) format("woff2");font-weight:200 900;font-display:block}` : ''}
 html,body{height:100%;margin:0}
-body{display:grid;place-items:center;background:${bg};color:${fg};font:14px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-app-region:drag}
-.orb{position:fixed;width:70vmax;height:70vmax;border-radius:50%;background:radial-gradient(circle,${glow},transparent 62%);filter:blur(10px);animation:float 9s ease-in-out infinite alternate}
-.orb.a{left:-25vmax;top:-30vmax}.orb.b{right:-30vmax;bottom:-35vmax;animation-duration:11s;animation-direction:alternate-reverse}
-main{position:relative;display:flex;flex-direction:column;align-items:center;gap:20px}
-img{width:76px;height:76px;border-radius:22px;box-shadow:0 0 0 1px ${track},0 26px 60px -24px ${d ? '#000' : 'rgba(40,30,20,.45)'};opacity:0;transform:translateY(10px) scale(.86);filter:blur(6px);animation:rise .9s cubic-bezier(.2,.7,.2,1) forwards}
-h1{margin:0;font:900 24px "Segoe UI Variable Display","Segoe UI Black","Segoe UI",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;display:flex}
-h1 span{opacity:0;transform:translateY(8px);filter:blur(5px);animation:letter .6s cubic-bezier(.2,.7,.2,1) forwards}
-#status{color:${mute};font-size:13px;min-height:18px;text-align:center;max-width:360px;line-height:1.45;opacity:0;animation:fade .6s .9s forwards}
-.bar{position:relative;width:200px;height:3px;border-radius:3px;background:${track};overflow:hidden;opacity:0;animation:fade .6s .8s forwards}
-.bar i{position:absolute;top:0;bottom:0;width:38%;border-radius:3px;background:linear-gradient(90deg,transparent,${accent},transparent);box-shadow:0 0 14px ${accent};animation:sweep 1.4s cubic-bezier(.6,0,.3,1) infinite}
-small{position:fixed;bottom:20px;color:${mute};opacity:.7;font-size:11.5px;letter-spacing:.02em}
-@keyframes rise{to{opacity:1;transform:none;filter:none}}
+body{display:grid;place-items:center;background:${bg};color:${fg};font:13px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-app-region:drag}
+.orb{position:fixed;width:70vmax;height:70vmax;border-radius:50%;background:radial-gradient(circle,${glow},transparent 62%);filter:blur(10px);animation:float 9s ease-in-out infinite alternate;transition:opacity .5s ease}
+.orb.a{left:-25vmax;top:-30vmax}.orb.b{right:-30vmax;bottom:-35vmax;animation-duration:11s;animation-direction:alternate-reverse;opacity:.75}
+main{position:relative;display:flex;flex-direction:column;align-items:center;gap:28px;transition:opacity .4s ease,transform .4s ease,filter .4s ease}
+h1{margin:0;font:800 30px/1 Unbounded,"Segoe UI Black","Segoe UI",sans-serif;display:flex}
+h1 span{opacity:0;transform:translateY(10px);filter:blur(6px);animation:letter .6s cubic-bezier(.2,.7,.2,1) forwards}
+h1 .six{color:${accent}}
+.bar{position:relative;width:220px;height:3px;border-radius:3px;background:${track};overflow:hidden;opacity:0;transform:scaleX(.6);animation:grow .6s .5s cubic-bezier(.2,.7,.2,1) forwards}
+.bar i{position:absolute;top:0;bottom:0;width:38%;border-radius:3px;background:linear-gradient(90deg,transparent,${accent},transparent);box-shadow:0 0 14px ${accent};animation:sweep 1.3s cubic-bezier(.6,0,.3,1) infinite}
+.bar b{position:absolute;inset:0;width:0;border-radius:3px;background:${accent};box-shadow:0 0 14px ${accent};transition:width .35s cubic-bezier(.4,0,.2,1)}
+#status{color:${mute};min-height:20px;text-align:center;max-width:380px;line-height:1.5;opacity:0;animation:fade .6s .7s forwards}
+small{position:fixed;bottom:24px;color:${mute};opacity:0;font-size:11.5px;animation:fade .6s .9s forwards;transition:opacity .3s}
+body.out main{opacity:0;transform:translateY(-10px);filter:blur(6px)}
+body.out .bar b{width:100%}
+body.out small{opacity:0!important}
+body.out .orb{opacity:0!important}
 @keyframes letter{to{opacity:1;transform:none;filter:none}}
-@keyframes fade{to{opacity:1}}
+@keyframes grow{to{opacity:1;transform:none}}
+@keyframes fade{to{opacity:.85}}
 @keyframes sweep{from{left:-40%}to{left:100%}}
 @keyframes float{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(6vmax,4vmax,0) scale(1.12)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}}
 </style></head><body><div class="orb a"></div><div class="orb b"></div><main>
-${ICON ? `<img src="${ICON}" alt="">` : ''}
-<h1 aria-label="${APP_NAME}">${letters}</h1><div class="bar"><i></i></div><div id="status" role="status">Opening…</div>
+<h1 aria-label="${APP_NAME}">${letters}</h1><div class="bar"><i></i><b></b></div><div id="status" role="status">Opening…</div>
 </main><small>Edits a spare copy of your GTA VI story save · by JTA2K</small></body></html>`)}`;
+}
+
+/** Plays the loading screen's exit (the line fills, the name lifts away) and waits for it, before the app loads. */
+async function leaveLoading() {
+  if (!win || win.isDestroyed() || !win.webContents.getURL().startsWith('data:')) return;
+  await win.webContents
+    .executeJavaScript(`(() => { const b = document.querySelector('.bar b'); if (b) b.style.width = '100%'; setTimeout(() => document.body.classList.add('out'), 300); })()`)
+    .catch(() => {});
+  await new Promise((r) => setTimeout(r, 720));
 }
 
 /** Change the loading screen's line (the phase that's starting). Ignored once the app itself has loaded. */
@@ -302,7 +320,8 @@ async function start() {
     }
   });
 
-  setLoading(`Engine ready. Opening ${APP_NAME}…`);
+  setLoading('Ready');
+  await leaveLoading();
   // ?sg_token sets the session cookie, then the engine redirects to the app.
   await win.loadURL(`${origin}/?sg_token=${token}`);
 }

@@ -2,7 +2,7 @@ import { ArrowRight, ShieldCheck, Sparkles, Wifi } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { BlurText, Shine } from './fx';
-import { APP_NAME, AUTHOR, Mark } from './layout';
+import { APP_NAME, AUTHOR, Wordmark } from './layout';
 import { Button } from './ui';
 
 const KEY = 'gta6u-intro-v1';
@@ -113,9 +113,8 @@ export function Intro() {
           <div className="absolute inset-0 bg-[radial-gradient(70%_60%_at_0%_100%,rgb(123_92_255/0.28),transparent_70%)]" />
 
           {/* The top strip drags the window; Windows' own buttons sit at its right end. */}
-          <div className="drag absolute inset-x-0 top-0 flex h-12 items-center gap-2.5 px-5">
-            <Mark className="size-[22px] rounded-[7px]" />
-            <span className="font-heading text-[14px] font-semibold">{APP_NAME}</span>
+          <div className="drag absolute inset-x-0 top-0 flex h-14 items-center px-6 sm:px-14 lg:px-20">
+            <Wordmark className="text-[15px] text-white" />
           </div>
 
           <div className="relative flex h-full flex-col justify-end px-6 pt-16 pb-8 sm:px-14 sm:pb-12 lg:px-20 lg:pb-16">

@@ -7,7 +7,7 @@ import { useEngine } from '../lib/engine';
 import { isDemo } from '../lib/sg';
 import { useTheme } from '../lib/theme';
 import { Credits } from './Credits';
-import { AUTHOR, Mark } from './layout';
+import { AUTHOR, Wordmark } from './layout';
 import { UpdateButton } from './UpdateButton';
 import { Changelog } from './WhatsNew';
 
@@ -52,12 +52,13 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
       <Credits open={credits} onClose={() => setCredits(false)} />
       <Changelog open={log} onClose={() => setLog(false)} />
 
-      <div className={cn('drag flex h-[68px] shrink-0 items-center gap-3', narrow ? 'justify-center' : 'px-6')}>
-        <Mark className="size-8 rounded-[10px]" />
-        {!narrow && (
+      <div className={cn('drag flex h-[68px] shrink-0 items-center', narrow ? 'justify-center' : 'px-[26px]')}>
+        {narrow ? (
+          <Wordmark short className="text-[14px]" />
+        ) : (
           <span className="flex min-w-0 flex-col leading-none">
-            <span className="font-display text-[14.5px] font-extrabold tracking-[-0.01em] uppercase">GTA 6 Unlocks</span>
-            <span className="mt-1.5 text-[11px] text-muted-foreground">
+            <Wordmark className="text-[17px]" />
+            <span className="mt-2 text-[11.5px] text-muted-foreground">
               by {AUTHOR}
               {isDemo() && <span className="ml-1.5 rounded border border-dashed border-line-strong px-1 font-mono text-[10px]">demo</span>}
             </span>
@@ -68,11 +69,17 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pt-4" aria-label={title}>
         {!narrow && <span className="mb-2 block px-3 text-[11px] font-medium tracking-[0.12em] text-muted-foreground/80 uppercase">{title}</span>}
         <ul className="flex flex-col gap-1">
-          {items.map((it) => {
+          {items.map((it, i) => {
             const on = it.id === active;
             const Icon = it.icon;
             return (
-              <li key={it.id} className="relative">
+              <motion.li
+                key={it.id}
+                className="relative"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.1 + i * 0.035, duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}
+              >
                 {on && (
                   <motion.span
                     layoutId="nav-edge"
@@ -104,7 +111,7 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
                     <Mark2 item={it} narrow={narrow} />
                   </button>
                 </Tip>
-              </li>
+              </motion.li>
             );
           })}
         </ul>

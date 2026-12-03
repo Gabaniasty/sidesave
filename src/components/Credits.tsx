@@ -16,7 +16,7 @@ const PEOPLE: [string, string, string][] = [
   ['Research saves', 'slaysohard', 'The "mega" and "100%" saves much of the garage and outfit data comes from.'],
 ];
 
-const LIBS = 'React (MIT), Radix UI (MIT), Tailwind CSS (MIT), Lucide icons (ISC), Motion (MIT), Geist, Geist Mono and Bricolage Grotesque fonts (SIL OFL 1.1), Electron (MIT).';
+const LIBS = 'React (MIT), Radix UI (MIT), Tailwind CSS (MIT), Lucide icons (ISC), Motion (MIT), Outfit, Unbounded, Geist and Geist Mono fonts (SIL OFL 1.1), Electron (MIT).';
 
 export function Credits({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);

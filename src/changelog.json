@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.2.4",
+    "date": "2026-12-03",
+    "notes": [
+      "Teleport now has Rockstar's official Leonida map built in. Line it up once by clicking where two of your spots are, and every spot shows as a pin you can click",
+      "You can still load your own map image instead, and switch back to the Leonida map any time"
+    ]
+  },
+  {
     "version": "0.2.3",
     "date": "2026-12-03",
     "notes": [

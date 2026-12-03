@@ -21,16 +21,14 @@ import { CopySaves } from './screens/CopySaves';
 import { Done } from './screens/Done';
 import { EDIT_NAV, Edit, ExperimentalSwitch, groupCount } from './screens/Edit';
 import { Offline } from './screens/Offline';
-import { OpenFile } from './screens/OpenFile';
 import { Pair } from './screens/Pair';
-import { SaveFile } from './screens/SaveFile';
 import { Send } from './screens/Send';
 import { SignIn } from './screens/SignIn';
 import { Welcome } from './screens/Welcome';
 
 const DRAFTS_KEY = 'sidesave-drafts-v1';
 
-type Screen = 'welcome' | 'open' | 'offline' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'done';
+type Screen = 'welcome' | 'offline' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'done';
 const STEP_OF: Partial<Record<Screen, StepId>> = {
   connect: 'connect',
   signin: 'signin',
@@ -44,7 +42,6 @@ const STEP_OF: Partial<Record<Screen, StepId>> = {
 /** Which artwork sits behind the panel on each screen. */
 const ART_OF: Record<Screen, ArtKey> = {
   welcome: 'home',
-  open: 'choose',
   offline: 'home',
   connect: 'setup',
   signin: 'setup',
@@ -61,7 +58,6 @@ const ORDER: StepId[] = ['connect', 'signin', 'pair', 'copy', 'choose', 'edit', 
 /** The header's title and a few words of context for each screen. */
 const HEAD: Record<Screen, [string, string]> = {
   welcome: ['Welcome', 'Edit a spare copy of your GTA VI story save'],
-  open: ['Open a file', 'A save on this computer, no PS5 needed'],
   offline: ['Start the engine', 'The part that talks to your PS5'],
   connect: ['Connect', 'Find your PS5 on this network'],
   signin: ['Sign in', 'GarlicSaves unlocks the copy for editing'],
@@ -115,7 +111,6 @@ function Flow() {
   /** The first step that isn't done yet. */
   const resume = useCallback(() => {
     if (offline && !isDemo()) return setScreen('offline');
-    if (state?.localEdit) return setScreen('edit');
     if (!state?.console) return setScreen('connect');
     if (state.garlic && !state.garlic.signedIn) return setScreen('signin');
     if (!state.paired) return setScreen('pair');
@@ -152,17 +147,11 @@ function Flow() {
     }
   }, [selectionId, file, drafts]);
 
-  // A save file opened on its own from this computer holds the only slot: edit that one.
-  const localFile = state?.localEdit ? (state.slots[0]?.file ?? null) : null;
-  useEffect(() => {
-    if (localFile && file !== localFile) setFile(localFile);
-  }, [localFile, file]);
-
   const slot = state?.slots.find((s) => s.file === file) ?? null;
   const draft = (file && drafts[file]) || emptyDraft();
   const setDraft = useCallback((fn: (d: Draft) => Draft) => file && setDrafts((all) => ({ ...all, [file]: fn(all[file] ?? emptyDraft()) })), [file]);
 
-  const current = state?.localEdit && screen === 'send' ? null : (STEP_OF[screen] ?? null);
+  const current = STEP_OF[screen] ?? null;
   const changes = slot ? lines(draft).length : 0;
   const steps = useMemo(() => stepInfo(state, slot, changes, offline && !isDemo()), [state, slot, changes, offline]);
   const locked = state?.job?.status === 'running';
@@ -255,8 +244,7 @@ function Flow() {
   function screens() {
     return (
       <>
-        {screen === 'welcome' && <Welcome onStart={resume} onOpenFile={() => setScreen(state?.localEdit ? 'edit' : 'open')} />}
-        {screen === 'open' && <OpenFile onBack={() => setScreen('welcome')} onOpened={() => setScreen('edit')} />}
+        {screen === 'welcome' && <Welcome onStart={resume} />}
         {screen === 'offline' && (
           <Offline
             onBack={() => setScreen('welcome')}
@@ -279,26 +267,11 @@ function Flow() {
             safe={safe}
             tab={editTab}
             setTab={setEditTab}
-            onBack={() => setScreen(state?.localEdit ? 'welcome' : 'choose')}
+            onBack={() => setScreen('choose')}
             onNext={() => setScreen('send')}
           />
         )}
-        {screen === 'send' && slot && state?.localEdit && (
-          <SaveFile
-            slot={slot}
-            draft={draft}
-            onBack={() => setScreen('edit')}
-            onFix={(fn) => {
-              setDraft(fn);
-              setScreen('edit');
-            }}
-            onClosed={() => {
-              setFile(null);
-              setScreen('welcome');
-            }}
-          />
-        )}
-        {(screen === 'send' || screen === 'restore') && slot && !state?.localEdit && (
+        {(screen === 'send' || screen === 'restore') && slot && (
           <Send
             key={screen}
             mode={screen === 'send' ? 'edits' : 'restore'}

@@ -32,19 +32,9 @@ const S: SgState = {
   version: 'demo',
   garlic: { signedIn: false, signin: { status: 'idle', code: null, link: null, expiresIn: null, error: null } },
   backupReady: true,
-  encryptedCrypto: true,
 };
 
 let jobId = 0;
-let beforeLocal: Pick<SgState, 'slots' | 'hasSession' | 'selectionId' | 'readyToUpload'> | null = null;
-function openLocal(inner: string) {
-  beforeLocal ??= { slots: S.slots, hasSession: S.hasSession, selectionId: S.selectionId, readyToUpload: S.readyToUpload };
-  const file = inner === 'memory.dat' ? 'sdimg_sce_sdmemory' : 'sdimg_SAVEDATA' + inner;
-  S.slots = [{ ...clone(SLOTS[2]), file, subtitle: 'Story mission 9', savedAt: null }];
-  S.localEdit = true;
-  S.selectionId = 'demo-local';
-  S.readyToUpload = false;
-}
 function runJob(kind: string, steps: [string, number, boolean?][], onDone?: () => void) {
   const job: Job = { id: ++jobId, kind, status: 'running', stage: steps[0][0], progress: null };
   S.job = job;
@@ -118,45 +108,15 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return clone(S);
     case '/api/patch': {
       const slot = S.slots.find((s) => s.file === body.slot);
-      const steps: [string, number][] = S.localEdit ? [['patching', 1200], ['local_saved', 200]] : [['patching', 1200], ['encrypting', 1500], ['importing', 600], ['ready_to_upload', 200]];
-      runJob('patch', steps, () => {
+      runJob('patch', [['patching', 1200], ['encrypting', 1500], ['importing', 600], ['ready_to_upload', 200]], () => {
         if (slot) {
           slot.modified = true;
           slot.changes = summarise(body);
         }
-        if (!S.localEdit) S.readyToUpload = true;
+        S.readyToUpload = true;
       });
       return clone(S);
     }
-    // A save file opened on its own from this computer (docs/API.md, "Saves on this computer" and "Encrypted PS5 saves").
-    case '/api/local-open':
-      openLocal(body.name);
-      return clone(S);
-    case '/api/local-enc/inspect':
-      return { id: 'demo-upload', fileName: body.name, created: Date.now() / 1000, saves: [
-        { name: 'sdimg_SAVEDATASARC0001', inner: 'SARC0001', size: 8_388_608, autosave: false },
-        { name: 'sdimg_SAVEDATASARC0004', inner: 'SARC0004', size: 8_388_608, autosave: false },
-      ] };
-    case '/api/local-enc/open':
-      runJob('enc-open', [['enc_decrypting', 1800], ['enc_checking', 700], ['enc_opened', 200]], () => {
-        openLocal(body.name.replace(/^sdimg_SAVEDATA/, ''));
-        S.encrypted = { name: body.name, inner: body.name.replace(/^sdimg_SAVEDATA/, ''), size: 8_388_608, account: '0000000000000000', export: null };
-      });
-      return clone(S);
-    case '/api/local-enc/export':
-      runJob('enc-export', [['enc_preparing', 600], ['encrypting', 1500], ['enc_checking', 500], ['enc_exported', 200]], () => {
-        if (S.encrypted) S.encrypted.export = { name: S.encrypted.name, size: S.encrypted.size, upToDate: true };
-      });
-      return clone(S);
-    case '/api/local-close':
-      if (beforeLocal) Object.assign(S, beforeLocal);
-      beforeLocal = null;
-      S.localEdit = false;
-      S.encrypted = null;
-      S.job = null;
-      return clone(S);
-    case '/api/local-library':
-      return { files: [] };
     case '/api/upload':
       runJob('upload', [['preparing', 900], ['waiting_console', 3500], ['console_connected', 800], ['transferring', 2000, true], ['uploaded', 200]], () => (S.readyToUpload = false));
       return clone(S);

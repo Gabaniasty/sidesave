@@ -1,4 +1,4 @@
-import { ArrowRight, Cpu, Download, FileUp, Gamepad2, Link2, Lock, LogIn, Wifi, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Cpu, Download, Gamepad2, Link2, Lock, LogIn, Wifi, type LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { BlurText, Shine } from '../components/fx';
@@ -18,7 +18,7 @@ const NEEDS = [
  * The home screen, like a loader's: the pitch on the left, and on the right a live check of everything the app
  * needs, read from the engine (engine, PS5, GarlicSaves, pairing, copied saves). The button picks up where you left off.
  */
-export function Welcome({ onStart, onOpenFile }: { onStart: () => void; onOpenFile: () => void }) {
+export function Welcome({ onStart }: { onStart: () => void }) {
   const { state, offline } = useEngine();
   const g = state?.garlic;
   const rows: Row[] = [
@@ -67,10 +67,6 @@ export function Welcome({ onStart, onOpenFile }: { onStart: () => void; onOpenFi
               <Shine every={5} />
               {started ? 'Continue' : 'Get started'}
               <ArrowRight className="size-4" />
-            </Button>
-            <Button size="lg" variant="secondary" onClick={onOpenFile} disabled={!state && !offline}>
-              <FileUp className="size-4" />
-              {state?.localEdit ? 'Back to your file' : 'Open a save file'}
             </Button>
             {started && <span className="text-[13px] text-muted-foreground">Picks up at the first step that isn't done.</span>}
           </motion.div>

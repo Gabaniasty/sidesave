@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.2.5",
+    "date": "2026-12-03",
+    "notes": [
+      "Teleport has 106 ready places (banks, stores, houses) shown exactly on the Leonida map: click a dot or pick from the list, no coordinates needed",
+      "Updated save engine: 8 consumables, 1,466 clothing items, Lucia's outfits and higher item limits",
+      "Body armour: give the vest full armour, put it on, or remove it so you can buy a new one",
+      "Weapons: make weapon variants you own show in the locker",
+      "Garage: remove a car, add turbo, transmission and nitrous, clear the red tag, and add cars with the police look (experimental)"
+    ]
+  },
+  {
     "version": "0.2.4",
     "date": "2026-12-03",
     "notes": [

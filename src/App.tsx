@@ -1,22 +1,23 @@
+import { Home, Pencil } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
 import { Boot } from './components/Boot';
+import { AppSidebar, type NavItem } from './components/AppSidebar';
 import { Intro } from './components/Intro';
-import { Scene, StepCtx } from './components/layout';
-import { StatusBar } from './components/StatusBar';
+import { StepCtx } from './components/layout';
 import { TitleBar } from './components/TitleBar';
 import { WhatsNew } from './components/WhatsNew';
 import { emptyDraft, lines, type Draft } from './lib/draft';
 import { EngineProvider, useEngine } from './lib/engine';
 import { enterDemo, isDemo, missionName, slotTitle } from './lib/sg';
-import { stepInfo, type StepId } from './lib/steps';
+import { STEP_META, stepInfo, type StepId } from './lib/steps';
 import { ChooseSave } from './screens/ChooseSave';
 import { Connect } from './screens/Connect';
 import { CopySaves } from './screens/CopySaves';
 import { Done } from './screens/Done';
-import { Edit } from './screens/Edit';
+import { EDIT_NAV, Edit, ExperimentalSwitch, groupCount } from './screens/Edit';
 import { Offline } from './screens/Offline';
 import { Pair } from './screens/Pair';
 import { Send } from './screens/Send';
@@ -51,21 +52,6 @@ const HEAD: Record<Screen, [string, string]> = {
   send: ['Send', 'Back to your PS5'],
   restore: ['Restore', 'Put your original saves back'],
   done: ['Done', 'Load it from the game’s menu'],
-};
-
-/** The still from the game behind each step (public/art, from the engine; (c) Rockstar Games). */
-const SCENE: Record<Screen, string> = {
-  welcome: 'extra-vice-city-sign-1600.webp',
-  offline: 'texture-night-city-1600.webp',
-  connect: 'place-leonida-keys-1600.webp',
-  signin: 'place-mount-kalaga-1600.webp',
-  pair: 'texture-sunset-palms-1600.webp',
-  copy: 'extra-vice-city-sign-1600.webp',
-  choose: 'place-port-gellhorn-1600.webp',
-  edit: 'texture-night-city-1600.webp',
-  send: 'place-port-gellhorn-1600.webp',
-  restore: 'place-port-gellhorn-1600.webp',
-  done: 'place-leonida-keys-1600.webp',
 };
 
 export function App() {
@@ -156,42 +142,66 @@ function Flow() {
     if (id === 'edit' && !slot) return;
     setScreen(id);
   };
-  const showSave = slot && ['choose', 'edit', 'send', 'restore', 'done'].includes(screen);
   const n = current ? ORDER.indexOf(current) + 1 : undefined;
-  const home = screen === 'welcome' || screen === 'offline';
+  const editing = screen === 'edit' && !!slot;
+  const [editTab, setEditTab] = useState('overview');
+
+  // The sidebar: the editor's sections while editing, else the seven steps.
+  const navItems: NavItem[] = editing
+    ? EDIT_NAV.map((t) => ({ id: t.id, label: t.label, icon: t.icon, count: groupCount(lines(draft), t.id) }))
+    : steps.map((s) => ({
+        id: s.id,
+        label: s.label,
+        icon: s.icon,
+        hint: s.failed ? 'Stopped. Open it to see why' : s.detail,
+        state: s.failed ? 'failed' : s.busy ? 'busy' : s.done ? 'done' : null,
+        disabled: locked || !s.open || s.id === 'send',
+      }));
+  const editPage = EDIT_NAV.find((t) => t.id === editTab);
 
   return (
-    <div className="flex h-full flex-col">
-      <Scene image={SCENE[screen]} />
+    <div className="flex h-full bg-chrome">
       <Boot ready={!!state || offline} />
       <Intro />
-      <TitleBar track={home ? undefined : { steps, current, locked, onGo: go }} />
-      <StepCtx.Provider value={{ n, label: HEAD[screen][0] }}>
-        <main className="flex min-h-0 flex-1 flex-col">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={screen}
-              className="flex min-h-0 flex-1 flex-col"
-              initial={{ opacity: 0, filter: 'blur(6px)' }}
-              animate={{ opacity: 1, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, filter: 'blur(4px)' }}
-              transition={{ duration: 0.25, ease: [0.2, 0.7, 0.2, 1] }}
-            >
-              {screens()}
-            </motion.div>
-          </AnimatePresence>
-        </main>
-      </StepCtx.Provider>
-      <StatusBar
-        center={
-          showSave && slot ? (
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="rounded-full bg-select-soft px-2 py-px font-medium text-select">{slotTitle(slot)}</span>
-              <span className="truncate text-muted-foreground">{missionName(slot)}</span>
-            </span>
-          ) : undefined
-        }
+      <AppSidebar
+        title={editing ? 'Editor' : 'Steps'}
+        items={navItems}
+        active={editing ? editTab : current}
+        onPick={(id) => (editing ? setEditTab(id) : go(id as StepId))}
       />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TitleBar
+          icon={editing ? (editPage?.icon ?? Pencil) : current ? STEP_META.find((m) => m.id === current)!.icon : Home}
+          section={editing ? 'Editor' : current ? 'Setup' : 'Home'}
+          page={editing ? editPage?.label : current ? HEAD[screen][0] : HEAD[screen][0]}
+          right={
+            editing ? (
+              <ExperimentalSwitch on={!safe} onChange={(v) => setSafe(!v)} />
+            ) : slot && ['choose', 'send', 'restore', 'done'].includes(screen) ? (
+              <span className="flex min-w-0 items-center gap-2 rounded-xl bg-tint/[0.05] px-3 py-2 text-[13px]">
+                <span className="font-medium text-select">{slotTitle(slot)}</span>
+                <span className="truncate text-muted-foreground">{missionName(slot)}</span>
+              </span>
+            ) : undefined
+          }
+        />
+        <StepCtx.Provider value={{ n, label: HEAD[screen][1] }}>
+          <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-tl-[22px] border-t border-l border-line bg-panel shadow-[var(--panel-shadow)]">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={screen}
+                className="flex min-h-0 flex-1 flex-col"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+              >
+                {screens()}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </StepCtx.Provider>
+      </div>
     </div>
   );
 
@@ -219,7 +229,8 @@ function Flow() {
             draft={draft}
             setDraft={setDraft}
             safe={safe}
-            setSafe={setSafe}
+            tab={editTab}
+            setTab={setEditTab}
             onBack={() => setScreen('choose')}
             onNext={() => setScreen('send')}
           />

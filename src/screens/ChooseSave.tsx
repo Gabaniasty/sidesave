@@ -87,7 +87,7 @@ export function ChooseSave({
                   disabled={auto}
                   className={cn(
                     'glass flex h-full w-full flex-col gap-4 rounded-2xl p-5 text-left transition-all focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed',
-                    active ? 'border-primary/70 bg-select-soft shadow-[0_0_0_1px_rgb(255_122_77/0.5),0_18px_40px_-18px_rgb(255_122_77/0.6)]' : 'hover:border-line-strong',
+                    active ? 'border-primary/70 bg-select-soft shadow-[0_0_0_1px_var(--glow),0_18px_40px_-18px_var(--glow)]' : 'hover:border-line-strong',
                     auto && 'opacity-55',
                   )}
                 >

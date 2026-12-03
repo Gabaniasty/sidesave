@@ -25,7 +25,7 @@ export function Boot({ ready }: { ready: boolean }) {
           role="status"
           aria-live="polite"
         >
-          <div className="absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_40%,rgb(255_122_77/0.10),transparent_70%)]" aria-hidden="true" />
+          <div className="absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_40%,var(--glow),transparent_70%)]" aria-hidden="true" />
           <div className="relative flex flex-col items-center gap-6">
             <BootMark />
             <div className="flex flex-col items-center gap-2">

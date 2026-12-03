@@ -317,7 +317,7 @@ function VehicleArt({ src, label, cls }: { src: string | null; label: string; cl
     <div
       role="img"
       aria-label={cls ? `${label}, ${cls}` : label}
-      className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-xl bg-[radial-gradient(120%_90%_at_15%_0%,rgb(255_122_77/0.16),transparent_60%),linear-gradient(160deg,rgb(255_255_255/0.06),rgb(255_255_255/0.015))] ring-1 ring-tint/[0.06] ring-inset"
+      className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-xl bg-[radial-gradient(120%_90%_at_15%_0%,var(--glow),transparent_60%),linear-gradient(160deg,rgb(255_255_255/0.06),rgb(255_255_255/0.015))] ring-1 ring-tint/[0.06] ring-inset"
     >
       <Icon aria-hidden="true" className="absolute -right-3 -bottom-4 size-24 text-tint/[0.04]" strokeWidth={1.25} />
       <span className="flex min-w-0 flex-col items-center gap-1.5 px-3 text-center">

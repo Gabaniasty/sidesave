@@ -27,7 +27,7 @@ export function Button({ className, variant = 'primary', size = 'md', type = 'bu
         size === 'md' && 'h-11 px-5 text-[14px]',
         size === 'sm' && 'h-9 px-3.5 text-[13px]',
         variant === 'primary' &&
-          'bg-primary text-primary-foreground shadow-[0_8px_28px_-10px_rgb(255_122_77/0.8)] hover:bg-primary/90 hover:shadow-[0_10px_34px_-10px_rgb(255_122_77/0.95)] disabled:opacity-35 disabled:shadow-none',
+          'bg-primary text-primary-foreground shadow-[0_8px_24px_-12px_var(--glow)] hover:bg-primary/90 disabled:opacity-35 disabled:shadow-none',
         variant === 'secondary' && 'border-line-strong bg-tint/[0.04] text-foreground backdrop-blur hover:bg-tint/[0.09]',
         variant === 'ghost' && 'text-muted-foreground hover:bg-tint/[0.07] hover:text-foreground',
         className,

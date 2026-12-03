@@ -1,11 +1,9 @@
-import * as Tabs from '@radix-ui/react-tabs';
-import { ArrowRight, Award, Car, Crosshair, FlaskConical, LayoutDashboard, ListTodo, MapPin, Shirt, SlidersHorizontal, Trophy, User, Wallet, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, Car, Crosshair, FlaskConical, LayoutDashboard, ListTodo, MapPin, Shirt, SlidersHorizontal, Trophy, User, Wallet, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Popover } from 'radix-ui';
 import { useEffect, useState } from 'react';
-import { Step } from '../components/layout';
 import { TabBoundary } from '../components/TabBoundary';
-import { Button, Panel, Switch } from '../components/ui';
+import { Button, Switch } from '../components/ui';
 import { loadArt, type ArtMap } from '../lib/art';
 import { cn } from '../lib/cn';
 import { lines, type Draft } from '../lib/draft';
@@ -25,136 +23,94 @@ type Props = {
   slot: Slot;
   draft: Draft;
   setDraft: (fn: (d: Draft) => Draft) => void;
-  /** Only edits confirmed on a real PS5. The switch on screen is the opposite: Experimental features. */
+  /** Only edits confirmed on a real PS5. The switch in the top bar is the opposite: Experimental features. */
   safe: boolean;
-  setSafe: (v: boolean) => void;
+  /** The section on show, picked in the sidebar (App keeps it). */
+  tab: string;
+  setTab: (t: string) => void;
   onBack: () => void;
   onNext: () => void;
 };
 
 const TABS = [
-  { id: 'money', label: 'Money', icon: Wallet, C: Money },
-  { id: 'garage', label: 'Garage', icon: Car, C: Garage },
-  { id: 'wardrobe', label: 'Wardrobe', icon: Shirt, C: Wardrobe },
-  { id: 'weapons', label: 'Weapons', icon: Crosshair, C: Weapons },
-  { id: 'character', label: 'Character', icon: User, C: Character },
-  { id: 'completion', label: 'Completion', icon: Trophy, C: Completion },
-  { id: 'trophies', label: 'Trophies', icon: Award, C: Trophies },
-  { id: 'teleport', label: 'Teleport', icon: MapPin, C: Teleport },
-  { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal, C: Advanced },
+  { id: 'money', label: 'Money', icon: Wallet, C: Money, desc: 'Bank balance and cash on hand' },
+  { id: 'garage', label: 'Garage', icon: Car, C: Garage, desc: 'Vehicles parked in your garages' },
+  { id: 'wardrobe', label: 'Wardrobe', icon: Shirt, C: Wardrobe, desc: 'Outfits and clothes for Lucia and Jason' },
+  { id: 'weapons', label: 'Weapons', icon: Crosshair, C: Weapons, desc: 'Weapons and ammo' },
+  { id: 'character', label: 'Character', icon: User, C: Character, desc: 'Skills, stats and the world' },
+  { id: 'completion', label: 'Completion', icon: Trophy, C: Completion, desc: 'Story progress toward 100%' },
+  { id: 'trophies', label: 'Trophies', icon: Award, C: Trophies, desc: 'Which trophies this save gets you' },
+  { id: 'teleport', label: 'Teleport', icon: MapPin, C: Teleport, desc: 'Where you are when the save loads' },
+  { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal, C: Advanced, desc: 'Raw values, for when you know what they do' },
 ] as const;
 
-const NAV = [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }, ...TABS];
+/** The editor's sections, in the sidebar's order. */
+export const EDIT_NAV = [{ id: 'overview', label: 'Overview', icon: LayoutDashboard, desc: 'Everything in this save at a glance' }, ...TABS];
 
-export function Edit({ slot, draft, setDraft, safe, setSafe, onBack, onNext }: Props) {
+export function Edit({ slot, draft, setDraft, safe, tab, setTab, onBack, onNext }: Props) {
   const [art, setArt] = useState<ArtMap | null>(null);
-  const [tab, setTab] = useState<string>('overview');
   useEffect(() => {
     void loadArt().then(setArt);
   }, []);
   const all = lines(draft);
-  const experimental = !safe;
-  const overview = tab === 'overview';
+  const page = EDIT_NAV.find((t) => t.id === tab) ?? EDIT_NAV[0];
+  const T = TABS.find((t) => t.id === tab);
 
   return (
-    <Step
-      wide
-      compact
-      title="Make changes"
-      onBack={onBack}
-      footerNote={`Editing ${slotTitle(slot)} only. Every other save goes back as it was.`}
-      titleAside={<ExperimentalSwitch on={experimental} onChange={(v) => setSafe(!v)} />}
-      primary={
-        <Button disabled={all.length === 0} onClick={onNext}>
-          Review and send
-          {all.length > 0 && <span className="tabular -ml-0.5 opacity-60">({all.length})</span>}
-          <ArrowRight className="size-4" />
-        </Button>
-      }
-    >
-      <div className="flex flex-col gap-5">
-        <AnimatePresence initial={false}>
-          {experimental && (
-            <motion.p
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.25 }}
-              className="-mt-2 overflow-hidden"
+    <div className="@container flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={page.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="mx-auto flex w-full max-w-[1180px] flex-col gap-5 px-6 py-6 sm:px-8"
             >
-              <span className="flex items-start gap-2.5 rounded-xl border border-warn/25 bg-warn-soft px-4 py-3 text-[13.5px] leading-relaxed text-warn">
-                <FlaskConical className="mt-[3px] size-4 shrink-0" />
-                Unlocks edits that work in the engine but haven't been tested on a PS5 yet. Your originals stay backed up.
-              </span>
-            </motion.p>
-          )}
-        </AnimatePresence>
-
-        <Tabs.Root value={tab} onValueChange={setTab} className="-mt-2 flex min-w-0 flex-col gap-2">
-          <div className="sticky top-0 z-20 flex items-center gap-2 pt-2 pb-4">
-            <Tabs.List
-              aria-label="What to change"
-              className="glass flex min-w-0 flex-1 gap-0.5 overflow-x-auto rounded-2xl !bg-[rgb(14_15_19/0.72)] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {NAV.map((t) => {
-                const active = tab === t.id;
-                const n = groupCount(all, t.id);
-                return (
-                  <Tabs.Trigger
-                    key={t.id}
-                    value={t.id}
-                    title={t.label}
-                    className={cn(
-                      'relative flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[13px] whitespace-nowrap transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
-                      active ? 'text-foreground' : 'text-muted-foreground',
-                    )}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="edit-tab"
-                        className="absolute inset-0 rounded-xl bg-tint/[0.1] shadow-[inset_0_1px_0_rgb(255_255_255/0.07)] ring-1 ring-tint/[0.08]"
-                        transition={{ type: 'spring', stiffness: 440, damping: 36 }}
-                      />
-                    )}
-                    <t.icon className={cn('relative size-4 shrink-0', active && 'text-primary', '@5xl:@max-6xl:hidden')} />
-                    <span className={cn('relative', !active && 'hidden @5xl:inline')}>{t.label}</span>
-                    {n > 0 && <span className="tabular relative grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">{n}</span>}
-                  </Tabs.Trigger>
-                );
-              })}
-            </Tabs.List>
-            {!overview && <ChangesButton draft={draft} setDraft={setDraft} target={slotTitle(slot)} />}
+              {!safe && (
+                <p className="flex items-start gap-2.5 rounded-xl bg-warn-soft px-4 py-3 text-[13.5px] leading-relaxed text-warn">
+                  <FlaskConical className="mt-[3px] size-4 shrink-0" />
+                  Experimental is on: edits that work in the engine but haven't been tested on a PS5 are shown too. Your originals stay backed up.
+                </p>
+              )}
+              <header className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.02em]">{page.label}</h1>
+                  <p className="text-[14px] text-muted-foreground">{page.desc}</p>
+                </div>
+                <ChangesButton draft={draft} setDraft={setDraft} target={slotTitle(slot)} />
+              </header>
+              <TabBoundary name={page.label}>
+                {T ? (
+                  <T.C slot={slot} draft={draft} setDraft={setDraft} safe={safe} art={art} />
+                ) : (
+                  <Overview slot={slot} draft={draft} setDraft={setDraft} onOpen={setTab} onSend={onNext} />
+                )}
+              </TabBoundary>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-4">
+            <Button variant="ghost" onClick={onBack} className="px-3">
+              <ArrowLeft className="size-4" />
+              Back
+            </Button>
+            <span className="hidden truncate text-[13px] text-muted-foreground md:inline">Editing {slotTitle(slot)} only. Every other save goes back as it was.</span>
           </div>
-
-          <div className={cn('grid gap-6', !overview && '@6xl:grid-cols-[minmax(0,1fr)_280px]')}>
-            {NAV.map((t) => (
-              <Tabs.Content key={t.id} value={t.id} className="min-w-0 outline-none">
-                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-                  {t.id === 'overview' ? (
-                    <TabBoundary name="Overview">
-                      <Overview slot={slot} draft={draft} setDraft={setDraft} onOpen={setTab} onSend={onNext} />
-                    </TabBoundary>
-                  ) : (
-                    <div className="glass rounded-2xl p-5 @4xl:p-6">
-                      <TabBoundary name={t.label}>
-                        {'C' in t && <t.C slot={slot} draft={draft} setDraft={setDraft} safe={safe} art={art} />}
-                      </TabBoundary>
-                    </div>
-                  )}
-                </motion.div>
-              </Tabs.Content>
-            ))}
-            {!overview && (
-              <aside className="hidden @6xl:sticky @6xl:top-14 @6xl:block @6xl:self-start">
-                <Panel className="flex flex-col">
-                  <Changes draft={draft} setDraft={setDraft} target={slotTitle(slot)} />
-                </Panel>
-              </aside>
-            )}
-          </div>
-        </Tabs.Root>
+          <Button disabled={all.length === 0} onClick={onNext}>
+            Review and send
+            {all.length > 0 && <span className="tabular -ml-0.5 opacity-70">({all.length})</span>}
+            <ArrowRight className="size-4" />
+          </Button>
+        </footer>
       </div>
-    </Step>
+      <aside className="hidden w-[300px] shrink-0 flex-col border-l border-line @6xl:flex">
+        <Changes draft={draft} setDraft={setDraft} target={slotTitle(slot)} />
+      </aside>
+    </div>
   );
 }
 
@@ -167,10 +123,10 @@ const GROUP_OF: Record<string, string[]> = {
   character: ['Character', 'World'],
   completion: ['Completion'],
 };
-const groupCount = (all: ReturnType<typeof lines>, tab: string) => (GROUP_OF[tab] ? all.filter((l) => GROUP_OF[tab].includes(l.group)).length : 0);
+export const groupCount = (all: ReturnType<typeof lines>, tab: string) => (GROUP_OF[tab] ? all.filter((l) => GROUP_OF[tab].includes(l.group)).length : 0);
 
 /** The safe-mode switch, the other way round: off (the default) shows only edits tested on a PS5. */
-function ExperimentalSwitch({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+export function ExperimentalSwitch({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
   return (
     <label
       htmlFor="experimental"
@@ -198,7 +154,7 @@ function ChangesButton({ draft, setDraft, target }: { draft: Draft; setDraft: (f
           type="button"
           aria-label={`Changes (${n})`}
           title="Changes"
-          className="glass flex h-11 shrink-0 items-center gap-2 rounded-2xl px-3 text-[13px] transition-colors hover:border-line-strong @6xl:hidden"
+          className="flex h-10 shrink-0 items-center gap-2 rounded-xl bg-surface px-3 text-[13px] transition-colors hover:bg-tint/[0.07] @6xl:hidden"
         >
           <ListTodo className="size-4 text-muted-foreground" />
           <span className={cn('tabular grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-semibold', n ? 'bg-primary text-primary-foreground' : 'bg-tint/[0.08] text-muted-foreground')}>
@@ -211,7 +167,7 @@ function ChangesButton({ draft, setDraft, target }: { draft: Draft; setDraft: (f
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="z-50 w-[320px] rounded-2xl border border-line bg-popover/95 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
+          className="z-50 w-[320px] rounded-2xl border border-line bg-popover/95 shadow-[0_24px_60px_-24px_rgb(0_0_0/0.5)] backdrop-blur-xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
         >
           <Changes draft={draft} setDraft={setDraft} target={target} />
         </Popover.Content>
@@ -235,7 +191,7 @@ function Changes({ draft, setDraft, target }: { draft: Draft; setDraft: (fn: (d:
       {all.length === 0 ? (
         <p className="px-5 py-8 text-[13.5px] leading-relaxed text-muted-foreground">Nothing yet. Pick something and it shows up here.</p>
       ) : (
-        <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto py-3">
+        <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto py-3 @6xl:max-h-none @6xl:flex-1">
           {groups.map((g) => (
             <div key={g} className="flex flex-col">
               <span className="px-5 pb-1 text-[11px] font-medium tracking-[0.06em] text-muted-foreground uppercase">{g}</span>

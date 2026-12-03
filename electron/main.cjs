@@ -30,8 +30,8 @@ function savedTheme() {
 }
 // The window's own minimise / maximise / close buttons sit over the app's title bar, in its colours.
 const CHROME = {
-  dark: { color: '#07080a', symbolColor: '#f3f1ec', height: 48 },
-  light: { color: '#f5f3ef', symbolColor: '#16171b', height: 48 },
+  dark: { color: '#121216', symbolColor: '#ececf2', height: 40 },
+  light: { color: '#eceef4', symbolColor: '#15161c', height: 40 },
 };
 ipcMain.on('app:theme', (_e, t) => {
   if (t !== 'light' && t !== 'dark') return;
@@ -181,9 +181,9 @@ try {
 function loadingPage(theme) {
   const d = theme === 'dark';
   const [bg, fg, mute, glow, track] = d
-    ? ['#07080a', '#f3f1ec', '#a9a69e', 'rgba(255,122,77,.16)', 'rgba(255,255,255,.08)']
-    : ['#f5f3ef', '#16171b', '#63646b', 'rgba(240,98,47,.14)', 'rgba(18,19,24,.08)'];
-  const accent = d ? '#ff7a4d' : '#f0622f';
+    ? ['#121216', '#ececf2', '#8b8b99', 'rgba(123,92,255,.2)', 'rgba(255,255,255,.07)']
+    : ['#eceef4', '#15161c', '#6a6c7a', 'rgba(106,76,255,.14)', 'rgba(20,22,40,.08)'];
+  const accent = d ? '#7b5cff' : '#6a4cff';
   const letters = [...APP_NAME].map((c, i) => `<span style="animation-delay:${0.35 + i * 0.035}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
   return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html><head><meta charset="utf-8"><title>${APP_NAME}</title>
 <style>
@@ -193,7 +193,7 @@ body{display:grid;place-items:center;background:${bg};color:${fg};font:14px "Seg
 .orb.a{left:-25vmax;top:-30vmax}.orb.b{right:-30vmax;bottom:-35vmax;animation-duration:11s;animation-direction:alternate-reverse}
 main{position:relative;display:flex;flex-direction:column;align-items:center;gap:20px}
 img{width:76px;height:76px;border-radius:22px;box-shadow:0 0 0 1px ${track},0 26px 60px -24px ${d ? '#000' : 'rgba(40,30,20,.45)'};opacity:0;transform:translateY(10px) scale(.86);filter:blur(6px);animation:rise .9s cubic-bezier(.2,.7,.2,1) forwards}
-h1{margin:0;font:700 26px "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.02em;display:flex}
+h1{margin:0;font:900 24px "Segoe UI Variable Display","Segoe UI Black","Segoe UI",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;display:flex}
 h1 span{opacity:0;transform:translateY(8px);filter:blur(5px);animation:letter .6s cubic-bezier(.2,.7,.2,1) forwards}
 #status{color:${mute};font-size:13px;min-height:18px;text-align:center;max-width:360px;line-height:1.45;opacity:0;animation:fade .6s .9s forwards}
 .bar{position:relative;width:200px;height:3px;border-radius:3px;background:${track};overflow:hidden;opacity:0;animation:fade .6s .8s forwards}

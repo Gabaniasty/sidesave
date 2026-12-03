@@ -1,114 +1,113 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/unbounded";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* GTA 6 Unlocks: a cinematic window in two themes. Each step sits over a still from the game, washed toward the
-   theme's ground; the controls live on frosted panels, and one warm "Leonida sunset" coral marks what you act on and
-   what's selected. Green / amber / red only ever mean done / careful / failed. `tint` is the theme's ink for the soft
-   overlays (hover, wells, hairlines): white on dark, near-black on light. Light is :root, dark is html.dark. */
+/* GTA 6 Unlocks: a flat, quiet tool window. Graphite panels in dark (paper-white ones in light), one violet accent for
+   what you act on and what's selected, and green / amber / red only ever for done / careful / failed. `tint` is the
+   theme's ink for soft overlays (hover, wells, hairlines): white on dark, near-black on light. Light is :root, dark is
+   .dark. `chrome` is the window's outer ground (sidebar, top bar) and must match the native window buttons'
+   colour in electron/main.cjs. */
 :root {
   color-scheme: light;
 
   /* shadcn/ui tokens */
-  --background: #f5f3ef;
-  --foreground: #16171b;
-  --card: rgb(255 255 255 / 0.78);
-  --card-foreground: #16171b;
+  --background: #eceef4;
+  --foreground: #15161c;
+  --card: #ffffff;
+  --card-foreground: #15161c;
   --popover: #ffffff;
-  --popover-foreground: #16171b;
-  --primary: #f0622f;
+  --popover-foreground: #15161c;
+  --primary: #6a4cff;
   --primary-foreground: #ffffff;
-  --secondary: rgb(18 19 24 / 0.05);
-  --secondary-foreground: #16171b;
-  --muted: rgb(18 19 24 / 0.04);
-  --muted-foreground: #63646b;
-  --accent: rgb(18 19 24 / 0.06);
-  --accent-foreground: #16171b;
-  --destructive: #d4422f;
-  --border: rgb(18 19 24 / 0.1);
-  --input: rgb(18 19 24 / 0.14);
-  --ring: #f0622f;
+  --secondary: #f3f4f8;
+  --secondary-foreground: #15161c;
+  --muted: #f3f4f8;
+  --muted-foreground: #6a6c7a;
+  --accent: #f0f1f6;
+  --accent-foreground: #15161c;
+  --destructive: #d64545;
+  --border: rgb(20 22 40 / 0.09);
+  --input: rgb(20 22 40 / 0.14);
+  --ring: #6a4cff;
   --radius: 0.75rem;
 
   /* app tokens */
-  --tint: #121318;
+  --tint: #14162a;
   --bg: var(--background);
-  --surface: rgb(255 255 255 / 0.74);
-  --subtle: rgb(18 19 24 / 0.045);
-  --line: rgb(18 19 24 / 0.1);
-  --line-strong: rgb(18 19 24 / 0.18);
+  --chrome: #eceef4;
+  --panel: #ffffff;
+  --surface: #f5f6fa;
+  --subtle: rgb(20 22 40 / 0.04);
+  --line: rgb(20 22 40 / 0.08);
+  --line-strong: rgb(20 22 40 / 0.15);
   --ink: var(--foreground);
   --on-primary: var(--primary-foreground);
-  --select: #e4552a;
-  --select-soft: rgb(240 98 47 / 0.12);
-  --ok: #18915a;
-  --ok-soft: rgb(24 145 90 / 0.11);
-  --warn: #a96a05;
-  --warn-soft: rgb(214 140 20 / 0.14);
-  --bad: #cc3b2c;
-  --bad-soft: rgb(204 59 44 / 0.1);
-  --glow: rgb(240 98 47 / 0.45);
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 20px 50px -26px rgb(40 30 20 / 0.35);
-  --scene-wash: linear-gradient(100deg, rgb(245 243 239 / 0.97) 0%, rgb(245 243 239 / 0.92) 40%, rgb(245 243 239 / 0.78) 72%, rgb(245 243 239 / 0.7) 100%);
-  --scene-glow: radial-gradient(120% 80% at 90% 0%, rgb(240 98 47 / 0.14), transparent 55%);
-  --bar: rgb(245 243 239 / 0.7);
-  --rail: rgb(250 249 246 / 0.84);
-  --chrome: #f5f3ef;
+  --select: #5a3cf0;
+  --select-soft: rgb(106 76 255 / 0.1);
+  --ok: #14a06a;
+  --ok-soft: rgb(20 160 106 / 0.1);
+  --warn: #b0730f;
+  --warn-soft: rgb(214 150 30 / 0.13);
+  --bad: #d23f3f;
+  --bad-soft: rgb(210 63 63 / 0.09);
+  --glow: rgb(106 76 255 / 0.4);
+  --glass-shadow: 0 1px 2px rgb(20 22 40 / 0.04);
+  --panel-shadow: 0 1px 3px rgb(20 22 40 / 0.06), 0 12px 40px -20px rgb(20 22 40 / 0.18);
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: #07080a;
-  --foreground: #f3f1ec;
-  --card: rgb(16 17 21 / 0.74);
-  --card-foreground: #f3f1ec;
-  --popover: #121318;
-  --popover-foreground: #f3f1ec;
-  --primary: #ff7a4d;
-  --primary-foreground: #1a0b05;
-  --secondary: rgb(255 255 255 / 0.07);
-  --secondary-foreground: #f3f1ec;
-  --muted: rgb(255 255 255 / 0.05);
-  --muted-foreground: #a9a69e;
-  --accent: rgb(255 255 255 / 0.08);
-  --accent-foreground: #f3f1ec;
-  --destructive: #f2685c;
-  --border: rgb(255 255 255 / 0.09);
-  --input: rgb(255 255 255 / 0.13);
-  --ring: #ff7a4d;
+  --background: #121216;
+  --foreground: #ececf2;
+  --card: #1a1a20;
+  --card-foreground: #ececf2;
+  --popover: #1f1f26;
+  --popover-foreground: #ececf2;
+  --primary: #7b5cff;
+  --primary-foreground: #ffffff;
+  --secondary: #23232b;
+  --secondary-foreground: #ececf2;
+  --muted: #202027;
+  --muted-foreground: #8b8b99;
+  --accent: #25252d;
+  --accent-foreground: #ececf2;
+  --destructive: #f06a6a;
+  --border: rgb(255 255 255 / 0.07);
+  --input: rgb(255 255 255 / 0.1);
+  --ring: #7b5cff;
 
   --tint: #ffffff;
-  --surface: rgb(18 19 24 / 0.8);
-  --subtle: rgb(255 255 255 / 0.055);
-  --line: rgb(255 255 255 / 0.09);
-  --line-strong: rgb(255 255 255 / 0.17);
-  --select: #ff8a5f;
-  --select-soft: rgb(255 122 77 / 0.15);
-  --ok: #52d28f;
-  --ok-soft: rgb(82 210 143 / 0.13);
-  --warn: #f5b553;
-  --warn-soft: rgb(245 181 83 / 0.13);
-  --bad: #f2685c;
-  --bad-soft: rgb(242 104 92 / 0.13);
-  --glow: rgb(255 122 77 / 0.8);
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 24px 60px -24px rgb(0 0 0 / 0.65);
-  --scene-wash: linear-gradient(100deg, rgb(7 8 10 / 0.97) 0%, rgb(7 8 10 / 0.9) 38%, rgb(7 8 10 / 0.62) 70%, rgb(7 8 10 / 0.5) 100%);
-  --scene-glow: radial-gradient(120% 80% at 90% 0%, rgb(255 122 77 / 0.16), transparent 55%);
-  --bar: rgb(7 8 10 / 0.45);
-  --rail: rgb(9 10 13 / 0.82);
-  --chrome: #07080a;
+  --chrome: #121216;
+  --panel: #19191f;
+  --surface: #202027;
+  --subtle: rgb(255 255 255 / 0.04);
+  --line: rgb(255 255 255 / 0.065);
+  --line-strong: rgb(255 255 255 / 0.12);
+  --select: #a690ff;
+  --select-soft: rgb(123 92 255 / 0.16);
+  --ok: #3ecf8e;
+  --ok-soft: rgb(62 207 142 / 0.12);
+  --warn: #f2b84b;
+  --warn-soft: rgb(242 184 75 / 0.12);
+  --bad: #f06a6a;
+  --bad-soft: rgb(240 106 106 / 0.12);
+  --glow: rgb(123 92 255 / 0.55);
+  --glass-shadow: none;
+  --panel-shadow: 0 0 0 1px rgb(255 255 255 / 0.03);
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Outfit Variable", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", monospace;
-  --font-heading: "Bricolage Grotesque Variable", "Geist Variable", ui-sans-serif, sans-serif;
+  --font-heading: "Outfit Variable", ui-sans-serif, sans-serif;
+  --font-display: "Unbounded Variable", "Outfit Variable", ui-sans-serif, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -131,8 +130,7 @@
 
   --color-tint: var(--tint);
   --color-glow: var(--glow);
-  --color-bar: var(--bar);
-  --color-rail: var(--rail);
+  --color-panel: var(--panel);
   --color-chrome: var(--chrome);
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -170,6 +168,7 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
     font-size: 15px;
+    letter-spacing: 0.005em;
     font-feature-settings: "ss01", "cv11";
   }
   h1,
@@ -209,11 +208,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Frosted panel over the scene */
+/* A section inside a panel: a flat, slightly raised block (the old frosted panel, now solid). */
 .glass {
   background: var(--surface);
-  backdrop-filter: blur(22px) saturate(1.25);
-  -webkit-backdrop-filter: blur(22px) saturate(1.25);
   border: 1px solid var(--line);
   box-shadow: var(--glass-shadow);
 }

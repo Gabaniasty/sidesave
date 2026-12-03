@@ -110,7 +110,7 @@ export function Intro() {
           </AnimatePresence>
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(5_6_8/0.94)_0%,rgb(5_6_8/0.72)_45%,rgb(5_6_8/0.2)_100%)]" />
           <div className="absolute inset-0 bg-[linear-gradient(0deg,rgb(5_6_8/0.95)_0%,transparent_45%)]" />
-          <div className="absolute inset-0 bg-[radial-gradient(70%_60%_at_0%_100%,rgb(255_122_77/0.22),transparent_70%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(70%_60%_at_0%_100%,rgb(123_92_255/0.28),transparent_70%)]" />
 
           {/* The top strip drags the window; Windows' own buttons sit at its right end. */}
           <div className="drag absolute inset-x-0 top-0 flex h-12 items-center gap-2.5 px-5">

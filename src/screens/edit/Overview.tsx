@@ -470,7 +470,7 @@ function Pending({ draft, setDraft, onSend }: { draft: Draft; setDraft: (fn: (d:
       </div>
     );
   const groups = Array.from(new Set(all.map((l) => l.group))).map((g) => ({ g, n: all.filter((l) => l.group === g).length }));
-  const SHADES = ['var(--primary)', 'rgb(255 122 77 / 0.7)', 'rgb(255 122 77 / 0.5)', 'rgb(243 241 236 / 0.7)', 'rgb(243 241 236 / 0.45)', 'rgb(243 241 236 / 0.25)'];
+  const SHADES = ['var(--primary)', 'color-mix(in srgb, var(--primary) 70%, transparent)', 'color-mix(in srgb, var(--primary) 45%, transparent)', 'color-mix(in srgb, var(--foreground) 55%, transparent)', 'color-mix(in srgb, var(--foreground) 35%, transparent)', 'color-mix(in srgb, var(--foreground) 20%, transparent)'];
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-baseline gap-2">

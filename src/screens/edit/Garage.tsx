@@ -75,8 +75,10 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
 
   const models = useMemo(() => {
     if (!data) return [];
-    return data.catalogue.filter((m) => !m.edition && !NEVER.has(m.class) && (!safe || m.tag === 'garage_seen' || (!!m.special && PS5_TESTED.has(m.model))));
-  }, [data, safe]);
+    // Only cars the game itself parks in garages, plus the three special vehicles a PS5 has shown working. Police,
+    // emergency and military models no game-written garage has held can crash the game, so they're never offered.
+    return data.catalogue.filter((m) => !m.edition && !NEVER.has(m.class) && (m.tag === 'garage_seen' || (!!m.special && PS5_TESTED.has(m.model))));
+  }, [data]);
   const classes = useMemo(
     () => ['All', ...(models.some((m) => m.special && PS5_TESTED.has(m.model)) ? [TESTED] : []), ...Array.from(new Set(models.map((m) => m.class))).sort()],
     [models],
@@ -98,6 +100,13 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
     const by = new Map(data.catalogue.map((m) => [m.model, m]));
     setDraft((d) => ({ ...d, garageAdd: d.garageAdd.map((a) => (a.unseen !== undefined || !by.has(a.model) ? a : { ...a, unseen: isUnseen(by.get(a.model)!) })) }));
   }, [data, draft.garageAdd, setDraft]);
+  // Picks made before these vehicles were taken out (or with the police look) are dropped, so they're never sent again.
+  useEffect(() => {
+    if (!data) return;
+    const ok = new Set(models.map((m) => m.model));
+    if (!draft.garageAdd.some((a) => !ok.has(a.model) || a.police)) return;
+    setDraft((d) => ({ ...d, garageAdd: d.garageAdd.filter((a) => ok.has(a.model)).map(({ police: _p, ...a }) => a) }));
+  }, [data, models, draft.garageAdd, setDraft]);
   const picOf = (v: Vehicle, m: Model | null) => (m && vehiclePic(art, m.name, m.model, m.label)) || vehiclePic(art, v.model, v.model, v.label);
 
   if (loading) return <Loading variant="grid" />;
@@ -302,9 +311,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
       <Section
         title="Add vehicles"
         note={
-          safe
-            ? `${models.length} vehicles the game is known to park in a garage. Turn on Experimental features at the top for ${data.catalogue.filter((m) => !m.edition && !NEVER.has(m.class)).length - models.length} more: police, emergency, military and special vehicles like the Rhino tank.`
-            : `${models.length} vehicles, police, emergency and military included. Ones marked “May not spawn” have never been in a game-written garage: they can arrive without tyres or a registration, and one may stop the save from loading, so this always goes into your spare save. Planes, boats, trains and trailers are left out because they can't leave a car garage.`
+          `${models.length} vehicles the game parks in a garage itself, plus the Rhino, Brigade and '20 Marshall, which a PS5 has shown working. Police, emergency and military vehicles aren't offered: no game-written garage holds one, and they can crash the game. Planes, boats, trains and trailers can't leave a car garage.`
         }
         action={<SearchBox value={find} onChange={setFind} placeholder="Search vehicles" />}
       >
@@ -353,17 +360,6 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                   </span>
                 </button>
                 </Explain>
-                {on && m.policeLook && !safe && (
-                  <label className="mt-1.5 flex items-center gap-2 px-1 text-[12.5px]">
-                    <input
-                      type="checkbox"
-                      className="accent-[var(--primary)]"
-                      checked={!!draft.garageAdd.find((a) => a.model === m.model)?.police}
-                      onChange={(e) => setDraft((d) => ({ ...d, garageAdd: d.garageAdd.map((a) => (a.model === m.model ? { ...a, police: e.target.checked || undefined } : a)) }))}
-                    />
-                    Police look (experimental)
-                  </label>
-                )}
                 {m.special ? (
                   <Explain
                     why={

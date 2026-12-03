@@ -1,5 +1,5 @@
 import * as RadioGroup from '@radix-ui/react-radio-group';
-import { ArrowRight, Clock, ShieldCheck, Wallet } from 'lucide-react';
+import { ArrowRight, Clock, RotateCcw, ShieldCheck, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo } from 'react';
 import { Step } from '../components/layout';
@@ -33,11 +33,14 @@ export function ChooseSave({
   onFile,
   onBack,
   onNext,
+  onRestore,
 }: {
   file: string | null;
   onFile: (f: string) => void;
   onBack: () => void;
   onNext: () => void;
+  /** Put this save's original back on the PS5. */
+  onRestore: (f: string) => void;
 }) {
   const { state } = useEngine();
   const slots = state?.slots ?? [];
@@ -56,6 +59,8 @@ export function ChooseSave({
     isAutosave(a) !== isAutosave(b) ? (isAutosave(a) ? 1 : -1) : (b.savedAt ?? '').localeCompare(a.savedAt ?? ''),
   );
   const chosen = slots.find((s) => s.file === file);
+  // Saves this app edited in these copied saves: each can go back to how it was before.
+  const edited = slots.filter((s) => s.modified || s.changes?.length);
 
   return (
     <Step
@@ -73,6 +78,20 @@ export function ChooseSave({
       }
     >
       <div className="flex flex-col gap-5">
+        {edited.map((s) => (
+          <div key={s.file} className="glass flex flex-wrap items-center gap-4 rounded-2xl p-4">
+            <RotateCcw className="size-5 shrink-0 text-select" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-[14.5px] font-medium">{slotTitle(s)} has your edits</span>
+              <span className="text-[13px] leading-relaxed text-muted-foreground">
+                Game crashing, or something looks wrong? Put the original back: {slotTitle(s)} goes back to how it was before you edited it.
+              </span>
+            </span>
+            <Button variant="secondary" size="sm" onClick={() => onRestore(s.file)}>
+              Put the original back
+            </Button>
+          </div>
+        ))}
         <RadioGroup.Root value={file ?? ''} onValueChange={onFile} className="grid gap-3 md:grid-cols-2" aria-label="Save to edit">
           {ordered.map((s, i) => {
             const active = file === s.file;

@@ -52,7 +52,7 @@ export function Send({
     if (started.current || !state) return;
     started.current = true;
     void (async () => {
-      setError(mode === 'edits' ? await act('/api/patch', toPatch(draft, slot, state.selectionId)) : await act('/api/restore', {}));
+      setError(mode === 'edits' ? await act('/api/patch', toPatch(draft, slot, state.selectionId)) : await act('/api/restore', { slot: slot.file, selectionId: state.selectionId }));
     })();
   }, [state, act, draft, slot, mode]);
 

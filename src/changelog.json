@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.2.8",
+    "date": "2026-12-03",
+    "notes": [
+      "Crash fix: police, emergency and military vehicles are no longer offered in the Garage, and picks of them are dropped",
+      "Ammo refill only fills to the game's own full load; rockets, spears, grenades and sticky bombs are left alone",
+      "New: 'Put the original back' on the save list, so you can undo an edited save any time, even after closing the app"
+    ]
+  },
+  {
     "version": "0.2.7",
     "date": "2026-12-03",
     "notes": [

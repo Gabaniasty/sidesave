@@ -258,7 +258,16 @@ function Flow() {
         {screen === 'signin' && <SignIn onBack={() => setScreen('connect')} onNext={() => setScreen(state?.paired ? 'copy' : 'pair')} />}
         {screen === 'pair' && <Pair onBack={() => setScreen('signin')} onNext={() => setScreen('copy')} />}
         {screen === 'copy' && <CopySaves onBack={() => setScreen('pair')} onNext={() => setScreen('choose')} />}
-        {screen === 'choose' && <ChooseSave file={file} onFile={setFile} onBack={() => setScreen('copy')} onNext={() => setScreen('edit')} />}
+        {screen === 'choose' && <ChooseSave
+            file={file}
+            onFile={setFile}
+            onBack={() => setScreen('copy')}
+            onNext={() => setScreen('edit')}
+            onRestore={(f) => {
+              setFile(f);
+              setScreen('restore');
+            }}
+          />}
         {screen === 'edit' && slot && (
           <Edit
             slot={slot}
@@ -284,6 +293,8 @@ function Flow() {
             }}
             onDone={() => {
               setRestored(screen === 'restore');
+              // The original is back, so the picks that made the edit go too: they'd only send the same edit again.
+              if (screen === 'restore') setDrafts((all) => Object.fromEntries(Object.entries(all).filter(([f]) => f !== slot.file)));
               setScreen('done');
             }}
           />

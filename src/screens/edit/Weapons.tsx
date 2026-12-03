@@ -55,7 +55,9 @@ export function Weapons({ slot, draft, setDraft, art, safe }: TabProps) {
     'Gun';
   const allPlain = plainIds.length > 0 && plainIds.every((id) => picked.has(id));
 
-  const ammoLow = (data.ammo ?? []).filter((a) => a.value < (a.full ?? a.max));
+  // Only ammo types with a known full load: one without (rockets, spears, grenades, sticky bombs) would get 9,999, far past
+  // anything the game holds, so it's left alone.
+  const ammoLow = (data.ammo ?? []).filter((a) => a.full != null && a.value < a.full);
   const ammoOn = ammoLow.length > 0 && ammoLow.every((a) => draft.ammo[`${a.inv}:${a.idx}`]);
 
   return (
@@ -78,7 +80,7 @@ export function Weapons({ slot, draft, setDraft, art, safe }: TabProps) {
                 for (const a of ammoLow) {
                   const k = `${a.inv}:${a.idx}`;
                   if (ammoOn) delete ammo[k];
-                  else ammo[k] = { inv: a.inv, idx: a.idx, value: a.value, newValue: a.full ?? a.max, label: `${a.label} (${a.inv === 0 ? 'Lucia' : 'Jason'})` };
+                  else ammo[k] = { inv: a.inv, idx: a.idx, value: a.value, newValue: a.full!, label: `${a.label} (${a.inv === 0 ? 'Lucia' : 'Jason'})` };
                 }
                 return { ...d, ammo };
               })

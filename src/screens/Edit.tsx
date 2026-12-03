@@ -7,6 +7,7 @@ import { Button, Switch } from '../components/ui';
 import { loadArt, type ArtMap } from '../lib/art';
 import { cn } from '../lib/cn';
 import { lines, type Draft } from '../lib/draft';
+import { useEngine } from '../lib/engine';
 import { slotTitle, type Slot } from '../lib/sg';
 import { Character } from './edit/Character';
 import { Advanced } from './edit/Advanced';
@@ -52,6 +53,7 @@ export function Edit({ slot, draft, setDraft, safe, tab, setTab, onBack, onNext 
   useEffect(() => {
     void loadArt().then(setArt);
   }, []);
+  const local = !!useEngine().state?.localEdit;
   const all = lines(draft);
   const page = EDIT_NAV.find((t) => t.id === tab) ?? EDIT_NAV[0];
   const T = TABS.find((t) => t.id === tab);
@@ -98,10 +100,12 @@ export function Edit({ slot, draft, setDraft, safe, tab, setTab, onBack, onNext 
               <ArrowLeft className="size-4" />
               Back
             </Button>
-            <span className="hidden truncate text-[13px] text-muted-foreground md:inline">Editing {slotTitle(slot)} only. Every other save goes back as it was.</span>
+            <span className="hidden truncate text-[13px] text-muted-foreground md:inline">
+              {local ? `Editing ${slotTitle(slot)}, opened from this computer.` : `Editing ${slotTitle(slot)} only. Every other save goes back as it was.`}
+            </span>
           </div>
           <Button disabled={all.length === 0} onClick={onNext}>
-            Review and send
+            {local ? 'Save and download' : 'Review and send'}
             {all.length > 0 && <span className="tabular -ml-0.5 opacity-70">({all.length})</span>}
             <ArrowRight className="size-4" />
           </Button>

@@ -47,6 +47,25 @@ export async function api<T = any>(path: string, body?: unknown): Promise<T> {
 
 export const q = (file: string) => '?file=' + encodeURIComponent(file);
 
+/** Sends a file's bytes to the engine (application/octet-stream), as /api/local-open and /api/local-enc/inspect take them. */
+export async function apiUpload<T = any>(path: string, file: Blob, name: string): Promise<T> {
+  if (demo) return fakeApi(path, { name, size: file.size }) as Promise<T>;
+  let r: Response;
+  try {
+    r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file, credentials: 'same-origin', signal: AbortSignal.timeout(180_000) });
+  } catch {
+    throw new SgError('engine_offline');
+  }
+  let data: any = null;
+  try {
+    data = await r.json();
+  } catch {
+    /* empty body */
+  }
+  if (!r.ok) throw new SgError(data?.error ?? (r.status >= 500 || r.status === 404 ? 'engine_offline' : 'request_failed'), data?.detail);
+  return data as T;
+}
+
 // ---------------------------------------------------------------- state
 
 export type JobKind = 'pair' | 'download' | 'patch' | 'upload' | 'restore' | 'recover' | string;
@@ -114,6 +133,12 @@ export type SgState = {
     signin: { status: string; code: string | null; link: string | null; expiresIn: number | null; error: string | null };
   };
   backupReady?: boolean | null;
+  /** A save file opened on its own from this computer (not a download from the PS5): edits are saved to it locally. */
+  localEdit?: boolean;
+  /** While a save opened from an encrypted PS5 image is open: its image and the last export. */
+  encrypted?: { name: string; inner: string; size: number; account?: string | null; export: null | { name: string; size: number; upToDate: boolean } } | null;
+  /** Whether an encrypted save can be unlocked and locked again now (a GarlicSaves sign-in, or a local worker). */
+  encryptedCrypto?: boolean;
 };
 
 export const AUTOSAVE = 'sdimg_sce_sdmemory';
@@ -149,6 +174,12 @@ const STAGE: Record<string, string> = {
   uploaded: 'Your saves are back on the PS5',
   recover_check: 'Checking the backup',
   starting: 'Starting',
+  enc_decrypting: 'Unlocking your save',
+  enc_checking: 'Checking the save',
+  enc_opened: 'Opened',
+  enc_preparing: 'Getting it ready',
+  enc_exported: 'Ready to copy back',
+  local_saved: 'Saved on this computer',
 };
 export const stageText = (s: string | undefined) => (s && STAGE[s]) || 'Working';
 
@@ -184,6 +215,23 @@ const ERR: Record<string, string> = {
   busy: 'Something is still running. Wait for it to finish.',
   selection_changed: 'The open saves changed. Copy them from the PS5 again.',
   internal: 'The engine hit an error it didn’t expect. Its window has the details.',
+  invalid_recovery_file: 'That isn’t a GTA VI story save this app can open. Choose a decrypted SARC0000 to SARC0014 or memory.dat file, or an encrypted sdimg_ save from the PS5.',
+  enc_not_image: 'That isn’t an encrypted PS5 save image. Choose the sdimg_SAVEDATASARC… file (or the folder, or a zip of it) copied off the PS5.',
+  enc_bad_name: 'The save image was renamed, so the app can’t tell which save it is. Give it back the name the PS5 gave it (sdimg_SAVEDATASARC0001 and so on).',
+  enc_decrypted: 'That save is already decrypted. Choose it again: the app opens decrypted files directly.',
+  enc_none: 'No GTA VI story save was found in that.',
+  enc_too_big: 'That file is too big to be a GTA VI save.',
+  enc_two_copies: 'That holds two copies of the same save. Choose just one.',
+  enc_no_upload: 'The upload was lost. Choose the file again.',
+  enc_decrypt_bad: 'The save couldn’t be unlocked: the copy may be damaged. Copy it off the PS5 again and retry.',
+  enc_no_keystone: 'The save’s sce_sys folder is missing its keystone. Copy the whole save folder off the PS5, with sce_sys.',
+  enc_no_sfo: 'The save’s sce_sys folder is missing param.sfo. Copy the whole save folder off the PS5, with sce_sys.',
+  enc_bad_checksum: 'The save’s header is damaged, so it can’t be locked again safely.',
+  enc_size_changed: 'The edited save no longer fits its image. Remove some picks and save again.',
+  enc_not_open: 'No encrypted save is open. Open it again.',
+  enc_no_export: 'Make the edited copy first, then download it.',
+  enc_no_account: 'The save doesn’t say which PS5 account it belongs to, so it can’t be locked again.',
+  enc_bad_account: 'That isn’t a PS5 account ID (16 hex digits).',
 };
 /** The engine's log lines as text (entries are {t, m} or plain strings). */
 export const logText = (log?: unknown[]) => (log ?? []).map((e) => (typeof e === 'string' ? e : String((e as { m?: unknown })?.m ?? ''))).join(' | ');

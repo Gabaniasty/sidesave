@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
-import { GROWTH_NAME, levelName, whoName, type GrowthKey, type LevelKey, type Who, type WorldEdit } from '../../lib/draft';
+import { GROWTH_NAME, levelName, whoName, type CharEdit, type GrowthKey, type LevelKey, type Who, type WorldEdit } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
 import { Loading, PickRow, Section, Unavailable, WhoSwitch, Why, type TabProps } from './common';
@@ -17,14 +17,20 @@ type World = {
   armourMax?: number;
   levels: { problem: string | null; characters: { key: Who; levels: Partial<Record<LevelKey, Lv>> }[] } | null;
   growth: { max: number; problem: string | null; characters: { key: Who; capacities: Partial<Record<GrowthKey, { value: number; max: number }>> }[] } | null;
-  player: { skillMax: number; characters: { key: Who; skills: number[]; meter: number; attributesProblem: string | null }[] } | null;
+  player: {
+    skillMax: number;
+    characters: { key: Who; skills: number[]; meter: number; attributesProblem: string | null; vest?: Vest }[];
+  } | null;
   fog: { mapTotal: number; missing: number | unknown[]; problem: string | null } | null;
 };
+
+/** A character's armour vest (engine player.py): state worn / stored / can_add / no_vest / unknown. */
+type Vest = { state: string; armour: number | null; max: number | null; owned: boolean | null; canWear?: boolean; canRemove?: boolean; removeProblem?: string | null };
 
 const LEVELS: LevelKey[] = ['muscle', 'cardio', 'focus'];
 const GROWTH: GrowthKey[] = ['healthmax', 'staminamax', 'meleestaminamax', 'specialabilitymax'];
 
-export function Character({ slot, draft, setDraft }: TabProps) {
+export function Character({ slot, draft, setDraft, safe }: TabProps) {
   const { data, error, loading } = useLoad<World>('/api/world' + q(slot.file));
   const [who, setWho] = useState<Who>('lucia');
   if (loading) return <Loading />;
@@ -171,6 +177,8 @@ export function Character({ slot, draft, setDraft }: TabProps) {
         )}
       </Section>
 
+      {pl?.vest && <VestSection who={who} vest={pl.vest} edit={w[who] ?? {}} safe={safe} set={(k, on) => setW((x) => ({ ...x, [who]: { ...x[who], [k]: on ? true : undefined } }))} />}
+
       <Section title="Health, armour and the world" note="These apply to both characters.">
         <div className="flex flex-col">
           {data.health != null && (
@@ -231,5 +239,63 @@ export function Character({ slot, draft, setDraft }: TabProps) {
         </div>
       </Section>
     </div>
+  );
+}
+
+/** The armour vest: give it its armour, put it on, or take it away (so a new vest can be bought in a new colour). */
+function VestSection({ who, vest, edit, safe, set }: { who: Who; vest: Vest; edit: CharEdit; safe: boolean; set: (k: 'vest' | 'wearVest' | 'removeVest', on: boolean) => void }) {
+  const name = whoName(who);
+  const stateText =
+    vest.state === 'worn'
+      ? `${name} is wearing the vest${vest.armour != null ? `, ${vest.armour} of ${vest.max ?? 150} armour` : ''}.`
+      : vest.state === 'stored'
+        ? `${name} owns a vest that isn’t on, and it keeps its armour.`
+        : vest.state === 'can_add'
+          ? `${name} owns a vest with no armour.`
+          : vest.state === 'no_vest'
+            ? `${name} has no vest. Buy one in the game first.`
+            : `The editor can’t tell what ${name}’s vest is doing in this save.`;
+  return (
+    <Section title="Body armour" note={stateText}>
+      <div className="flex flex-col">
+        {vest.state === 'can_add' && (
+          <PickRow
+            title="Give the vest full armour"
+            note="150 armour on the vest you own. The game shows it once you put the vest on at a wardrobe. Tested on a PS5."
+            on={!!edit.vest}
+            disabled={!!edit.removeVest}
+            why="You picked removing the body armour, which takes the vest away."
+            onToggle={() => set('vest', !edit.vest)}
+          />
+        )}
+        {vest.canWear && (
+          <PickRow
+            title="Put the vest on"
+            note="Wears the vest in the save, so its armour shows as soon as it loads. Experimental: not tested on a PS5 yet."
+            on={!!edit.wearVest}
+            disabled={safe || !!edit.removeVest}
+            why={safe ? 'Turn on Experimental features at the top to use this.' : 'You picked removing the body armour, which takes the vest away.'}
+            onToggle={() => set('wearVest', !edit.wearVest)}
+          />
+        )}
+        {(vest.canRemove || vest.removeProblem) && (
+          <PickRow
+            title="Remove body armour"
+            note="Takes every vest and its armour away, as before the first vest. The game won’t let you change a vest’s colour once you own one, so this lets you buy a new vest and pick its colour. Experimental: not tested on a PS5 yet."
+            on={!!edit.removeVest}
+            disabled={safe || !vest.canRemove || !!edit.vest || !!edit.wearVest}
+            why={
+              safe
+                ? 'Turn on Experimental features at the top to use this.'
+                : !vest.canRemove
+                  ? 'This save keeps the vest in a way the editor doesn’t recognise, so it’s left alone.'
+                  : 'Untick giving the vest armour or putting it on first: those keep the vest.'
+            }
+            onToggle={() => set('removeVest', !edit.removeVest)}
+          />
+        )}
+        {vest.state !== 'can_add' && !vest.canWear && !vest.canRemove && !vest.removeProblem && <Why className="py-3">Nothing to change here for {name} right now.</Why>}
+      </div>
+    </Section>
   );
 }

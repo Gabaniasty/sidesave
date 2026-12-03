@@ -175,12 +175,45 @@ function fixForPart(code: string | undefined, d: Draft): Fix | null {
           remove: (x) => ({ ...x, plates: {} }),
         };
       break;
+    case 'vehicle_active':
+      return {
+        part: 'Garage › Your vehicles',
+        what: 'One car you picked to remove is a character’s only personal vehicle right now, so the game still needs it.',
+        how: 'In the game, switch that character to another car and save, then copy your saves again. For now, remove these picks:',
+        items: (d.garageRemove ?? []).map((r) => `Remove car: ${r.label}`),
+        remove: (x) => ({ ...x, garageRemove: [] }),
+      };
+    case 'armour_layout':
+      return {
+        part: 'Character › Body armour',
+        what: 'This save keeps the vest or its armour in a way the editor doesn’t recognise, so it can’t be removed safely.',
+        how: 'Remove these picks:',
+        items: lines(d).filter((l) => /body armour/.test(l.label)).map((l) => `${l.label}: ${l.value}`),
+        remove: (x) => ({ ...x, world: { ...x.world, lucia: { ...x.world.lucia, removeVest: undefined }, jason: { ...x.world.jason, removeVest: undefined } } }),
+      };
+    case 'unlock_layout':
+      return {
+        part: 'Weapons',
+        what: 'This save’s weapon unlock lists aren’t laid out the way the engine expects, so the variants are left alone.',
+        how: 'Remove this pick:',
+        items: ['Weapon variants: Make equippable'],
+        remove: (x) => ({ ...x, fixVariants: undefined }),
+      };
+    case 'record_shared':
+    case 'remove_unsupported':
+      if (d.garageRemove?.length)
+        return {
+          part: 'Garage › Your vehicles',
+          what: 'One car you picked to remove shares its record with another car, or is a kind the editor can’t take out.',
+          how: 'Remove these picks:',
+          items: d.garageRemove.map((r) => `Remove car: ${r.label}`),
+          remove: (x) => ({ ...x, garageRemove: [] }),
+        };
+      break;
     case 'no_donor':
     case 'unknown_model':
     case 'no_edition_car':
     case 'not_supported_yet':
-    case 'record_shared':
-    case 'remove_unsupported':
       if (garageCars.length)
         return {
           part: 'Garage › Add vehicles',

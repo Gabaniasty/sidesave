@@ -14,6 +14,10 @@ export type ValueEdit = { inv: number; idx: number; value: number; newValue: num
 export type LevelKey = 'muscle' | 'cardio' | 'focus';
 export type GrowthKey = 'healthmax' | 'staminamax' | 'meleestaminamax' | 'specialabilitymax';
 
+/** One character's World edits. vest: give an owned vest its armour; wearVest: put it on; removeVest: take every vest and
+ *  its armour away, so a new one can be bought and its colour picked (can't go with the other two). */
+export type CharEdit = { skills?: number; meter?: 'full'; vest?: true; wearVest?: true; removeVest?: true };
+
 export type WorldEdit = {
   time?: { hour: number; minute: number };
   health?: number;
@@ -21,8 +25,8 @@ export type WorldEdit = {
   fog?: 'known';
   levels?: Partial<Record<Who, Partial<Record<LevelKey, number>>>>;
   growth?: Partial<Record<Who, Partial<Record<GrowthKey, number>>>>;
-  lucia?: { skills?: number; meter?: 'full' };
-  jason?: { skills?: number; meter?: 'full' };
+  lucia?: CharEdit;
+  jason?: CharEdit;
 };
 
 export type Draft = {
@@ -35,10 +39,18 @@ export type Draft = {
   outfits: Partial<Record<Who, { ids: string[]; labels: string[]; clear?: string[] }>>;
   /** unseen: a model never seen in a game-written garage (police, emergency, military ...); the engine takes it only with
    *  experimental: true. Older drafts lack the flag, so a missing one counts as unseen. */
-  garageAdd: { model: string; label: string; unseen?: boolean }[];
+  garageAdd: { model: string; label: string; unseen?: boolean; police?: boolean }[];
+  /** Cars to take out of the save, by their row GUID ("guid:<16 hex>"). */
+  garageRemove?: { id: string; label: string }[];
+  /** Clear the red tag on cars an editor added (experimental). */
+  garageUntag?: boolean;
+  /** Upgrades to fit on parked cars, by record id (experimental). */
+  garageUpgrades?: Record<string, { key: string; label: string; add: string[] }>;
   garageGive: { id: string; label: string }[];
   plates: Record<string, { key: string; from: string; to: string; label: string }>;
   world: WorldEdit;
+  /** Make the weapon variants the characters own equippable in the weapon locker (engine fixVariants). */
+  fixVariants?: boolean;
   completion: Record<string, unknown>;
   completionLabels: Record<string, string>;
   /** Single save values (the engine's Save data edits), keyed by section + path. */
@@ -83,6 +95,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   body.guns = guns;
   const cons = Object.fromEntries(Object.entries(d.consumables).filter(([, v]) => v).map(([k]) => [k, 'all']));
   if (Object.keys(cons).length) body.consumables = cons;
+  if (d.fixVariants) body.fixVariants = true;
   const items = Object.values(d.items).map(({ owner, item }) => ({ owner, item }));
   if (items.length) body.items = { add: items };
   const outfits = Object.fromEntries(
@@ -91,12 +104,17 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
       .map(([k, v]) => [k, v!.clear?.length ? { add: v!.ids, clear: v!.clear } : v!.ids]),
   );
   if (Object.keys(outfits).length) body.outfits = outfits;
-  if (d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length) {
+  const removes = d.garageRemove ?? [];
+  const upgrades = Object.values(d.garageUpgrades ?? {}).filter((u) => u.add.length);
+  if (d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length) {
     body.garage = {
-      add: d.garageAdd.map((a) => ({ model: a.model })),
+      add: d.garageAdd.map((a) => ({ model: a.model, ...(a.police ? { police: true } : {}) })),
+      ...(removes.length ? { remove: removes.map((r) => r.id) } : {}),
+      ...(d.garageUntag ? { untag: 'all' } : {}),
+      ...(upgrades.length ? { upgrades: upgrades.map(({ key, add }) => ({ key, add })) } : {}),
       ...(d.garageGive.length ? { properties: { give: d.garageGive.map((g) => g.id), ledger: true } } : {}),
       ...(Object.keys(d.plates).length ? { plates: Object.values(d.plates).map(({ key, from, to }) => ({ key, from, to })) } : {}),
-      experimental: d.garageAdd.some((a) => a.unseen !== false),
+      experimental: d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0,
       ...(isAutosave(slot) ? { autosave: true } : {}),
     };
   }
@@ -159,9 +177,16 @@ export function lines(d: Draft): Line[] {
         value: `+${itemCount[w]}`,
         remove: (x) => ({ ...x, items: Object.fromEntries(Object.entries(x.items).filter(([, v]) => v.owner !== w)) }),
       });
+  if (d.fixVariants) out.push({ group: 'Weapons', label: 'Weapon variants', value: 'Make equippable', remove: (x) => ({ ...x, fixVariants: undefined }) });
   d.garageAdd.forEach((a) =>
-    out.push({ group: 'Garage', label: a.unseen ? 'Add car (experimental)' : 'Add car', value: a.label, remove: (x) => ({ ...x, garageAdd: x.garageAdd.filter((y) => y.model !== a.model) }) }),
+    out.push({ group: 'Garage', label: a.unseen || a.police ? 'Add car (experimental)' : 'Add car', value: a.police ? `${a.label}, police look` : a.label, remove: (x) => ({ ...x, garageAdd: x.garageAdd.filter((y) => y.model !== a.model) }) }),
   );
+  for (const r of d.garageRemove ?? [])
+    out.push({ group: 'Garage', label: 'Remove car', value: r.label, remove: (x) => ({ ...x, garageRemove: (x.garageRemove ?? []).filter((y) => y.id !== r.id) }) });
+  if (d.garageUntag) out.push({ group: 'Garage', label: 'Red tag (experimental)', value: 'Clear', remove: (x) => ({ ...x, garageUntag: undefined }) });
+  for (const [k, u] of Object.entries(d.garageUpgrades ?? {}))
+    if (u.add.length)
+      out.push({ group: 'Garage', label: `Upgrades · ${u.label}`, value: u.add.join(', '), remove: (x) => ({ ...x, garageUpgrades: omit(x.garageUpgrades ?? {}, k) }) });
   for (const g of d.garageGive)
     out.push({ group: 'Garage', label: 'Get property', value: g.label, remove: (x) => ({ ...x, garageGive: x.garageGive.filter((y) => y.id !== g.id) }) });
   for (const [k, p] of Object.entries(d.plates))
@@ -192,6 +217,12 @@ export function lines(d: Draft): Line[] {
       out.push({ group: 'Character', label: `${whoName(who)} · skills`, value: `${w[who]!.skills}`, remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], skills: undefined } } }) });
     if (w[who]?.meter)
       out.push({ group: 'Character', label: `${whoName(who)} · special meter`, value: 'Full', remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], meter: undefined } } }) });
+    if (w[who]?.vest)
+      out.push({ group: 'Character', label: `${whoName(who)} · vest armour`, value: 'Full', remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], vest: undefined } } }) });
+    if (w[who]?.wearVest)
+      out.push({ group: 'Character', label: `${whoName(who)} · vest`, value: 'Put on', remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], wearVest: undefined } } }) });
+    if (w[who]?.removeVest)
+      out.push({ group: 'Character', label: `${whoName(who)} · body armour`, value: 'Remove', remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], removeVest: undefined } } }) });
   }
   if (w.health) out.push({ group: 'Character', label: 'Health', value: `${w.health}`, remove: (x) => setW(x, 'health') });
   if (w.armour) out.push({ group: 'Character', label: 'Armour', value: 'Full', remove: (x) => setW(x, 'armour') });

@@ -251,7 +251,8 @@ async function fakeGarage(file: string) {
   }
   const owned = catalogue.slice(0, 3);
   return {
-    vehicles: owned.map((c, i) => ({ model: c.model, label: c.label, where: 'garage', property: 'g1', spot: i, spotId: `g1:${i}`, record: 'game', key: `k${i}`, plate: i === 0 ? 'EN4  76T' : null, plateEdit: i === 0, plateWhy: i === 0 ? null : 'not_parked' })),
+    vehicles: owned.map((c, i) => ({ model: c.model, label: c.label, where: 'garage', property: 'g1', spot: i, spotId: `g1:${i}`, record: 'game', key: `k${i}`, plate: i === 0 ? 'EN4  76T' : null, plateEdit: i === 0, plateWhy: i === 0 ? null : 'not_parked', guid: (0x1000 + i).toString(16).padStart(16, '0'), tagged: i === 1, untagEdit: i === 1, upgradeEdit: i === 0, upgrades: i === 0 ? { installed: [], canAdd: ['turbo', 'transmission', 'nitrous'], blocked: [] } : null })),
+    untag: { count: 1, experimental: true, tested: false },
     spots: Array.from({ length: 10 }, (_, i) => ({ id: `g1:${i}`, property: 'g1', label: 'Little Havana garage', garage: 'garage_10', ambient: false, index: i, free: i >= 3, experimental: false })),
     freeSpots: 7,
     properties: [
@@ -324,7 +325,7 @@ function fakeItems() {
     })),
     outfitSlots: OUTFIT_SLOTS.map((slot, i) => ({ slot, empty: !USED[key].includes(i), has: i === 0 ? `${key[0]}-${slot}` : null })),
   });
-  return { characters: [ch('lucia', 'Lucia'), ch('jason', 'Jason')], outfits: { characters: [oc('lucia', 'Lucia'), oc('jason', 'Jason')] }, errors: {} };
+  return { characters: [ch('lucia', 'Lucia'), ch('jason', 'Jason')], outfits: { characters: [oc('lucia', 'Lucia'), oc('jason', 'Jason')] }, errors: {}, variantStates: { count: 2, owned: 18, unlisted: 0, problem: null } };
 }
 
 const FAKE_WORLD = {
@@ -343,7 +344,7 @@ const FAKE_WORLD = {
     meleestaminamax: { value: 35, label: 'Melee stamina', max: 100, consistent: true },
     specialabilitymax: { value: 50, label: 'Focus', max: 100, consistent: true },
   } })) },
-  player: { skillMin: 1, skillMax: 99, characters: ['lucia', 'jason'].map((key) => ({ key, name: key === 'lucia' ? 'Lucia' : 'Jason', meter: 40, skills: [12, 30, 8, 22, 5, 40, 18, 9], profile: -25, attributesProblem: null })) },
+  player: { skillMin: 1, skillMax: 99, characters: ['lucia', 'jason'].map((key) => ({ key, name: key === 'lucia' ? 'Lucia' : 'Jason', meter: 40, skills: [12, 30, 8, 22, 5, 40, 18, 9], profile: -25, attributesProblem: null, vest: key === 'lucia' ? { state: 'can_add', armour: 0, max: 150, owned: true, canWear: true, canRemove: true, removeProblem: null } : { state: 'worn', armour: 150, max: 150, owned: true, canWear: false, canRemove: true, removeProblem: null } })) },
   fog: { regions: { named: 20, cells: 310 }, mapTotal: 889, missing: 559, problem: null },
   errors: {},
 };

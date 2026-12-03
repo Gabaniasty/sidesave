@@ -17,6 +17,7 @@ type SlotDetail = {
 
 export function Weapons({ slot, draft, setDraft, art }: TabProps) {
   const { data, error, loading } = useLoad<SlotDetail>('/api/slot' + q(slot.file));
+  const inv = useLoad<{ variantStates?: { count: number; owned?: number; problem: string | null } | null }>('/api/items' + q(slot.file));
   const [who, setWho] = useState<Who>('lucia');
   if (loading) return <Loading />;
   if (error || !data) return <Unavailable why={error} />;
@@ -55,6 +56,14 @@ export function Weapons({ slot, draft, setDraft, art }: TabProps) {
               })
             }
           />
+          {!!inv.data?.variantStates?.count && !inv.data.variantStates.problem && (
+            <PickRow
+              title="Make weapon variants equippable"
+              note={`${inv.data.variantStates.count} weapon variant${inv.data.variantStates.count === 1 ? '' : 's'} the characters own won’t show in the weapon locker yet. This sets them to owned, the way the game does for a variant you buy. Tested on a PS5.`}
+              on={!!draft.fixVariants}
+              onToggle={() => setDraft((d) => ({ ...d, fixVariants: d.fixVariants ? undefined : true }))}
+            />
+          )}
           {WHO.map((w) => {
             const c = data.consumables?.characters.find((x) => x.key === w);
             const room = c?.consumables.filter((x) => x.state === 'add' || x.state === 'raise') ?? [];

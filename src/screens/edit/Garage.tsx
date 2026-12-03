@@ -7,10 +7,13 @@ import { vehiclePic } from '../../lib/art';
 import { cn } from '../../lib/cn';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
-import { Chips, ExperimentalTag, Explain, Loading, SearchBox, Section, Unavailable, type TabProps } from './common';
+import { Chips, ExperimentalTag, Explain, Loading, PickRow, SearchBox, Section, Unavailable, type TabProps } from './common';
 
-type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string; special?: boolean };
-type Vehicle = { model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean; plateWhy?: string | null };
+type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string; special?: boolean; policeLook?: boolean };
+type Vehicle = {
+  model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean; plateWhy?: string | null;
+  guid?: string; tagged?: boolean; untagEdit?: boolean; upgradeEdit?: boolean; upgrades?: { installed: string[]; canAdd: string[]; blocked: string[] } | null;
+};
 type Property = { id: string; kind: string; label: string; name: string; owned: boolean; experimental: boolean };
 type GarageData = {
   vehicles: Vehicle[];
@@ -19,6 +22,7 @@ type GarageData = {
   catalogue: Model[];
   maxVehicles: number;
   problem: string | null;
+  untag?: { count: number } | null;
 };
 
 /** Classes that can't leave a car garage: no story-mode hangar or dock, and trains and trailers aren't driven on their own. */
@@ -162,11 +166,65 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                       </span>
                     </Explain>
                   )}
+                  {!safe && v.upgradeEdit && !!v.upgrades?.canAdd.length && v.key && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[12px] text-muted-foreground">Upgrades:</span>
+                      {v.upgrades.canAdd.map((u) => {
+                        const k = v.key!;
+                        const on = !!draft.garageUpgrades?.[k]?.add.includes(u);
+                        return (
+                          <button
+                            key={u}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() =>
+                              setDraft((d) => {
+                                const cur = d.garageUpgrades?.[k]?.add ?? [];
+                                const add = on ? cur.filter((x) => x !== u) : [...cur, u];
+                                return { ...d, garageUpgrades: { ...d.garageUpgrades, [k]: { key: k, label: v.label, add } } };
+                              })
+                            }
+                            className={cn('h-7 rounded-lg px-2.5 text-[12px] capitalize', on ? 'bg-primary text-primary-foreground' : 'bg-tint/[0.06] text-muted-foreground hover:text-foreground')}
+                          >
+                            {u}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {v.guid && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((d) => {
+                          const id = `guid:${v.guid}`;
+                          const cur = d.garageRemove ?? [];
+                          return { ...d, garageRemove: cur.some((r) => r.id === id) ? cur.filter((r) => r.id !== id) : [...cur, { id, label: v.label }] };
+                        })
+                      }
+                      className={cn(
+                        'self-start rounded-lg px-2.5 py-1 text-[12px] transition-colors',
+                        draft.garageRemove?.some((r) => r.id === `guid:${v.guid}`) ? 'bg-bad/15 text-bad' : 'text-muted-foreground hover:bg-tint/[0.06] hover:text-foreground',
+                      )}
+                    >
+                      {draft.garageRemove?.some((r) => r.id === `guid:${v.guid}`) ? 'Will be removed · undo' : 'Remove this car'}
+                    </button>
+                  )}
                 </div>
               </li>
               );
             })}
           </ul>
+        )}
+        {!!data.untag?.count && (
+          <PickRow
+            title={`Clear the red tag on ${data.untag.count} added car${data.untag.count === 1 ? '' : 's'}`}
+            note="Cars an editor added can show a red tag that stops them being customised. This clears that one flag, the likeliest cause. Experimental: not tested on a PS5 yet."
+            on={!!draft.garageUntag}
+            disabled={safe}
+            why="Turn on Experimental features at the top to use this."
+            onToggle={() => setDraft((d) => ({ ...d, garageUntag: d.garageUntag ? undefined : true }))}
+          />
         )}
       </Section>
 
@@ -255,6 +313,17 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                   </span>
                 </button>
                 </Explain>
+                {on && m.policeLook && !safe && (
+                  <label className="mt-1.5 flex items-center gap-2 px-1 text-[12.5px]">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--primary)]"
+                      checked={!!draft.garageAdd.find((a) => a.model === m.model)?.police}
+                      onChange={(e) => setDraft((d) => ({ ...d, garageAdd: d.garageAdd.map((a) => (a.model === m.model ? { ...a, police: e.target.checked || undefined } : a)) }))}
+                    />
+                    Police look (experimental)
+                  </label>
+                )}
                 {m.special ? (
                   <Explain
                     why={

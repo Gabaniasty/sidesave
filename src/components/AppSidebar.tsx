@@ -91,6 +91,7 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
                   <button
                     type="button"
                     onClick={() => !it.disabled && !on && onPick(it.id)}
+                    aria-label={narrow ? it.label : undefined}
                     aria-current={on ? 'page' : undefined}
                     aria-disabled={it.disabled}
                     className={cn(

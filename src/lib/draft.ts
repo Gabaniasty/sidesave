@@ -16,13 +16,16 @@ export type GrowthKey = 'healthmax' | 'staminamax' | 'meleestaminamax' | 'specia
 
 /** One character's World edits. vest: give an owned vest its armour; wearVest: put it on; removeVest: take every vest and
  *  its armour away, so a new one can be bought and its colour picked (can't go with the other two). */
-export type CharEdit = { skills?: number; meter?: 'full'; vest?: true; wearVest?: true; removeVest?: true };
+export type CharEdit = { skills?: number; meter?: 'full'; profile?: number; vest?: true; wearVest?: true; removeVest?: true };
 
 export type WorldEdit = {
   time?: { hour: number; minute: number };
   health?: number;
   armour?: 'full';
   fog?: 'known';
+  /** Jason and Lucia's relationship score, within the story's caps; or relationshipForce, which unlocks it and maxes it out. */
+  relationship?: number;
+  relationshipForce?: true;
   levels?: Partial<Record<Who, Partial<Record<LevelKey, number>>>>;
   growth?: Partial<Record<Who, Partial<Record<GrowthKey, number>>>>;
   lucia?: CharEdit;
@@ -32,7 +35,10 @@ export type WorldEdit = {
 export type Draft = {
   money: Record<string, ValueEdit>;
   ammo: Record<string, ValueEdit>;
-  guns: Partial<Record<Who, { ids: string[]; labels: string[] }>>;
+  /** Guns to add. ids are all picks; exp marks the experimental recipes among them and copy the guns copied from the other character. */
+  guns: Partial<Record<Who, { ids: string[]; labels: string[]; exp?: string[]; copy?: string[] }>>;
+  /** Ordinary ammo types a character doesn't carry yet, added at a full load (experimental). */
+  missingAmmo?: Partial<Record<Who, boolean>>;
   consumables: Partial<Record<Who, boolean>>;
   items: Record<string, { owner: Who; item: string; label: string }>;
   /** Saved outfits to copy in; `clear` lists the outfit slots (8 hex) emptied first, so an outfit picked for a slot in use replaces what's there. */
@@ -91,8 +97,24 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   body.raw = Object.values(d.raw ?? {}).map(({ section, path, value, newValue, label }) => ({ section, path, value, newValue, label }));
   body.world = d.world;
   body.completion = withPermissions(d.completion);
-  const guns = Object.fromEntries(Object.entries(d.guns).filter(([, v]) => v && v.ids.length).map(([k, v]) => [k, v!.ids]));
+  const guns: Record<string, unknown> = {};
+  const exp: Record<string, string[]> = {};
+  const copy: Record<string, string[]> = {};
+  for (const w of WHO) {
+    const g = d.guns[w];
+    if (!g?.ids.length) continue;
+    const e = new Set(g.exp ?? []);
+    const c = new Set(g.copy ?? []);
+    const plain = g.ids.filter((id) => !e.has(id) && !c.has(id));
+    if (plain.length) guns[w] = plain;
+    if (e.size) exp[w] = [...e];
+    if (c.size) copy[w] = [...c];
+  }
+  if (Object.keys(exp).length) guns.experimental = exp;
+  if (Object.keys(copy).length) guns.copy = copy;
   body.guns = guns;
+  const miss = Object.fromEntries(Object.entries(d.missingAmmo ?? {}).filter(([, v]) => v).map(([k]) => [k, 'all']));
+  if (Object.keys(miss).length) body.missingAmmo = miss;
   const cons = Object.fromEntries(Object.entries(d.consumables).filter(([, v]) => v).map(([k]) => [k, 'all']));
   if (Object.keys(cons).length) body.consumables = cons;
   if (d.fixVariants) body.fixVariants = true;
@@ -151,6 +173,8 @@ export function lines(d: Draft): Line[] {
     const g = d.guns[w];
     if (g?.ids.length)
       out.push({ group: 'Weapons', label: `${whoName(w)} · guns`, value: `+${g.ids.length}`, remove: (x) => ({ ...x, guns: { ...x.guns, [w]: undefined } }) });
+    if (d.missingAmmo?.[w])
+      out.push({ group: 'Weapons', label: `${whoName(w)} · missing ammo types (experimental)`, value: 'Add', remove: (x) => ({ ...x, missingAmmo: { ...x.missingAmmo, [w]: false } }) });
     if (d.consumables[w])
       out.push({ group: 'Weapons', label: `${whoName(w)} · consumables`, value: 'Fill up', remove: (x) => ({ ...x, consumables: { ...x.consumables, [w]: false } }) });
     const o = d.outfits[w];
@@ -217,6 +241,8 @@ export function lines(d: Draft): Line[] {
       out.push({ group: 'Character', label: `${whoName(who)} · skills`, value: `${w[who]!.skills}`, remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], skills: undefined } } }) });
     if (w[who]?.meter)
       out.push({ group: 'Character', label: `${whoName(who)} · special meter`, value: 'Full', remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], meter: undefined } } }) });
+    if (w[who]?.profile != null)
+      out.push({ group: 'Character', label: `${whoName(who)} · criminal profile (experimental)`, value: `${w[who]!.profile}`, remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], profile: undefined } } }) });
     if (w[who]?.vest)
       out.push({ group: 'Character', label: `${whoName(who)} · vest armour`, value: 'Full', remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], vest: undefined } } }) });
     if (w[who]?.wearVest)
@@ -227,6 +253,8 @@ export function lines(d: Draft): Line[] {
   if (w.health) out.push({ group: 'Character', label: 'Health', value: `${w.health}`, remove: (x) => setW(x, 'health') });
   if (w.armour) out.push({ group: 'Character', label: 'Armour', value: 'Full', remove: (x) => setW(x, 'armour') });
   if (w.time) out.push({ group: 'World', label: 'Time of day', value: `${pad(w.time.hour)}:${pad(w.time.minute)}`, remove: (x) => setW(x, 'time') });
+  if (w.relationship != null) out.push({ group: 'Character', label: 'Jason and Lucia · relationship', value: `${w.relationship}`, remove: (x) => setW(x, 'relationship') });
+  if (w.relationshipForce) out.push({ group: 'Character', label: 'Jason and Lucia · relationship (experimental)', value: 'Unlock and max out', remove: (x) => setW(x, 'relationshipForce') });
   if (w.fog) out.push({ group: 'World', label: 'Map', value: 'Reveal all', remove: (x) => setW(x, 'fog') });
   for (const k of Object.keys(d.completion))
     out.push({

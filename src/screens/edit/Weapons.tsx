@@ -8,14 +8,15 @@ import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
 import { Loading, PickRow, Section, Unavailable, WhoSwitch, Why, type TabProps } from './common';
 
-type Gun = { id: string; name: string; label: string; kind: string };
+type Gun = { id: string; name: string; label: string; kind: string; fromName?: string };
 type SlotDetail = {
-  guns: { characters: { key: Who; name: string; problem: string | null; offered: Gun[]; owned: Gun[] }[] } | null;
+  guns: { characters: { key: Who; name: string; problem: string | null; offered: Gun[]; owned: Gun[]; experimental?: Gun[]; copyable?: Gun[] }[] } | null;
+  missingAmmo?: { characters: { key: Who; problem: string | null; missing: { id: string; label: string; full: number }[] }[] } | null;
   consumables: { characters: { key: Who; problem: string | null; consumables: { id: string; label: string; value: number; max: number; state: string }[] }[] } | null;
   ammo: { inv: number; idx: number; label: string; value: number; full: number | null; max: number }[];
 };
 
-export function Weapons({ slot, draft, setDraft, art }: TabProps) {
+export function Weapons({ slot, draft, setDraft, art, safe }: TabProps) {
   const { data, error, loading } = useLoad<SlotDetail>('/api/slot' + q(slot.file));
   const inv = useLoad<{ variantStates?: { count: number; owned?: number; problem: string | null } | null }>('/api/items' + q(slot.file));
   const [who, setWho] = useState<Who>('lucia');
@@ -24,8 +25,28 @@ export function Weapons({ slot, draft, setDraft, art }: TabProps) {
 
   const g = data.guns?.characters.find((c) => c.key === who);
   const picked = new Set(draft.guns[who]?.ids ?? []);
+  // Experimental recipes and guns copied from the other character, offered with the Experimental switch on and never
+  // twice: a gun the verified list has is left out of the other two, and a copy only when no recipe adds it.
+  const verified = new Set(g?.offered.map((x) => x.id));
+  const expGuns = safe ? [] : (g?.experimental ?? []).filter((x) => !verified.has(x.id));
+  const expIds = new Set(expGuns.map((x) => x.id));
+  const copyGuns = safe ? [] : (g?.copyable ?? []).filter((x) => !verified.has(x.id) && !expIds.has(x.id));
+  const all = [...(g?.offered ?? []), ...expGuns, ...copyGuns];
   const setGuns = (ids: string[]) =>
-    setDraft((d) => ({ ...d, guns: { ...d.guns, [who]: { ids, labels: ids.map((id) => g?.offered.find((x) => x.id === id)?.label ?? id) } } }));
+    setDraft((d) => ({
+      ...d,
+      guns: {
+        ...d.guns,
+        [who]: {
+          ids,
+          labels: ids.map((id) => all.find((x) => x.id === id)?.label ?? id),
+          exp: ids.filter((id) => expIds.has(id)),
+          copy: ids.filter((id) => copyGuns.some((x) => x.id === id)),
+        },
+      },
+    }));
+  const plainIds = (g?.offered ?? []).map((x) => x.id);
+  const allPlain = plainIds.length > 0 && plainIds.every((id) => picked.has(id));
 
   const ammoLow = (data.ammo ?? []).filter((a) => a.value < (a.full ?? a.max));
   const ammoOn = ammoLow.length > 0 && ammoLow.every((a) => draft.ammo[`${a.inv}:${a.idx}`]);
@@ -83,6 +104,21 @@ export function Weapons({ slot, draft, setDraft, art }: TabProps) {
               />
             );
           })}
+          {WHO.map((w) => {
+            const c = data.missingAmmo?.characters.find((x) => x.key === w);
+            if (!c || c.problem || !c.missing.length) return null;
+            return (
+              <PickRow
+                key={`m-${w}`}
+                title={`Give ${whoName(w)} the ammo types ${w === 'lucia' ? 'she' : 'he'} doesn’t carry`}
+                note={`${c.missing.map((x) => x.label.replace(/ ammo$/i, '')).join(', ')}, each at a full load. Experimental: not tested on a PS5 yet.`}
+                on={!!draft.missingAmmo?.[w]}
+                disabled={safe}
+                why="Turn on Experimental features at the top to use this."
+                onToggle={() => setDraft((d) => ({ ...d, missingAmmo: { ...d.missingAmmo, [w]: !d.missingAmmo?.[w] } }))}
+              />
+            );
+          })}
         </div>
       </Section>
 
@@ -99,7 +135,7 @@ export function Weapons({ slot, draft, setDraft, art }: TabProps) {
                 : 'Guns can’t be read in this save. The rest of the editor still works.'
             }
           />
-        ) : g.offered.length === 0 ? (
+        ) : all.length === 0 ? (
           <Why>{whoName(who)} already has every gun the editor can add. Nothing to do here.</Why>
         ) : (
           <>
@@ -107,44 +143,70 @@ export function Weapons({ slot, draft, setDraft, art }: TabProps) {
               variant="secondary"
               size="sm"
               className="self-start"
-              onClick={() => setGuns(picked.size === g.offered.length ? [] : g.offered.map((x) => x.id))}
+              onClick={() => setGuns(allPlain ? [...picked].filter((id) => !plainIds.includes(id)) : [...new Set([...picked, ...plainIds])])}
+              disabled={!plainIds.length}
             >
-              {picked.size === g.offered.length ? 'Remove all' : `Add all ${g.offered.length}`}
+              {allPlain ? 'Remove all' : `Add all ${plainIds.length}`}
             </Button>
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-              {g.offered.map((gun) => {
-                const on = picked.has(gun.id);
-                const pic = weaponPic(art, gun.name, gun.label);
-                return (
-                  <li key={gun.id}>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setGuns(on ? [...picked].filter((x) => x !== gun.id) : [...picked, gun.id])}
-                      className={cn(
-                        'flex w-full flex-col gap-2 rounded-xl border p-3 text-left transition-colors',
-                        on ? 'border-select bg-select-soft' : 'border-line bg-surface hover:border-line-strong',
-                      )}
-                    >
-                      <span className="grid h-16 place-items-center">
-                        {pic ? <img src={pic} alt="" className="max-h-16 w-auto dark:invert-0" loading="lazy" /> : <Crosshair className="size-6 text-muted-foreground" strokeWidth={1.5} />}
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-[14px] font-medium">{gun.label || 'Unnamed weapon'}</span>
-                          <span className="truncate text-[12px] text-muted-foreground">{gun.kind}</span>
-                        </span>
-                        {on ? <Check className="size-4 shrink-0 text-select" strokeWidth={2.5} /> : <Plus className="size-4 shrink-0 text-muted-foreground" />}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <GunGrid guns={g.offered} picked={picked} art={art} onToggle={(id) => setGuns(picked.has(id) ? [...picked].filter((x) => x !== id) : [...picked, id])} />
+            {expGuns.length > 0 && (
+              <>
+                <h3 className="mt-4 text-[15px] font-medium">More guns (experimental)</h3>
+                <Why>Added with the parts the game gave them in other players’ saves. Not tested on a PS5 yet.</Why>
+                <GunGrid guns={expGuns} picked={picked} art={art} onToggle={(id) => setGuns(picked.has(id) ? [...picked].filter((x) => x !== id) : [...picked, id])} />
+              </>
+            )}
+            {copyGuns.length > 0 && (
+              <>
+                <h3 className="mt-4 text-[15px] font-medium">Copy from {whoName(who === 'lucia' ? 'jason' : 'lucia')} (experimental)</h3>
+                <Why>
+                  Guns {whoName(who === 'lucia' ? 'jason' : 'lucia')} carries, copied with their attachments. {whoName(who === 'lucia' ? 'jason' : 'lucia')} keeps them too. Not tested on a PS5 yet.
+                </Why>
+                <GunGrid guns={copyGuns} picked={picked} art={art} onToggle={(id) => setGuns(picked.has(id) ? [...picked].filter((x) => x !== id) : [...picked, id])} />
+              </>
+            )}
+            {safe && ((g.experimental?.length ?? 0) > 0 || (g.copyable?.length ?? 0) > 0) && (
+              <Why>Turn on Experimental features at the top for more guns, and to copy guns from the other character.</Why>
+            )}
             {g.owned.length > 0 && <p className="text-[13px] text-muted-foreground">{whoName(who)} already carries {g.owned.length}.</p>}
           </>
         )}
       </Section>
     </div>
+  );
+}
+
+function GunGrid({ guns, picked, art, onToggle }: { guns: Gun[]; picked: Set<string>; art: TabProps['art']; onToggle: (id: string) => void }) {
+  return (
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+      {guns.map((gun) => {
+        const on = picked.has(gun.id);
+        const pic = weaponPic(art, gun.name, gun.label);
+        return (
+          <li key={gun.id}>
+            <button
+              type="button"
+              aria-pressed={on}
+              onClick={() => onToggle(gun.id)}
+              className={cn(
+                'flex w-full flex-col gap-2 rounded-xl border p-3 text-left transition-colors',
+                on ? 'border-select bg-select-soft' : 'border-line bg-surface hover:border-line-strong',
+              )}
+            >
+              <span className="grid h-16 place-items-center">
+                {pic ? <img src={pic} alt="" className="max-h-16 w-auto dark:invert-0" loading="lazy" /> : <Crosshair className="size-6 text-muted-foreground" strokeWidth={1.5} />}
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[14px] font-medium">{gun.label || 'Unnamed weapon'}</span>
+                  <span className="truncate text-[12px] text-muted-foreground">{gun.kind}</span>
+                </span>
+                {on ? <Check className="size-4 shrink-0 text-select" strokeWidth={2.5} /> : <Plus className="size-4 shrink-0 text-muted-foreground" />}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

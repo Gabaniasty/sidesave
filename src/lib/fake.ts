@@ -194,6 +194,12 @@ function fakeSavedata(file: string, qp: URLSearchParams) {
       { key: '$z', label: '$z', kind: 'float', raw: z.toFixed(6) },
     ] };
   }
+  if (section === '765fb4e3' && path.length === 2)
+    return { section, path, total: 3, offset: 0, readOnly: null, risky: false, items: [
+      { key: '$0xc8893d05', label: 'ClockHours', kind: 'int', raw: '21' },
+      { key: '$0xa3808255', label: 'moneyCheated', kind: 'int', raw: '1' },
+      { key: '$0x9ebbbabf', label: 'ClockYear', kind: 'int', raw: '2019' },
+    ] };
   if (section === 'e528fe31' && path.length < 2)
     return { section, path, total: 1, offset: 0, readOnly: null, risky: false, items: [{ key: path.length ? '$0xe528fe31' : '$0x7a47cb05', label: path.length ? 'PlayerPed' : 'CodeSaveBlock', kind: 'object', count: path.length ? 4 : 1 }] };
   if (section === 'e528fe31')
@@ -211,10 +217,16 @@ function fakeSavedata(file: string, qp: URLSearchParams) {
 
 async function fakeSlot() {
   const art = await loadArt();
-  const guns = Object.entries(art.weapons).slice(0, 24).map(([name, p], i) => ({ id: (0x5ea6e528 + i).toString(16), name, label: p[0], kind: name.split('_')[1] ?? 'weapon', rows: 3 }));
-  const ch = (key: string, name: string, owned: number) => ({ key, name, problem: null, items: 1060, itemsFree: 3000, owned: guns.slice(0, owned), offered: guns.slice(owned), left: [], experimental: [], copyable: [] });
+  const guns = Object.entries(art.weapons).slice(0, 30).map(([name, p], i) => ({ id: (0x5ea6e528 + i).toString(16), name, label: p[0], kind: name.split('_')[1] ?? 'weapon', rows: 3 }));
+  const ch = (key: string, name: string, owned: number) => ({ key, name, problem: null, items: 1060, itemsFree: 3000, owned: guns.slice(0, owned), offered: guns.slice(owned, 24), left: [], experimental: guns.slice(24, 28), copyable: guns.slice(28, 30).map((g) => ({ ...g, experimental: true, from: 'jason', fromName: 'Jason' })) });
   return {
     guns: { characters: [ch('lucia', 'Lucia', 5), ch('jason', 'Jason', 3)], itemMax: 4422 },
+    missingAmmo: {
+      characters: ['lucia', 'jason'].map((key) => ({ key, name: key === 'lucia' ? 'Lucia' : 'Jason', problem: null, missing: [
+        { id: '0fbfda6f', type: 'sporting', label: 'Small game rifle ammo', full: 200 },
+        { id: '64356159', type: 'mg', label: 'Machine gun ammo', full: 500 },
+      ] })),
+    },
     consumables: {
       characters: ['lucia', 'jason'].map((key) => ({ key, name: key === 'lucia' ? 'Lucia' : 'Jason', problem: null, consumables: [
         { id: '11b52f05', key: 'adrenaline', label: 'Adrenaline', value: 1, max: 3, state: 'raise' },
@@ -344,7 +356,7 @@ const FAKE_WORLD = {
     meleestaminamax: { value: 35, label: 'Melee stamina', max: 100, consistent: true },
     specialabilitymax: { value: 50, label: 'Focus', max: 100, consistent: true },
   } })) },
-  player: { skillMin: 1, skillMax: 99, characters: ['lucia', 'jason'].map((key) => ({ key, name: key === 'lucia' ? 'Lucia' : 'Jason', meter: 40, skills: [12, 30, 8, 22, 5, 40, 18, 9], profile: -25, attributesProblem: null, vest: key === 'lucia' ? { state: 'can_add', armour: 0, max: 150, owned: true, canWear: true, canRemove: true, removeProblem: null } : { state: 'worn', armour: 150, max: 150, owned: true, canWear: false, canRemove: true, removeProblem: null } })) },
+  player: { skillMin: 1, skillMax: 99, profileMin: -100, profileMax: 0.25, profileNewGame: -25, relationshipForceLevel: 4, relationship: { value: 52, lowerCap: 20, cap: 69, level: 2, locked: false, disabled: false, problem: null }, characters: ['lucia', 'jason'].map((key) => ({ key, name: key === 'lucia' ? 'Lucia' : 'Jason', meter: 40, skills: [12, 30, 8, 22, 5, 40, 18, 9], profile: -25, attributesProblem: null, vest: key === 'lucia' ? { state: 'can_add', armour: 0, max: 150, owned: true, canWear: true, canRemove: true, removeProblem: null } : { state: 'worn', armour: 150, max: 150, owned: true, canWear: false, canRemove: true, removeProblem: null } })) },
   fog: { regions: { named: 20, cells: 310 }, mapTotal: 889, missing: 559, problem: null },
   errors: {},
 };

@@ -1,8 +1,9 @@
 import {
   Accessibility, Ambulance, Bike, Bus, Car, CarFront, Check, Construction, Container, Lock, Plane, Plus, Sailboat, Shield, TrainFront, Tractor, Truck,
-  Warehouse, type LucideIcon,
+  Shuffle, Warehouse, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Button } from '../../components/ui';
 import { vehiclePic } from '../../lib/art';
 import { cn } from '../../lib/cn';
 import { useLoad } from '../../lib/engine';
@@ -12,7 +13,7 @@ import { Chips, ExperimentalTag, Explain, Loading, PickRow, SearchBox, Section, 
 type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string; special?: boolean; policeLook?: boolean };
 type Vehicle = {
   model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean; plateWhy?: string | null;
-  guid?: string; tagged?: boolean; untagEdit?: boolean; upgradeEdit?: boolean; upgrades?: { installed: string[]; canAdd: string[]; blocked: string[] } | null;
+  guid?: string; tracked?: boolean; storage?: string | null; tagged?: boolean; untagEdit?: boolean; upgradeEdit?: boolean; upgrades?: { installed: string[]; canAdd: string[]; blocked: string[] } | null;
 };
 type Property = { id: string; kind: string; label: string; name: string; owned: boolean; experimental: boolean };
 type GarageData = {
@@ -116,6 +117,20 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
     );
 
   const buyable = buyable0(data);
+  // Cars that can be taken out: not a character's personal car the game is tracking (the engine refuses vehicle_active).
+  const removable = data.vehicles.filter((v) => v.guid && !(v.tracked && v.storage === 'personal'));
+  const removing = new Set((draft.garageRemove ?? []).map((r) => r.id));
+  const allRemoving = removable.length > 0 && removable.every((v) => removing.has(`guid:${v.guid}`));
+  // Random cars: models the game parks in garages that the save doesn't have and that aren't picked, up to the room left.
+  const fillRandom = () => {
+    const pool = models.filter((m) => m.tag === 'garage_seen' && !m.owned && !added.has(m.model));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const take = pool.slice(0, Math.max(0, Math.min(free, vehicleRoom)));
+    setDraft((d) => ({ ...d, garageAdd: [...d.garageAdd, ...take.map((m) => ({ model: m.model, label: m.label, unseen: isUnseen(m) }))] }));
+  };
   const fullWhy =
     vehicleRoom <= 0
       ? `You have ${data.maxVehicles} vehicles, the most the phone can list. To add another, untick one you picked, or sell a car in the game, save, and copy your saves again.`
@@ -128,6 +143,24 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
       <Section
         title="Your vehicles"
         note={`${data.vehicles.length} of ${data.maxVehicles} vehicles (the most the phone lists). ${Math.max(0, free)} free garage spot${free === 1 ? '' : 's'} for new cars.`}
+        action={
+          removable.length > 1 ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                setDraft((d) => ({
+                  ...d,
+                  garageRemove: allRemoving
+                    ? (d.garageRemove ?? []).filter((r) => !removable.some((v) => r.id === `guid:${v.guid}`))
+                    : [...(d.garageRemove ?? []).filter((r) => !removable.some((v) => r.id === `guid:${v.guid}`)), ...removable.map((v) => ({ id: `guid:${v.guid}`, label: v.label }))],
+                }))
+              }
+            >
+              {allRemoving ? 'Keep them all' : `Remove all ${removable.length}`}
+            </Button>
+          ) : undefined
+        }
       >
         {data.vehicles.length === 0 ? (
           <p className="text-[14px] text-muted-foreground">No vehicles yet.</p>
@@ -275,6 +308,13 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
         }
         action={<SearchBox value={find} onChange={setFind} placeholder="Search vehicles" />}
       >
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" size="sm" disabled={!canAdd} onClick={fillRandom}>
+            <Shuffle className="size-4" />
+            Fill {Math.max(0, Math.min(free, vehicleRoom))} free spot{Math.min(free, vehicleRoom) === 1 ? '' : 's'} with random cars
+          </Button>
+          <span className="text-[13px] text-muted-foreground">Only cars the game parks in garages, and none you have.</span>
+        </div>
         <Chips label="Class" value={cls} onChange={setCls} options={classes.map((c) => ({ value: c, label: c }))} />
         {!canAdd && <p className="rounded-xl bg-warn-soft px-4 py-3 text-[14px] leading-relaxed text-warn">{fullWhy}</p>}
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">

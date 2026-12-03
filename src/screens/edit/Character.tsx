@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
-import { GROWTH_NAME, levelName, whoName, type CharEdit, type GrowthKey, type LevelKey, type Who, type WorldEdit } from '../../lib/draft';
+import { GROWTH_NAME, levelName, rawKey, whoName, withRaw, type CharEdit, type GrowthKey, type LevelKey, type Who, type WorldEdit } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
+import { MONEY_CHEATED, readMoneyCheated, SIMPLE } from '../../lib/savedata';
 import { q } from '../../lib/sg';
 import { Loading, PickRow, Section, Unavailable, WhoSwitch, Why, type TabProps } from './common';
 
@@ -19,7 +20,12 @@ type World = {
   growth: { max: number; problem: string | null; characters: { key: Who; capacities: Partial<Record<GrowthKey, { value: number; max: number }>> }[] } | null;
   player: {
     skillMax: number;
-    characters: { key: Who; skills: number[]; meter: number; attributesProblem: string | null; vest?: Vest }[];
+    profileMin?: number;
+    profileMax?: number;
+    profileNewGame?: number;
+    relationshipForceLevel?: number;
+    characters: { key: Who; skills: number[]; meter: number; profile?: number | null; attributesProblem: string | null; vest?: Vest }[];
+    relationship?: { value: number | null; lowerCap: number; cap: number; level?: number; problem: string | null } | null;
   } | null;
   fog: { mapTotal: number; missing: number | unknown[]; problem: string | null } | null;
 };
@@ -33,6 +39,14 @@ const GROWTH: GrowthKey[] = ['healthmax', 'staminamax', 'meleestaminamax', 'spec
 export function Character({ slot, draft, setDraft, safe }: TabProps) {
   const { data, error, loading } = useLoad<World>('/api/world' + q(slot.file));
   const [who, setWho] = useState<Who>('lucia');
+  const [cheated, setCheated] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readMoneyCheated(slot.file).then((v) => live && setCheated(v));
+    return () => {
+      live = false;
+    };
+  }, [slot.file]);
   if (loading) return <Loading />;
   if (error || !data) return <Unavailable why={error} />;
 
@@ -177,7 +191,37 @@ export function Character({ slot, draft, setDraft, safe }: TabProps) {
         )}
       </Section>
 
+      {pl && pl.profile != null && !pl.attributesProblem && data.player?.profileMin != null && (
+        <Section
+          title="Criminal profile"
+          note={`The score behind the Professional, Hardened, Violent, Psycho and Irredeemable profiles in the Jason & Lucia menu. Which score gives which profile isn’t known yet. A new game starts at ${data.player.profileNewGame ?? -25}. Experimental: not tested on a PS5 yet.`}
+        >
+          <NumberSlider
+            id={`profile-${who}`}
+            label="Score"
+            min={data.player.profileMin}
+            max={data.player.profileMax ?? 0.25}
+            step={0.25}
+            now={Math.round(pl.profile * 100) / 100}
+            value={w[who]?.profile}
+            disabled={safe}
+            why="Turn on Experimental features at the top to change this."
+            onChange={(v) => setW((x) => ({ ...x, [who]: { ...x[who], profile: v } }))}
+          />
+        </Section>
+      )}
+
       {pl?.vest && <VestSection who={who} vest={pl.vest} edit={w[who] ?? {}} safe={safe} set={(k, on) => setW((x) => ({ ...x, [who]: { ...x[who], [k]: on ? true : undefined } }))} />}
+
+      {data.player?.relationship && data.player.relationship.value != null && (
+        <RelationshipSection
+          r={data.player.relationship as Required<NonNullable<NonNullable<World['player']>['relationship']>> & { value: number }}
+          force={data.player.relationshipForceLevel ?? 4}
+          w={w}
+          safe={safe}
+          setW={setW}
+        />
+      )}
 
       <Section title="Health, armour and the world" note="These apply to both characters.">
         <div className="flex flex-col">
@@ -195,6 +239,20 @@ export function Character({ slot, draft, setDraft, safe }: TabProps) {
               note="Every armour piece both characters wear, filled up."
               on={w.armour === 'full'}
               onToggle={() => setW((x) => ({ ...x, armour: x.armour ? undefined : 'full' }))}
+            />
+          )}
+          {cheated != null && cheated !== '0' && (
+            <PickRow
+              title="Clear the money cheat mark"
+              note="The game marks a save when money was cheated in. This sets that one mark back to 0, as in a save that was never edited. Other cheat marks and trophies aren't touched."
+              on={!!draft.raw?.[rawKey(SIMPLE.section, [...SIMPLE.path, MONEY_CHEATED])]}
+              onToggle={() =>
+                setDraft((d) =>
+                  d.raw?.[rawKey(SIMPLE.section, [...SIMPLE.path, MONEY_CHEATED])]
+                    ? withRaw(d, [{ section: SIMPLE.section, path: [...SIMPLE.path, MONEY_CHEATED], value: cheated, newValue: Number(cheated), label: 'Money cheat mark', group: 'World' }])
+                    : withRaw(d, [{ section: SIMPLE.section, path: [...SIMPLE.path, MONEY_CHEATED], value: cheated, newValue: 0, label: 'Money cheat mark', group: 'World' }]),
+                )
+              }
             />
           )}
           {data.fog && !data.fog.problem && (
@@ -296,6 +354,76 @@ function VestSection({ who, vest, edit, safe, set }: { who: Who; vest: Vest; edi
         )}
         {vest.state !== 'can_add' && !vest.canWear && !vest.canRemove && !vest.removeProblem && <Why className="py-3">Nothing to change here for {name} right now.</Why>}
       </div>
+    </Section>
+  );
+}
+
+/** A score with a slider, showing what it is now; picking the current value again drops the change. */
+function NumberSlider(props: { id: string; label: string; min: number; max: number; step: number; now: number; value: number | undefined; disabled?: boolean; why?: string; onChange: (v: number | undefined) => void }) {
+  const { id, label, min, max, step, now, value, disabled, why, onChange } = props;
+  const v = value ?? now;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="grid items-center gap-4 sm:grid-cols-[8rem_minmax(0,1fr)_4rem]">
+        <label htmlFor={id} className="text-[15px]">
+          {label}
+        </label>
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={v}
+          disabled={disabled}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            onChange(n === now ? undefined : n);
+          }}
+          className="w-full accent-[var(--ink)] disabled:opacity-50"
+        />
+        <span className="tabular text-right font-mono text-[14px]">{v}</span>
+      </div>
+      {value !== undefined && <span className="text-[13px] text-muted-foreground">was {now}</span>}
+      {disabled && why && <Why>{why}</Why>}
+    </div>
+  );
+}
+
+type Rel = { value: number; lowerCap: number; cap: number; level?: number; problem: string | null };
+
+/** Jason and Lucia's relationship: a score within the caps the story allows now, or, while the story has it locked or
+ *  switched off, the engine's override that unlocks it and maxes it out (experimental). */
+function RelationshipSection({ r, force, w, safe, setW }: { r: Rel; force: number; w: WorldEdit; safe: boolean; setW: (fn: (w: WorldEdit) => WorldEdit) => void }) {
+  if (r.problem === 'relationship_locked' || r.problem === 'relationship_disabled')
+    return (
+      <Section
+        title="Jason and Lucia"
+        note={`Their relationship is ${r.value} now. The story has ${r.problem === 'relationship_locked' ? 'locked it' : 'switched it off'} at this point, so the score can’t be set.`}
+      >
+        <PickRow
+          title={`Unlock it and max it out (${force} of ${force})`}
+          note="Clears the lock, sets the score to the story’s cap and the level to the top one. Works on a PS5 until the game locks it again (replaying the final mission does). Experimental."
+          on={!!w.relationshipForce}
+          disabled={safe}
+          why="Turn on Experimental features at the top to use this."
+          onToggle={() => setW((x) => ({ ...x, relationshipForce: x.relationshipForce ? undefined : true, relationship: undefined }))}
+        />
+      </Section>
+    );
+  if (r.problem) return null;
+  return (
+    <Section title="Jason and Lucia" note={`Their relationship score. At this point in the story the game keeps it from ${r.lowerCap} to ${r.cap}. The level the game shows is kept as it is.`}>
+      <NumberSlider
+        id="relationship"
+        label="Relationship"
+        min={r.lowerCap}
+        max={r.cap}
+        step={1}
+        now={r.value}
+        value={w.relationship}
+        onChange={(v) => setW((x) => ({ ...x, relationship: v }))}
+      />
     </Section>
   );
 }

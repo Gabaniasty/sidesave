@@ -39,3 +39,17 @@ export async function readPosition(file: string): Promise<Position | null> {
     return null;
   }
 }
+
+/** The game's simple variables (SimpleVariables): the clock, the date and the money cheat mark. */
+export const SIMPLE = { section: '765fb4e3', path: ['$0x7a47cb05', '$0x765fb4e3'] as (string | number)[] };
+/** moneyCheated: the game sets it to 1 when money was cheated in; every game-written save we've seen holds 0. */
+export const MONEY_CHEATED = '$0xa3808255';
+
+export async function readMoneyCheated(file: string): Promise<string | null> {
+  try {
+    const n = await sdNode(file, SIMPLE.section, SIMPLE.path);
+    return n.items.find((i) => i.key === MONEY_CHEATED || i.label === 'moneyCheated')?.raw ?? null;
+  } catch {
+    return null;
+  }
+}

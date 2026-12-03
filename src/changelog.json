@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.1.20",
+    "date": "2026-12-03",
+    "notes": [
+      "Step 2: Sign out of your GarlicSaves account on this computer, with a confirm. Handy for showing the whole process from scratch",
+      "Step 3: Forget the pairing with your PS5, so you can pair again from the start",
+      "If a save is ever refused, the card always lists the exact picks by name, even for refusals it hasn't seen before"
+    ]
+  },
+  {
     "version": "0.1.19",
     "date": "2026-12-02",
     "notes": [

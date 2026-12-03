@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.2.2",
+    "date": "2026-12-03",
+    "notes": [
+      "Updates now arrive while the app is open: it checks every minute, plays a short chime and shows a card with the download progress and what's new",
+      "When the update is downloaded you get a second chime and a Restart now button. It waits if a PS5 transfer is running, so nothing gets cut off",
+      "If the app is minimised or behind other windows, Windows shows a notification too"
+    ]
+  },
+  {
     "version": "0.2.1",
     "date": "2026-12-03",
     "notes": [

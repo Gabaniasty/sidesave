@@ -3,8 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
 import { Boot } from './components/Boot';
-import { Header, Scene } from './components/layout';
-import { Sidebar } from './components/Sidebar';
+import { Intro } from './components/Intro';
+import { Scene, StepCtx } from './components/layout';
+import { StatusBar } from './components/StatusBar';
 import { TitleBar } from './components/TitleBar';
 import { WhatsNew } from './components/WhatsNew';
 import { emptyDraft, lines, type Draft } from './lib/draft';
@@ -155,44 +156,42 @@ function Flow() {
     if (id === 'edit' && !slot) return;
     setScreen(id);
   };
-  const [title, sub] = HEAD[screen];
   const showSave = slot && ['choose', 'edit', 'send', 'restore', 'done'].includes(screen);
+  const n = current ? ORDER.indexOf(current) + 1 : undefined;
+  const home = screen === 'welcome' || screen === 'offline';
 
   return (
     <div className="flex h-full flex-col">
       <Scene image={SCENE[screen]} />
       <Boot ready={!!state || offline} />
-      <TitleBar />
-      <div className="flex min-h-0 flex-1">
-        <Sidebar steps={steps} current={current} locked={locked} onGo={go} />
-        <main className="flex min-w-0 flex-1 flex-col">
-          <Header
-            index={current ? ORDER.indexOf(current) : undefined}
-            title={title}
-            sub={sub}
-            right={
-              showSave && slot ? (
-                <span className="flex min-w-0 items-center gap-2 rounded-full border border-line bg-tint/[0.04] py-1 pr-3 pl-1.5 text-[12.5px]">
-                  <span className="rounded-full bg-select-soft px-2 py-0.5 font-medium text-select">{slotTitle(slot)}</span>
-                  <span className="truncate text-muted-foreground">{missionName(slot)}</span>
-                </span>
-              ) : undefined
-            }
-          />
+      <Intro />
+      <TitleBar track={home ? undefined : { steps, current, locked, onGo: go }} />
+      <StepCtx.Provider value={{ n, label: HEAD[screen][0] }}>
+        <main className="flex min-h-0 flex-1 flex-col">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={screen}
               className="flex min-h-0 flex-1 flex-col"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22, ease: [0.2, 0.7, 0.2, 1] }}
+              initial={{ opacity: 0, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, filter: 'blur(4px)' }}
+              transition={{ duration: 0.25, ease: [0.2, 0.7, 0.2, 1] }}
             >
               {screens()}
             </motion.div>
           </AnimatePresence>
         </main>
-      </div>
+      </StepCtx.Provider>
+      <StatusBar
+        center={
+          showSave && slot ? (
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="rounded-full bg-select-soft px-2 py-px font-medium text-select">{slotTitle(slot)}</span>
+              <span className="truncate text-muted-foreground">{missionName(slot)}</span>
+            </span>
+          ) : undefined
+        }
+      />
     </div>
   );
 

@@ -30,8 +30,8 @@ function savedTheme() {
 }
 // The window's own minimise / maximise / close buttons sit over the app's title bar, in its colours.
 const CHROME = {
-  dark: { color: '#07080a', symbolColor: '#f3f1ec', height: 44 },
-  light: { color: '#f5f3ef', symbolColor: '#16171b', height: 44 },
+  dark: { color: '#07080a', symbolColor: '#f3f1ec', height: 48 },
+  light: { color: '#f5f3ef', symbolColor: '#16171b', height: 48 },
 };
 ipcMain.on('app:theme', (_e, t) => {
   if (t !== 'light' && t !== 'dark') return;

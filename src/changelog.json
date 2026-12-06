@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.2.14",
+    "date": "2026-12-06",
+    "notes": [
+      "Fixed the window buttons: minimise, maximise and close now always work, at any window size. The app draws its own buttons instead of relying on the Windows ones, which could stop responding on the launcher",
+      "Cleaner, less cramped top bar that adapts to small and large windows",
+      "Added an on-screen tip on the send screen for the IPv6 networking some newer PS5s need for the transfer"
+    ]
+  },
+  {
     "version": "0.2.13",
     "date": "2026-12-06",
     "notes": [

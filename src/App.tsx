@@ -184,8 +184,6 @@ function Flow() {
           animate={ready ? { opacity: 1 } : undefined}
           transition={{ duration: 0.5 }}
         >
-          {/* A thin strip to drag the frameless window from; the OS draws its buttons over the right end. */}
-          <div className="drag absolute inset-x-0 top-0 z-20 h-[44px]" />
           <Welcome onStart={resume} />
         </motion.div>
       ) : (

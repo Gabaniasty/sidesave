@@ -12,6 +12,7 @@ import { LogConsole } from './LogConsole';
 import { AUTHOR, Wordmark } from './layout';
 import { useMusic } from './MusicPlayer';
 import { UpdateButton } from './UpdateButton';
+import { WindowControls } from './WindowControls';
 import { Changelog } from './WhatsNew';
 
 /**
@@ -89,7 +90,8 @@ export function TopBar({
             >
               {on && <motion.span layoutId="rail-pill" className="absolute inset-0 rounded-full bg-white/[0.08] ring-1 ring-[color:var(--loader-a)]/40" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
               <Icon className={cn('relative size-[15px] shrink-0', on && 'text-[color:var(--loader-a)]')} strokeWidth={2} />
-              <span className="relative">{it.label}</span>
+              {/* On narrow windows only the current step keeps its label; the rest are icons, so the rail never crowds. */}
+              <span className={cn('relative', on ? 'inline' : 'hidden xl:inline')}>{it.label}</span>
               <Mark item={it} />
             </button>
           );
@@ -97,7 +99,7 @@ export function TopBar({
       </nav>
 
       {/* Right: screen extra, PS5 status, tools. */}
-      <div className="no-drag flex shrink-0 items-center gap-2" style={window.sidesave ? { marginRight: 138 } : undefined}>
+      <div className="no-drag flex shrink-0 items-center gap-2">
         {right}
         <Tip label={offline ? 'Engine not running' : ps5 ? `${ps5.name || 'PS5'} · ${ps5.host}` : 'No PS5 connected'}>
           <span className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1.5 pr-3 pl-1.5">
@@ -109,8 +111,9 @@ export function TopBar({
           </span>
         </Tip>
         <div className="flex items-center gap-0.5">
-          <IconBtn label="Changelog" onClick={() => setLog(true)}><History className="size-[16px]" strokeWidth={1.75} /></IconBtn>
-          <IconBtn label="Credits" onClick={() => setCredits(true)}><ScrollText className="size-[16px]" strokeWidth={1.75} /></IconBtn>
+          {/* Changelog and Credits are reference reading, so they fold away on narrow windows; Logs and music stay. */}
+          <IconBtn label="Changelog" className="hidden lg:grid" onClick={() => setLog(true)}><History className="size-[16px]" strokeWidth={1.75} /></IconBtn>
+          <IconBtn label="Credits" className="hidden lg:grid" onClick={() => setCredits(true)}><ScrollText className="size-[16px]" strokeWidth={1.75} /></IconBtn>
           <IconBtn label="Logs" onClick={() => setLogs(true)}><Terminal className="size-[16px]" strokeWidth={1.75} /></IconBtn>
           {music && (
             <IconBtn label={music.on ? 'Turn music off' : 'Turn music on'} onClick={music.toggle}>
@@ -121,6 +124,7 @@ export function TopBar({
         <span className="text-[11.5px]">
           <UpdateButton />
         </span>
+        <WindowControls className="ml-0.5" />
       </div>
     </div>
   );
@@ -152,7 +156,7 @@ function Tip({ label, children }: { label: ReactNode; children: ReactNode }) {
   );
 }
 
-function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+function IconBtn({ label, onClick, children, className }: { label: string; onClick: () => void; children: ReactNode; className?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -160,7 +164,7 @@ function IconBtn({ label, onClick, children }: { label: string; onClick: () => v
           type="button"
           onClick={onClick}
           aria-label={label}
-          className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.07] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className={cn('grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-white/[0.07] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none', className)}
         >
           {children}
         </button>

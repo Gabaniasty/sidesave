@@ -12,6 +12,18 @@ contextBridge.exposeInMainWorld('sidesave', {
   },
   restartToUpdate: () => ipcRenderer.send('update:restart'),
   checkForUpdates: () => ipcRenderer.send('update:check'),
+  // The window is frameless, so the app draws its own minimise / maximise / close buttons and drives them from here.
+  win: {
+    minimize: () => ipcRenderer.send('win:minimize'),
+    toggleMaximize: () => ipcRenderer.send('win:toggleMax'),
+    close: () => ipcRenderer.send('win:close'),
+    isMaximized: () => ipcRenderer.invoke('win:isMax'),
+    onMaximizeChange: (cb) => {
+      const fn = (_e, v) => cb(v);
+      ipcRenderer.on('win:maxchange', fn);
+      return () => ipcRenderer.removeListener('win:maxchange', fn);
+    },
+  },
   setTheme: (t) => ipcRenderer.send('app:theme', t === 'dark' ? 'dark' : 'light'),
   // 'light' while something dark fills the window (the intro), 'theme' to go back to the theme's symbols.
   setOverlay: (s) => ipcRenderer.send('app:overlay', s === 'light' ? 'light' : 'theme'),

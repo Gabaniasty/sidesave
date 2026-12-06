@@ -7,6 +7,7 @@ import { Wordmark, AUTHOR } from '../components/layout';
 import { cn } from '../lib/cn';
 import { isDemo } from '../lib/sg';
 import { useEngine } from '../lib/engine';
+import { WindowControls } from '../components/WindowControls';
 
 /** The cards in the carousel — what the editor can change, each with GTA VI artwork. */
 type Card = CoverItem & { icon: LucideIcon; blurb: string };
@@ -88,12 +89,15 @@ export function Welcome({ onStart }: { onStart: () => void }) {
               <span className="rounded-full bg-white/[0.06] px-3.5 py-1.5 text-[12.5px] font-medium text-white">Story mode</span>
               <span className="px-3.5 py-1.5 text-[12.5px] text-white/40">PS5</span>
             </nav>
-            <div className="no-drag flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1.5 pr-3.5 pl-1.5">
-              <span className="relative grid size-7 place-items-center rounded-full bg-white/[0.06]">
-                <Gamepad2 className={cn('size-3.5', status.ok ? 'text-ok' : 'text-white/60')} strokeWidth={2} />
-                <span className={cn('absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-[#101014]', status.ok ? 'bg-ok' : status.ok === false ? 'bg-bad' : 'bg-white/30')} />
-              </span>
-              <span className="hidden text-[12px] text-white/70 sm:inline">{status.text}</span>
+            <div className="flex items-center gap-2.5">
+              <div className="no-drag flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1.5 pr-3.5 pl-1.5">
+                <span className="relative grid size-7 place-items-center rounded-full bg-white/[0.06]">
+                  <Gamepad2 className={cn('size-3.5', status.ok ? 'text-ok' : 'text-white/60')} strokeWidth={2} />
+                  <span className={cn('absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-[#101014]', status.ok ? 'bg-ok' : status.ok === false ? 'bg-bad' : 'bg-white/30')} />
+                </span>
+                <span className="hidden text-[12px] text-white/70 md:inline">{status.text}</span>
+              </div>
+              <WindowControls />
             </div>
           </header>
 

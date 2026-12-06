@@ -66,6 +66,20 @@ ipcMain.on('app:theme', (_e, t) => {
   }
 });
 
+// The app's own window buttons (the page draws them in its top bar; the window is frameless). Minimise, toggle
+// maximise/restore, and close. The page also asks whether the window is maximised (to show the right icon) and is
+// told whenever that changes, so a double-click or a drag-to-top keeps the button in step.
+ipcMain.on('win:minimize', () => {
+  if (win && !win.isDestroyed()) win.minimize();
+});
+ipcMain.on('win:toggleMax', () => {
+  if (win && !win.isDestroyed()) (win.isMaximized() ? win.unmaximize() : win.maximize());
+});
+ipcMain.on('win:close', () => {
+  if (win && !win.isDestroyed()) win.close();
+});
+ipcMain.handle('win:isMax', () => !!win && !win.isDestroyed() && win.isMaximized());
+
 // The engine's output goes to a log next to the app's settings, for troubleshooting:
 // %APPDATA%\Sidesave\logs\engine.log (the previous run's is kept as engine.old.log).
 const LOG_DIR = path.join(app.getPath('userData'), 'logs');
@@ -385,6 +399,10 @@ h1 .six{color:${accent}}
 .bar b{position:absolute;inset:0;width:0;border-radius:3px;background:${accent};box-shadow:0 0 14px ${accent};transition:width .35s cubic-bezier(.4,0,.2,1)}
 #status{color:${mute};min-height:20px;text-align:center;max-width:380px;line-height:1.5;opacity:0;animation:fade .6s .7s forwards}
 small{position:fixed;bottom:24px;color:${mute};opacity:0;font-size:11.5px;animation:fade .6s .9s forwards;transition:opacity .3s}
+.winctl{position:fixed;top:0;right:0;display:flex;-webkit-app-region:no-drag;z-index:10}
+.winctl button{width:46px;height:40px;border:0;background:transparent;color:${mute};font:12px "Segoe UI",system-ui,sans-serif;cursor:pointer;display:grid;place-items:center;line-height:1}
+.winctl button:hover{background:${track};color:${fg}}
+.winctl button.x:hover{background:#e81123;color:#fff}
 body.out main{opacity:0;transform:translateY(-10px);filter:blur(6px)}
 body.out .bar b{width:100%}
 body.out small{opacity:0!important}
@@ -395,7 +413,7 @@ body.out .orb{opacity:0!important}
 @keyframes sweep{from{left:-40%}to{left:100%}}
 @keyframes float{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(6vmax,4vmax,0) scale(1.12)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}}
-</style></head><body><div class="orb a"></div><div class="orb b"></div><main>
+</style></head><body><div class="winctl"><button title="Minimise" onclick="window.sidesave&&window.sidesave.win&&window.sidesave.win.minimize()">&#x2013;</button><button class="x" title="Close" onclick="window.sidesave&&window.sidesave.win&&window.sidesave.win.close()">&#x2715;</button></div><div class="orb a"></div><div class="orb b"></div><main>
 <h1 aria-label="${APP_NAME}">${letters}</h1><div class="bar"><i></i><b></b></div><div id="status" role="status">Opening…</div>
 </main><small>Edits a spare copy of your GTA VI story save · by JTA2K</small></body></html>`)}`;
 }
@@ -426,9 +444,9 @@ async function start() {
     minHeight: 600,
     title: APP_NAME,
     backgroundColor: CHROME[theme].color,
-    // Frameless: the app draws its own title bar; Windows keeps its real minimise / maximise / close buttons on top.
-    titleBarStyle: 'hidden',
-    titleBarOverlay: overlay(theme),
+    // Fully frameless: the app draws its own window buttons (minimise / maximise / close) in the top bar, so they're
+    // always clickable at any size — the old native overlay could sit under the launcher's drag strip and go dead.
+    frame: false,
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -446,6 +464,13 @@ async function start() {
   win.on('closed', () => {
     win = null;
   });
+  // Keep the page's maximise/restore button in step when the window is maximised by other means (drag to the top,
+  // the Windows shortcut, Snap).
+  const sendMax = () => {
+    if (win && !win.isDestroyed()) win.webContents.send('win:maxchange', win.isMaximized());
+  };
+  win.on('maximize', sendMax);
+  win.on('unmaximize', sendMax);
   await win.loadURL(loadingPage(theme));
   setLoading('Starting the save engine…');
 

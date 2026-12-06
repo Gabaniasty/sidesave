@@ -10,6 +10,14 @@ declare global {
       onUpdate: (cb: (s: UpdateStatus) => void) => () => void;
       restartToUpdate: () => void;
       checkForUpdates: () => void;
+      /** The frameless window's own buttons: the app draws them and drives the real window through these. */
+      win?: {
+        minimize: () => void;
+        toggleMaximize: () => void;
+        close: () => void;
+        isMaximized: () => Promise<boolean>;
+        onMaximizeChange: (cb: (max: boolean) => void) => () => void;
+      };
       /** Matches the window's minimise/maximise/close buttons to the theme. */
       setTheme?: (t: 'light' | 'dark') => void;
       /** Light window-button symbols while the intro's dark artwork fills the window. */

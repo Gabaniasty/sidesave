@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { AUTHOR } from './layout';
 import { LoaderOrb } from './Loader';
+import { WindowControls } from './WindowControls';
 
 const WORD = 'GTA 6 UNLOCKS';
 
@@ -37,6 +38,9 @@ export function Boot({ ready }: { ready: boolean }) {
           aria-live="polite"
         >
           <Orbs />
+          <div className="drag absolute inset-x-0 top-0 z-10 flex h-12 items-center justify-end pr-2">
+            <WindowControls />
+          </div>
           <motion.div className="relative flex flex-col items-center gap-7" exit={{ y: -10, filter: 'blur(6px)', opacity: 0, transition: { duration: 0.4 } }}>
             <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }} aria-hidden="true">
               <LoaderOrb size={52} />

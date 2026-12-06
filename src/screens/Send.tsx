@@ -1,6 +1,7 @@
 import { Check, Gamepad2, Lock, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CeTransferHelp } from '../components/CeTransferHelp';
+import { Ipv6Help } from '../components/Ipv6Help';
 import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
 import { Button, Panel, Tag } from '../components/ui';
@@ -245,6 +246,8 @@ export function Send({
               </Panel>
             );
           })()}
+
+          <Ipv6Help />
 
           <Panel className="flex flex-col">
             <div className="border-b border-line px-5 py-4 text-[14px] font-medium">

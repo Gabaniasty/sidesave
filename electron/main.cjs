@@ -215,6 +215,33 @@ ipcMain.handle('log:save', async () => {
   fs.writeFileSync(r.filePath, body, 'utf8');
   return r.filePath;
 });
+// Called by the app the moment a task fails: it writes a dated snapshot of this run's log, with what failed, under
+// logs\errors, so there is always a precise record on the PC for a user to send — no copying needed. Returns the path.
+ipcMain.handle('log:saveError', (_e, info) => {
+  try {
+    const dir = path.join(LOG_DIR, 'errors');
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const file = path.join(dir, `error-${stamp}.txt`);
+    const head = [
+      `${APP_NAME} ${app.getVersion()} · ${new Date().toISOString()}`,
+      `${os.type()} ${os.release()} ${os.arch()}`,
+      info && info.kind ? `Task: ${info.kind}` : '',
+      info && info.stage ? `Stage: ${info.stage}` : '',
+      info && info.code ? `Error code: ${info.code}` : '',
+      info && info.message ? `Shown to the user: ${info.message}` : '',
+      '',
+      '=== engine.log (this run) ===',
+      readLogTail(LOG, 2 * 1024 * 1024),
+    ]
+      .filter((l) => l !== '')
+      .join('\n');
+    fs.writeFileSync(file, head, 'utf8');
+    return file;
+  } catch {
+    return null;
+  }
+});
 ipcMain.on('update:ready-for-status', (e) => e.sender.send('update:status', updateStatus));
 
 const ENGINE_EXE = app.isPackaged

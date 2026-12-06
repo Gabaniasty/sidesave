@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '../lib/cn';
 import { useEngine } from '../lib/engine';
+import { onOpenLogs } from '../lib/logsPanel';
 import { isDemo } from '../lib/sg';
 import { useTheme } from '../lib/theme';
 import { Credits } from './Credits';
@@ -46,6 +47,8 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
   const [credits, setCredits] = useState(false);
   const [log, setLog] = useState(false);
   const [logs, setLogs] = useState(false);
+  // Let an error popup (or anything else) open the Logs panel.
+  useEffect(() => onOpenLogs(() => setLogs(true)), []);
   const ps5 = state?.console;
   const live = !!ps5 && !offline;
 

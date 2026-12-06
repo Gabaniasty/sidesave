@@ -20,6 +20,8 @@ declare global {
       openLogFolder?: () => void;
       /** Save the full log (both runs) to a file the user picks; returns the path, or null if cancelled. */
       saveLog?: () => Promise<string | null>;
+      /** Write a dated log snapshot for a task that just failed; returns the saved path, or null. */
+      saveErrorLog?: (info: { code?: string | null; stage?: string; kind?: string; message?: string }) => Promise<string | null>;
     };
   }
 }

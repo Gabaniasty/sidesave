@@ -1,6 +1,7 @@
 import { Check, Copy, FolderOpen, RotateCw, Save, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEngine } from '../lib/engine';
+import { errorText } from '../lib/sg';
 import { APP_NAME } from './layout';
 import { Button } from './ui';
 
@@ -17,6 +18,8 @@ export function LogConsole({ open, onClose }: { open: boolean; onClose: () => vo
   const bodyRef = useRef<HTMLPreElement>(null);
   const { state } = useEngine();
   const api = typeof window !== 'undefined' ? window.sidesave : undefined;
+  const job = state?.job;
+  const jobError = job?.status === 'error' ? errorText(job.error?.code, job.error?.detail, job.log) : null;
   const [data, setData] = useState<LogData | null>(null);
   const [which, setWhich] = useState<'current' | 'previous'>('current');
   const [copied, setCopied] = useState(false);
@@ -144,6 +147,13 @@ export function LogConsole({ open, onClose }: { open: boolean; onClose: () => vo
             </Button>
           </div>
         </div>
+
+        {jobError && (
+          <div className="mx-6 mb-3 rounded-xl bg-bad-soft px-4 py-3 text-[13px] leading-relaxed text-bad">
+            <span className="font-medium">Last error: </span>
+            {jobError}
+          </div>
+        )}
 
         <pre
           ref={bodyRef}

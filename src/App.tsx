@@ -13,6 +13,7 @@ import { UpdateNotice } from './components/UpdateNotice';
 import { WhatsNew } from './components/WhatsNew';
 import { emptyDraft, lines, type Draft } from './lib/draft';
 import { EngineProvider, useEngine } from './lib/engine';
+import { useJobErrorReports } from './lib/errors';
 import { enterDemo, isDemo, missionName, slotTitle } from './lib/sg';
 import { STEP_META, stepInfo, type StepId } from './lib/steps';
 import { ChooseSave } from './screens/ChooseSave';
@@ -87,6 +88,8 @@ export function App() {
 
 function Flow() {
   const { state, offline, refresh } = useEngine();
+  // Surface any failed task clearly and save a log for it the moment it happens.
+  useJobErrorReports();
   const [screen, setScreen] = useState<Screen>('welcome');
   const [file, setFile] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});

@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.2.11",
+    "date": "2026-12-06",
+    "notes": [
+      "New: Clear error popups. When anything fails, a plain-language message says exactly what went wrong, with a View logs button, so failures are never silent.",
+      "New: A log is saved to your PC automatically on any error (in logs\\errors) with full details, so you can send it without copying anything.",
+      "New: On a failed send, the app tells you plainly your saves are safe: the originals are backed up and nothing on the PS5 was deleted.",
+      "New: The Logs panel now shows the current error at the top in red, alongside Copy, Save to file and Open folder.",
+      "Updated: More precise logging throughout, building on the big engine update and the outfit and transfer fixes from 0.2.10."
+    ]
+  },
+  {
     "version": "0.2.10",
     "date": "2026-12-06",
     "notes": [

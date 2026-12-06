@@ -19,4 +19,6 @@ contextBridge.exposeInMainWorld('sidesave', {
   readLog: () => ipcRenderer.invoke('log:read'),
   openLogFolder: () => ipcRenderer.send('log:open'),
   saveLog: () => ipcRenderer.invoke('log:save'),
+  // Write a dated snapshot of the log for a task that just failed, under logs\errors; returns the path.
+  saveErrorLog: (info) => ipcRenderer.invoke('log:saveError', info),
 });

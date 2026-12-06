@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.2.13",
+    "date": "2026-12-06",
+    "notes": [
+      "Brand-new launcher interface: a dark 3D cover-flow home with smoother animations and a cleaner flow",
+      "New custom loading animation throughout the app",
+      "Background music on launch, with a mute button in the top bar",
+      "Clearer on-screen help for the PS5 CE-112069-9 transfer error, plus a safety check before sending"
+    ]
+  },
+  {
     "version": "0.2.12",
     "date": "2026-12-06",
     "notes": [

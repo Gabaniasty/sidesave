@@ -26,7 +26,7 @@ try {
 
   $body = ($lines | ForEach-Object { "- $_" }) -join "`n"
   git add -A
-  git commit -q -m "Release ${version}" -m $body -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+  git commit -q -m "Release ${version}" -m $body -m "Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
   git push -q origin main
   gh release create "v$version" @assets --title "GTA 6 Unlocks $version" --notes $body
   if ($LASTEXITCODE) { throw 'Upload failed.' }

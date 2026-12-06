@@ -64,6 +64,17 @@
   --chrome-glow: rgb(106 76 255 / 0.13);
   --glass-shadow: 0 1px 2px rgb(20 22 40 / 0.04);
   --panel-shadow: 0 1px 3px rgb(20 22 40 / 0.06), 0 12px 40px -20px rgb(20 22 40 / 0.18);
+
+  /* Reference structure (hero stays violet): glossy loader gradient, 3D card lift, and red/gold accent pops. */
+  --loader-a: #7c3aed;
+  --loader-b: #d946a6;
+  --loader-glow: rgb(124 58 237 / 0.35);
+  --accent-red: #e0362a;
+  --accent-red-soft: rgb(224 54 42 / 0.12);
+  --accent-gold: #c98a12;
+  --accent-gold-soft: rgb(201 138 18 / 0.14);
+  --lift-1: 0 1px 3px rgb(20 22 40 / 0.08), 0 10px 26px -16px rgb(20 22 40 / 0.22);
+  --lift-2: 0 4px 12px rgb(20 22 40 / 0.1), 0 22px 48px -22px rgb(20 22 40 / 0.3);
 }
 
 .dark {
@@ -111,6 +122,17 @@
   --chrome-glow: rgb(123 92 255 / 0.2);
   --glass-shadow: none;
   --panel-shadow: 0 0 0 1px rgb(255 255 255 / 0.03);
+
+  /* Dark: deeper, near-black ground and real card depth, like the reference loader. */
+  --loader-a: #8b5cff;
+  --loader-b: #e65cc4;
+  --loader-glow: rgb(139 92 255 / 0.5);
+  --accent-red: #ff5a4d;
+  --accent-red-soft: rgb(255 90 77 / 0.14);
+  --accent-gold: #f2c04b;
+  --accent-gold-soft: rgb(242 192 75 / 0.14);
+  --lift-1: 0 2px 6px rgb(0 0 0 / 0.4), 0 10px 28px -14px rgb(0 0 0 / 0.55);
+  --lift-2: 0 8px 22px rgb(0 0 0 / 0.5), 0 28px 60px -22px rgb(0 0 0 / 0.68);
 }
 
 @theme inline {
@@ -158,6 +180,10 @@
   --color-warn-soft: var(--warn-soft);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
+  --color-accent-red: var(--accent-red);
+  --color-accent-red-soft: var(--accent-red-soft);
+  --color-accent-gold: var(--accent-gold);
+  --color-accent-gold-soft: var(--accent-gold-soft);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -223,8 +249,12 @@
 .glass {
   background: var(--frost);
   border: 1px solid var(--line);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--glass-shadow), var(--lift-1);
   backdrop-filter: blur(18px) saturate(1.25);
+  transition:
+    box-shadow 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 0.3s ease;
 }
 .frost {
   background: var(--frost);
@@ -312,6 +342,56 @@
   animation: bar-flow 1s linear infinite;
 }
 
+/* Floating 3D cards (reference structure): soft, layered elevation. */
+.lift {
+  box-shadow: var(--lift-1);
+}
+.lift-2 {
+  box-shadow: var(--lift-2);
+}
+/* An interactive card that rises toward you on hover — the reference's "3D card" feel, without a carousel. */
+.card-3d {
+  transition:
+    box-shadow 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 0.3s ease;
+  will-change: transform;
+}
+.card-3d:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--lift-2);
+  border-color: var(--line-strong);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-3d:hover {
+    transform: none;
+  }
+}
+
+/* The signature custom loader: a glossy violet→magenta ring that spins, with a soft glow. Scales with its box. */
+@keyframes sg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sg-loader {
+  display: inline-block;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: conic-gradient(from 90deg, transparent 0deg, var(--loader-a) 150deg, var(--loader-b) 320deg, transparent 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11%), #000 calc(100% - 10%));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 11%), #000 calc(100% - 10%));
+  animation: sg-spin 0.85s cubic-bezier(0.5, 0.12, 0.5, 0.88) infinite;
+  filter: drop-shadow(0 0 9px var(--loader-glow));
+}
+/* A soft dot pulsing at the centre of the ring, for the launch loader. */
+.sg-loader-core {
+  background: radial-gradient(circle, var(--loader-b), var(--loader-a) 70%);
+  border-radius: 9999px;
+  filter: drop-shadow(0 0 8px var(--loader-glow));
+  animation: soft-pulse 1.4s ease-in-out infinite;
+}
+
 /* Thin scrollbars inside the panels */
 * {
   scrollbar-width: thin;
@@ -325,7 +405,9 @@
   .animate-ping,
   .boot-sweep,
   .skel,
-  .bar-flow {
+  .bar-flow,
+  .sg-loader,
+  .sg-loader-core {
     animation: none;
   }
 }

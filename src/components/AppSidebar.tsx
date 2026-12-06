@@ -1,9 +1,10 @@
-import { AlertTriangle, Check, Gamepad2, History, LoaderCircle, Moon, ScrollText, Sun, Terminal, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Check, Gamepad2, History, Moon, ScrollText, Sun, Terminal, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '../lib/cn';
 import { useEngine } from '../lib/engine';
+import { useMusic } from './MusicPlayer';
 import { onOpenLogs } from '../lib/logsPanel';
 import { isDemo } from '../lib/sg';
 import { useTheme } from '../lib/theme';
@@ -44,6 +45,7 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
   const narrow = useNarrow();
   const { state, offline } = useEngine();
   const { theme, toggle } = useTheme();
+  const music = useMusic();
   const [credits, setCredits] = useState(false);
   const [log, setLog] = useState(false);
   const [logs, setLogs] = useState(false);
@@ -149,6 +151,11 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
           <Icon label="Logs" onClick={() => setLogs(true)}>
             <Terminal className="size-[17px]" strokeWidth={1.75} />
           </Icon>
+          {music && (
+            <Icon label={music.on ? 'Turn music off' : 'Turn music on'} onClick={music.toggle}>
+              {music.on ? <Volume2 className="size-[17px]" strokeWidth={1.75} /> : <VolumeX className="size-[17px]" strokeWidth={1.75} />}
+            </Icon>
+          )}
           <Icon label={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={toggle}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
@@ -178,7 +185,7 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
 function Mark2({ item, narrow }: { item: NavItem; narrow: boolean }) {
   const pos = narrow ? 'absolute top-1.5 right-1.5' : 'relative';
   if (item.state === 'failed') return <AlertTriangle className={cn('size-4 text-bad', pos)} />;
-  if (item.state === 'busy') return <LoaderCircle className={cn('size-4 animate-spin text-primary', pos)} />;
+  if (item.state === 'busy') return <span className={cn('sg-loader size-4', pos)} aria-hidden="true" />;
   if (item.state === 'done')
     return narrow ? (
       <span className={cn('size-2 rounded-full bg-ok', pos)} />

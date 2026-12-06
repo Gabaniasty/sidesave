@@ -2,7 +2,7 @@
  * The app's building blocks, on top of shadcn/ui (src/components/ui/*): the same small API the screens use,
  * with the new look. Motion gives the state changes a little life.
  */
-import { Check, LoaderCircle } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -37,10 +37,9 @@ export function Button({ className, variant = 'primary', size = 'md', type = 'bu
   );
 }
 
+/** The app's signature loading ring (glossy violet→magenta). `className` sets its size (e.g. `size-4`) and spacing. */
 export function Spinner({ className }: { className?: string }) {
-  return (
-    <LoaderCircle className={cn('size-5 animate-spin', className)} strokeWidth={2.25} aria-hidden="true" />
-  );
+  return <span className={cn('sg-loader size-5', className)} aria-hidden="true" />;
 }
 
 export function Tag({ tone = 'neutral', children }: { tone?: 'neutral' | 'ok' | 'warn' | 'select'; children: ReactNode }) {

@@ -436,6 +436,8 @@ async function start() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
+      // Let the app's background music start on launch without a click (the app has a visible mute button).
+      autoplayPolicy: 'no-user-gesture-required',
       preload: path.join(__dirname, 'preload.cjs'),
     },
   });

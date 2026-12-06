@@ -1,21 +1,21 @@
-import { CircleCheck, Home, Pencil } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
 import { Boot } from './components/Boot';
-import { AppSidebar, type NavItem } from './components/AppSidebar';
+import { type NavItem } from './components/AppSidebar';
 import { Intro } from './components/Intro';
-import { PanelArt, type ArtKey } from './components/PanelArt';
+import { MusicProvider } from './components/MusicPlayer';
+import { SceneBackdrop } from './components/SceneBackdrop';
 import { StepCtx } from './components/layout';
-import { TitleBar } from './components/TitleBar';
+import { TopBar } from './components/TopBar';
 import { UpdateNotice } from './components/UpdateNotice';
 import { WhatsNew } from './components/WhatsNew';
 import { emptyDraft, lines, type Draft } from './lib/draft';
 import { EngineProvider, useEngine } from './lib/engine';
 import { useJobErrorReports } from './lib/errors';
 import { enterDemo, isDemo, missionName, slotTitle } from './lib/sg';
-import { STEP_META, stepInfo, type StepId } from './lib/steps';
+import { stepInfo, type StepId } from './lib/steps';
 import { ChooseSave } from './screens/ChooseSave';
 import { Connect } from './screens/Connect';
 import { CopySaves } from './screens/CopySaves';
@@ -40,20 +40,6 @@ const STEP_OF: Partial<Record<Screen, StepId>> = {
   send: 'send',
   restore: 'send',
 };
-/** Which artwork sits behind the panel on each screen. */
-const ART_OF: Record<Screen, ArtKey> = {
-  welcome: 'home',
-  offline: 'home',
-  connect: 'setup',
-  signin: 'setup',
-  pair: 'setup',
-  copy: 'setup',
-  choose: 'choose',
-  edit: 'edit',
-  send: 'setup',
-  restore: 'setup',
-  done: 'done',
-};
 const ORDER: StepId[] = ['connect', 'signin', 'pair', 'copy', 'choose', 'edit', 'send'];
 
 /** The header's title and a few words of context for each screen. */
@@ -74,14 +60,16 @@ const HEAD: Record<Screen, [string, string]> = {
 export function App() {
   return (
     <EngineProvider>
-      <MotionConfig reducedMotion="user">
-        <TooltipProvider delayDuration={300}>
-          <Flow />
-          <Toaster position="bottom-right" />
-          <WhatsNew />
-          <UpdateNotice />
-        </TooltipProvider>
-      </MotionConfig>
+      <MusicProvider>
+        <MotionConfig reducedMotion="user">
+          <TooltipProvider delayDuration={300}>
+            <Flow />
+            <Toaster position="bottom-right" />
+            <WhatsNew />
+            <UpdateNotice />
+          </TooltipProvider>
+        </MotionConfig>
+      </MusicProvider>
     </EngineProvider>
   );
 }
@@ -178,7 +166,6 @@ function Flow() {
         state: s.failed ? 'failed' : s.busy ? 'busy' : s.done ? 'done' : null,
         disabled: locked || !s.open || s.id === 'send',
       }));
-  const editPage = EDIT_NAV.find((t) => t.id === editTab);
 
   return (
     <div className="relative isolate flex h-full bg-chrome">
@@ -189,58 +176,62 @@ function Flow() {
       />
       <Boot ready={ready} />
       <Intro />
-      <motion.div
-        className="flex h-full shrink-0"
-        initial={{ opacity: 0, x: -20 }}
-        animate={ready ? { opacity: 1, x: 0 } : undefined}
-        transition={{ duration: 0.55, ease: [0.2, 0.7, 0.2, 1] }}
-      >
-      <AppSidebar
-        title={editing ? 'Editor' : 'Steps'}
-        items={navItems}
-        active={editing ? editTab : current}
-        onPick={(id) => (editing ? setEditTab(id) : go(id as StepId))}
-      />
-      </motion.div>
-      <motion.div
-        className="flex min-w-0 flex-1 flex-col"
-        initial={{ opacity: 0, y: 16 }}
-        animate={ready ? { opacity: 1, y: 0 } : undefined}
-        transition={{ duration: 0.6, delay: 0.08, ease: [0.2, 0.7, 0.2, 1] }}
-      >
-        <TitleBar
-          icon={editing ? (editPage?.icon ?? Pencil) : current ? STEP_META.find((m) => m.id === current)!.icon : screen === 'done' ? CircleCheck : Home}
-          section={editing ? 'Editor' : current ? 'Setup' : screen === 'done' ? 'Finished' : 'Home'}
-          page={editing ? editPage?.label : HEAD[screen][0]}
-          right={
-            editing ? (
-              <ExperimentalSwitch on={!safe} onChange={(v) => setSafe(!v)} />
-            ) : slot && ['choose', 'send', 'restore', 'done'].includes(screen) ? (
-              <span className="flex min-w-0 items-center gap-2 rounded-xl bg-tint/[0.05] px-3 py-2 text-[13px]">
-                <span className="font-medium text-select">{slotTitle(slot)}</span>
-                <span className="truncate text-muted-foreground">{missionName(slot)}</span>
-              </span>
-            ) : undefined
-          }
-        />
-        <StepCtx.Provider value={{ n, label: HEAD[screen][1] }}>
-          <main className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden rounded-tl-[22px] border-t border-l border-line bg-panel shadow-[var(--panel-shadow)]">
-            <PanelArt art={ART_OF[screen]} />
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={screen}
-                className="relative flex min-h-0 flex-1 flex-col"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-              >
-                {screens()}
-              </motion.div>
-            </AnimatePresence>
-          </main>
-        </StepCtx.Provider>
-      </motion.div>
+      {screen === 'welcome' ? (
+        <motion.div
+          key="launcher"
+          className="relative flex h-full w-full flex-col"
+          initial={{ opacity: 0 }}
+          animate={ready ? { opacity: 1 } : undefined}
+          transition={{ duration: 0.5 }}
+        >
+          {/* A thin strip to drag the frameless window from; the OS draws its buttons over the right end. */}
+          <div className="drag absolute inset-x-0 top-0 z-20 h-[44px]" />
+          <Welcome onStart={resume} />
+        </motion.div>
+      ) : (
+        <div className="dark relative flex h-full w-full flex-col p-2.5 sm:p-4">
+          <SceneBackdrop />
+          <motion.div
+            className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-white/[0.08] bg-[rgba(16,16,20,0.78)] shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
+            initial={{ opacity: 0, y: 14 }}
+            animate={ready ? { opacity: 1, y: 0 } : undefined}
+            transition={{ duration: 0.5, ease: [0.2, 0.7, 0.2, 1] }}
+          >
+            <TopBar
+              items={navItems}
+              active={editing ? editTab : current}
+              onPick={(id) => (editing ? setEditTab(id) : go(id as StepId))}
+              editing={editing}
+              right={
+                editing ? (
+                  <ExperimentalSwitch on={!safe} onChange={(v) => setSafe(!v)} />
+                ) : slot && ['choose', 'send', 'restore', 'done'].includes(screen) ? (
+                  <span className="hidden min-w-0 items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1.5 text-[12.5px] sm:flex">
+                    <span className="font-medium text-[color:var(--loader-a)]">{slotTitle(slot)}</span>
+                    <span className="truncate text-muted-foreground">{missionName(slot)}</span>
+                  </span>
+                ) : undefined
+              }
+            />
+            <StepCtx.Provider value={{ n, label: HEAD[screen][1] }}>
+              <main className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={screen}
+                    className="relative flex min-h-0 flex-1 flex-col"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.18 }}
+                  >
+                    {screens()}
+                  </motion.div>
+                </AnimatePresence>
+              </main>
+            </StepCtx.Provider>
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 

@@ -1,5 +1,6 @@
 import { Check, Gamepad2, Lock, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { CeTransferHelp } from '../components/CeTransferHelp';
 import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
 import { Button, Panel, Tag } from '../components/ui';
@@ -20,7 +21,7 @@ const BEFORE = [
   {
     id: 'del',
     title: 'Delete the GTA VI saved data on your PS5',
-    body: 'The PS5 only takes a transfer when the game has no saves. Every save comes back in this transfer, and the backup on this computer stays.',
+    body: 'The PS5 only takes a transfer when the game has no saves. Skip this and the PS5 shows “Couldn’t transfer data (CE-112069-9)”. Every save comes back in this transfer, and the backup on this computer stays.',
     path: ['Settings', 'Saved Data and Game/App Settings', 'Saved Data (PS5)', 'Console Storage', 'Delete', 'Grand Theft Auto VI'],
   },
 ] as const;
@@ -91,6 +92,10 @@ export function Send({
   }, [patchJob, draft, slot, mode, state]);
 
   const ready = BEFORE.every((s) => ticks[s.id]);
+  // Non-destructive pre-send check: the engine marks readyToUpload once it has produced the re-locked save; it should
+  // carry files. If it somehow reports ready with nothing to send, hold Send rather than start a transfer the PS5
+  // would reject — nothing here is deleted or changed, the user just re-copies from the PS5.
+  const emptyPayload = saved && !state?.fileCount;
   const send = async () => {
     setSending(true);
     const e = await act('/api/upload', {});
@@ -115,7 +120,7 @@ export function Send({
               : 'Ready. Press Send, then pick Save Garage in Data Transfer on your PS5.'
       }
       primary={
-        <Button disabled={!saved || !ready || uploadJob?.status === 'running'} onClick={() => void send()}>
+        <Button disabled={!saved || !ready || emptyPayload || uploadJob?.status === 'running'} onClick={() => void send()}>
           <Upload className="size-4" />
           Send to PS5
         </Button>
@@ -166,6 +171,16 @@ export function Send({
                   </>,
                 ]}
               />
+              <CeTransferHelp compact />
+            </Panel>
+          )}
+          {uploadJob?.status === 'error' && <CeTransferHelp />}
+          {emptyPayload && (
+            <Panel className="border-warn/40 p-5">
+              <ErrorNote>
+                The prepared save has no files to send, so Send is held. Nothing was changed. Copy your saves from the PS5 again, then come back — this
+                keeps a broken transfer from ever reaching your console.
+              </ErrorNote>
             </Panel>
           )}
           <Panel className="flex flex-col gap-4 p-5">

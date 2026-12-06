@@ -337,7 +337,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                   onClick={() => toggle(m)}
                   className={cn(
                     'group flex w-full flex-col gap-2 rounded-2xl border p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
-                    on ? 'border-primary/60 bg-select-soft' : 'border-line bg-tint/[0.03] hover:border-line-strong',
+                    on ? 'border-primary/60 bg-select-soft' : 'card-3d border-line bg-tint/[0.03] hover:border-line-strong',
                   )}
                 >
                   <div className="relative">

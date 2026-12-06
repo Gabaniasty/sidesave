@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { AUTHOR } from './layout';
+import { LoaderOrb } from './Loader';
 
 const WORD = 'GTA 6 UNLOCKS';
 
@@ -37,6 +38,9 @@ export function Boot({ ready }: { ready: boolean }) {
         >
           <Orbs />
           <motion.div className="relative flex flex-col items-center gap-7" exit={{ y: -10, filter: 'blur(6px)', opacity: 0, transition: { duration: 0.4 } }}>
+            <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }} aria-hidden="true">
+              <LoaderOrb size={52} />
+            </motion.span>
             <h1 className="flex font-display text-[30px] leading-none font-extrabold" aria-label="GTA 6 Unlocks">
               {[...WORD].map((c, i) => (
                 <motion.span

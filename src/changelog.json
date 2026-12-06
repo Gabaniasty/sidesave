@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.2.12",
+    "date": "2026-12-06",
+    "notes": [
+      "New: Fix a stuck barber, make-up or tattoo shop. If the game won't let you change your hair, make-up or tattoos after an edit, the Wardrobe now has a one-click fix that takes out the extra shop items so the shops work again. Your backup keeps every item, and it's tested on a PS5.",
+      "New: Every edit you apply is now saved automatically to your PC (in the logs folder, under edits) -- a plain record of exactly what was changed, so if anything ever looks wrong in the game you can send one file instead of guessing.",
+      "Fixed: the connection-closed / EOFError copy error now shows the same clear advice as other dropped-connection errors (close GTA VI, your PS5 is still waiting, press Try again) instead of a raw technical message."
+    ]
+  },
+  {
     "version": "0.2.11",
     "date": "2026-12-06",
     "notes": [

@@ -44,6 +44,9 @@ export type Draft = {
   items: Record<string, { owner: Who; item: string; label: string; gun?: string }>;
   /** Saved outfits to copy in; `clear` lists the outfit slots (8 hex) emptied first, so an outfit picked for a slot in use replaces what's there. */
   outfits: Partial<Record<Who, { ids: string[]; labels: string[]; clear?: string[] }>>;
+  /** Shop cosmetics (hair, make-up, nails, grillz, tattoos) to take out so a stuck barber / salon / tattoo shop works
+   *  again (engine removeItems → items.remove). `items` are the 8-hex ids removable_status listed for that character. */
+  removeCosmetics?: Partial<Record<Who, { items: string[]; count: number; byKind?: Record<string, number> }>>;
   /** unseen: a model never seen in a game-written garage (police, emergency, military ...); the engine takes it only with
    *  experimental: true. Older drafts lack the flag, so a missing one counts as unseen. */
   garageAdd: { model: string; label: string; unseen?: boolean; police?: boolean }[];
@@ -127,6 +130,8 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
       .map(([k, v]) => [k, v!.clear?.length ? { add: v!.ids, clear: v!.clear } : v!.ids]),
   );
   if (Object.keys(outfits).length) body.outfits = outfits;
+  const rc = Object.entries(d.removeCosmetics ?? {}).filter(([, v]) => v && v.items.length);
+  if (rc.length) body.removeItems = { remove: rc.flatMap(([w, v]) => v!.items.map((item) => ({ owner: w, item }))) };
   const removes = d.garageRemove ?? [];
   const upgrades = Object.values(d.garageUpgrades ?? {}).filter((u) => u.add.length);
   if (d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length) {
@@ -191,6 +196,14 @@ export function lines(d: Draft): Line[] {
           .join(', then ')
           .replace(/^add /, 'Add '),
         remove: (x) => ({ ...x, outfits: { ...x.outfits, [w]: undefined } }) });
+    const rc = d.removeCosmetics?.[w];
+    if (rc && rc.items.length)
+      out.push({
+        group: 'Wardrobe',
+        label: `${whoName(w)} · fix stuck hair/make-up/tattoo shop`,
+        value: `Remove ${rc.count} item${rc.count === 1 ? '' : 's'}`,
+        remove: (x) => ({ ...x, removeCosmetics: { ...x.removeCosmetics, [w]: undefined } }),
+      });
   }
   const itemCount: Partial<Record<Who, number>> = {};
   const partCount: Partial<Record<Who, number>> = {};

@@ -349,7 +349,17 @@ function fakeItems() {
     })),
     outfitSlots: OUTFIT_SLOTS.map((slot, i) => ({ slot, empty: !USED[key].includes(i), has: i === 0 ? `${key[0]}-${slot}` : null })),
   });
-  return { characters: [ch('lucia', 'Lucia'), ch('jason', 'Jason')], outfits: { characters: [oc('lucia', 'Lucia'), oc('jason', 'Jason')] }, errors: {}, variantStates: { count: 2, owned: 18, unlisted: 0, problem: null } };
+  return {
+    characters: [ch('lucia', 'Lucia'), ch('jason', 'Jason')],
+    outfits: { characters: [oc('lucia', 'Lucia'), oc('jason', 'Jason')] },
+    // Lucia's barber/salon is stuck in the demo (extra shop cosmetics); Jason's is clean.
+    removable: {
+      lucia: { items: ['c3a10002', 'c3a10003', 'c3a1c7d1', 'c3a1e6c0'], count: 4, byKind: { hair: 2, makeup: 1, tattoo: 1 }, unlisted: 1 },
+      jason: { items: [], count: 0, byKind: {}, unlisted: 0 },
+    },
+    errors: {},
+    variantStates: { count: 2, owned: 18, unlisted: 0, problem: null },
+  };
 }
 
 const FAKE_WORLD = {

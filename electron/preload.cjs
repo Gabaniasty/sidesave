@@ -21,4 +21,6 @@ contextBridge.exposeInMainWorld('sidesave', {
   saveLog: () => ipcRenderer.invoke('log:save'),
   // Write a dated snapshot of the log for a task that just failed, under logs\errors; returns the path.
   saveErrorLog: (info) => ipcRenderer.invoke('log:saveError', info),
+  // Write a dated receipt of a save edit (or a restore) every time one is applied, under logs\edits; returns the path.
+  saveEditLog: (info) => ipcRenderer.invoke('log:saveEdit', info),
 });

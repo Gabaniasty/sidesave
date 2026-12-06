@@ -29,9 +29,13 @@ type OutfitChar = {
   outfits: Outfit[];
   outfitSlots?: { slot: string; empty: boolean; has: string | null }[] | null;
 };
+/** Shop cosmetics (hair/make-up/nail/grillz/tattoo) the engine can take out of one character to unstick the shops. */
+type Removable = { items: string[]; count: number; byKind: Record<string, number>; unlisted: number };
 type ItemsData = {
   characters: { key: Who; name: string; problem: string | null; items: number; have: string[] }[];
   outfits: { characters: OutfitChar[] } | null;
+  /** Per character: what remove() can take out, or {problem} when the inventory can't be read. */
+  removable?: Partial<Record<Who, Removable | { problem: string }>>;
   errors?: Record<string, string>;
 };
 
@@ -218,6 +222,8 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
 
   const has = (t: string) => list.some((i) => i.tg?.includes(t));
   const oc = mine.data.outfits?.characters.find((c) => c.key === who);
+  const rem = mine.data.removable?.[who];
+  const stuckRem = rem && 'items' in rem ? rem : null;
 
   return (
     <div className="flex flex-col gap-10">
@@ -238,6 +244,7 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
         <Unavailable why="This character’s inventory isn’t laid out the way the editor expects, so nothing is added to it. Play on a little, save in the game, then copy your saves again and it may read fine." />
       ) : (
         <>
+          <ShopFix who={who} rem={stuckRem} draft={draft} setDraft={setDraft} />
           <Outfits who={who} oc={oc} error={mine.data.errors?.outfits} draft={draft} setDraft={setDraft} />
 
           <Section
@@ -343,6 +350,58 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Fix a stuck barber / make-up / tattoo shop. When a save holds extra shop cosmetics (hair, make-up, nails, grillz,
+ * tattoos) — often after adding a lot of them — the in-game shops stop letting you change that look. The engine can
+ * take those rows out (removeItems → items.remove), and only those: clothes, outfits, weapons and everything else are
+ * left byte-for-byte. Tested on a PS5 by several players. Shows only when this character has such items.
+ */
+function ShopFix({
+  who,
+  rem,
+  draft,
+  setDraft,
+}: {
+  who: Who;
+  rem: Removable | null;
+  draft: TabProps['draft'];
+  setDraft: TabProps['setDraft'];
+}) {
+  if (!rem || rem.count === 0) return null;
+  const name = whoName(who);
+  const staged = !!draft.removeCosmetics?.[who]?.items.length;
+  const parts = Object.entries(rem.byKind).map(([k, n]) => `${n} ${(KIND_NAME[k] ?? k).toLowerCase()}`);
+  const stage = (on: boolean) =>
+    setDraft((d) => ({
+      ...d,
+      removeCosmetics: { ...d.removeCosmetics, [who]: on ? { items: rem.items, count: rem.count, byKind: rem.byKind } : undefined },
+    }));
+  return (
+    <Section
+      title="Hair, make-up and tattoo shops"
+      note="If the barber, make-up or tattoo shop won’t let you change your look in the game, it’s usually because extra shop items are sitting in the save. Taking them out makes the shops work again — and your backup keeps every item."
+    >
+      <div className={cn('flex flex-col gap-3 rounded-xl border p-4', staged ? 'border-select/60 bg-select-soft' : 'border-warn/40 bg-warn-soft')}>
+        <span className="text-[14px] leading-relaxed">
+          <strong className="font-medium">{name}</strong> has <strong className="font-medium">{rem.count}</strong> shop {rem.count === 1 ? 'item' : 'items'} that can stop the
+          shops working{parts.length ? ` (${parts.join(', ')})` : ''}.
+        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant={staged ? 'ghost' : 'secondary'} size="sm" onClick={() => stage(!staged)}>
+            {staged ? <Undo2 className="size-3.5" /> : <Eraser className="size-3.5" />}
+            {staged ? 'Keep them' : `Remove ${rem.count} ${rem.count === 1 ? 'item' : 'items'} so the shops work`}
+          </Button>
+          {staged && <Tag tone="select">Will remove on save</Tag>}
+        </div>
+        <p className="text-[12px] leading-relaxed text-muted-foreground">
+          Only hair, make-up, nail, grillz and tattoo shop items are removed. Your clothes, outfits, weapons and everything else are left exactly as they are.
+          Tested on a PS5.
+        </p>
+      </div>
+    </Section>
   );
 }
 

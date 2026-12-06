@@ -4,10 +4,10 @@ import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
 import { Button, Panel, Tag } from '../components/ui';
 import { cn } from '../lib/cn';
-import { toPatch, type Draft } from '../lib/draft';
+import { lines, toPatch, type Draft } from '../lib/draft';
 import { fixFor } from '../lib/fixes';
 import { useEngine } from '../lib/engine';
-import { slotTitle, type Slot } from '../lib/sg';
+import { errorText, slotTitle, type Slot } from '../lib/sg';
 
 /** What to do on the PS5 before pressing Send. */
 const BEFORE = [
@@ -68,6 +68,27 @@ export function Send({
   useEffect(() => {
     if (sending && sent) onDone();
   }, [sending, sent, onDone]);
+
+  // Always-on record: the moment an apply (or a restore) finishes — worked or failed — write a dated receipt to the PC
+  // (logs\edits) with exactly what was changed and the request sent to the engine. So if something looks wrong in the
+  // game afterwards (e.g. the hair shop stuck), there's a precise file to send back, no guessing. Once per job.
+  const logged = useRef<number | null>(null);
+  useEffect(() => {
+    if (!patchJob || patchJob.status === 'running' || patchJob.id === logged.current) return;
+    logged.current = patchJob.id;
+    const saver = typeof window !== 'undefined' ? window.sidesave?.saveEditLog : undefined;
+    if (!saver) return;
+    void saver({
+      kind: patchJob.kind,
+      save: slotTitle(slot),
+      file: slot.file,
+      status: patchJob.status,
+      code: patchJob.error?.code ?? null,
+      message: patchJob.status === 'error' ? errorText(patchJob.error?.code, patchJob.error?.detail, patchJob.log) : null,
+      changes: mode === 'edits' ? lines(draft).map((l) => ({ group: l.group, label: l.label, value: l.value })) : [],
+      payload: mode === 'edits' ? toPatch(draft, slot, state?.selectionId) : null,
+    }).catch(() => {});
+  }, [patchJob, draft, slot, mode, state]);
 
   const ready = BEFORE.every((s) => ticks[s.id]);
   const send = async () => {

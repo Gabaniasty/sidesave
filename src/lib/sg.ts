@@ -191,6 +191,15 @@ export const logText = (log?: unknown[]) => (log ?? []).map((e) => (typeof e ===
 /** True when the job's log shows GarlicSaves' key service kept the PS5 waiting (the engine notes each late key request). */
 export const keyServiceSlow = (log?: unknown[]) => /key service|no answer after|derive failed|trying again/i.test(logText(log));
 
+/**
+ * How the PS5 closing the connection shows up in the engine's error detail. It's the same failure under several names:
+ * a reset (ConnectionReset / WinError 10054 / "reset by peer" / "forcibly closed"), a timeout, or an EOF — the socket
+ * closing before or partway through the handshake header, which the engine reports as "EOFError: connection closed
+ * after 0/24 bytes" (0 of the 24 header bytes arrived). The engine's own notes (garlic.py) tie this EOF to the key
+ * handshake not completing in time. Keep this one list so errorText and droppedEarly always agree on what counts.
+ */
+const CONNECTION_DROPPED = /ConnectionReset|ConnectionAbort|10054|10053|10058|TimeoutError|timed out|reset by peer|forcibly closed|broken pipe|EOFError|connection closed|closed after \d/i;
+
 /** A copy that stopped after the power-button restart: the PS5 is left on its "Preparing to transfer" screen. */
 export const ps5LeftWaiting = (job: Job | null | undefined) =>
   !!job && job.kind === 'download' && job.status === 'error' && ['need_power', 'reading_list', 'choose_account', 'downloading'].includes(job.stage) && job.error?.code !== 'power_timeout';
@@ -204,7 +213,7 @@ export const droppedEarly = (job: Job | null | undefined) => {
   const reachedPower = /stage: (need_power|reading_list|downloading|decrypting)/.test(t);
   return (
     !reachedPower &&
-    (code === 'key_timeout' || code === 'console_timeout' || code === 'garlic_unreachable' || (code === 'download_failed' && /ConnectionReset|10054|10053|TimeoutError|timed out|reset by peer/i.test(detail)))
+    (code === 'key_timeout' || code === 'console_timeout' || code === 'garlic_unreachable' || (code === 'download_failed' && CONNECTION_DROPPED.test(detail)))
   );
 };
 
@@ -215,7 +224,7 @@ export const errorText = (code: string | undefined, detail?: string, log?: unkno
   const known = code && (ERR[code] ?? ERR['save_' + code]);
   // The PS5 drops the connection when nothing answers its handshake in time: either GarlicSaves' key service was slow
   // (the engine logs each late key request), or the PS5 itself was busy, usually with a game still open.
-  if ((code === 'download_failed' || code === 'pair_failed' || code === 'upload_failed') && /ConnectionReset|10054|10053|TimeoutError|timed out|reset by peer/i.test(detail ?? ''))
+  if ((code === 'download_failed' || code === 'pair_failed' || code === 'upload_failed') && CONNECTION_DROPPED.test(detail ?? ''))
     return keyServiceSlow(log)
       ? `The PS5 closed the connection because GarlicSaves’ key service was slow to answer. That’s on GarlicSaves’ side, not your setup. ${CLOSE_GAME} Then press Try again; if it happens again, wait 2–3 minutes before the next try.`
       : `The PS5 closed the connection before the copy started. This usually means a game (GTA VI) is still open or the PS5 was busy. ${CLOSE_GAME} Then press Try again.`;

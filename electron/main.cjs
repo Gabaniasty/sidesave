@@ -242,6 +242,47 @@ ipcMain.handle('log:saveError', (_e, info) => {
     return null;
   }
 });
+// Called by the app every time a save edit is applied (written into the spare copy) or the originals are put back —
+// whether it worked or failed. It writes a dated, human-readable receipt under logs\edits: exactly what the user
+// changed, whether it was written, the exact request sent to the engine (item/model hashes and values only, never any
+// account data), and this run's engine log. Always on, so there is a precise record on the PC to send when something
+// looks wrong in-game later. Returns the path.
+ipcMain.handle('log:saveEdit', (_e, info) => {
+  try {
+    const dir = path.join(LOG_DIR, 'edits');
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const file = path.join(dir, `edit-${stamp}.txt`);
+    const i = info || {};
+    const changes = Array.isArray(i.changes) ? i.changes : [];
+    const changeLines = changes.length
+      ? changes.map((c) => `  · [${c.group || '—'}] ${c.label || ''}${c.value ? `: ${c.value}` : ''}`)
+      : ['  (no individual changes listed)'];
+    const result =
+      i.status === 'error' ? 'FAILED — nothing was written to the save' : i.status === 'done' ? 'saved into the spare copy' : i.status || 'unknown';
+    const head = [
+      `${APP_NAME} ${app.getVersion()} · ${new Date().toISOString()}`,
+      `${os.type()} ${os.release()} ${os.arch()}`,
+      i.kind === 'restore' ? 'Action: put the original saves back' : 'Action: apply changes to the save',
+      i.save || i.file ? `Save: ${i.save || ''}${i.file ? ` (${i.file})` : ''}`.trim() : '',
+      `Result: ${result}`,
+      i.code ? `Error code: ${i.code}` : '',
+      i.message ? `Shown to the user: ${i.message}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const body = [
+      head,
+      '=== changes applied ===\n' + changeLines.join('\n'),
+      '=== exact request sent to the engine (no account data) ===\n' + (i.payload ? JSON.stringify(i.payload, null, 2) : '(none)'),
+      '=== engine.log (this run) ===\n' + readLogTail(LOG, 2 * 1024 * 1024),
+    ].join('\n\n');
+    fs.writeFileSync(file, body, 'utf8');
+    return file;
+  } catch {
+    return null;
+  }
+});
 ipcMain.on('update:ready-for-status', (e) => e.sender.send('update:status', updateStatus));
 
 const ENGINE_EXE = app.isPackaged

@@ -165,7 +165,7 @@ export function LogConsole({ open, onClose }: { open: boolean; onClose: () => vo
         </pre>
 
         <footer className="flex items-center justify-between gap-3 border-t border-line px-6 py-3 text-[12px] text-muted-foreground">
-          <span className="truncate">{saved ? `Saved to ${saved}` : data ? data.dir : ''}</span>
+          <span className="truncate">{saved ? `Saved to ${saved}` : data ? `Every edit and error saves automatically in ${data.dir} (open it below)` : ''}</span>
           <Button variant="secondary" size="sm" onClick={onClose}>
             Close
           </Button>

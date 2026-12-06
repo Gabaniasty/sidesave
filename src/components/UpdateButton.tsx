@@ -22,6 +22,17 @@ declare global {
       saveLog?: () => Promise<string | null>;
       /** Write a dated log snapshot for a task that just failed; returns the saved path, or null. */
       saveErrorLog?: (info: { code?: string | null; stage?: string; kind?: string; message?: string }) => Promise<string | null>;
+      /** Write a dated receipt every time a save edit (or restore) is applied; returns the saved path, or null. */
+      saveEditLog?: (info: {
+        kind?: string;
+        save?: string;
+        file?: string;
+        status?: string;
+        code?: string | null;
+        message?: string | null;
+        changes?: { group: string; label: string; value: string }[];
+        payload?: unknown;
+      }) => Promise<string | null>;
     };
   }
 }

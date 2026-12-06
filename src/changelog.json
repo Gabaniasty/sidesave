@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.2.10",
+    "date": "2026-12-06",
+    "notes": [
+      "Outfits: far more saves now read their saved outfits, and wardrobe editing is steadier (fixes the 'doesn't recognise your outfits' message)",
+      "'Damaged copy' from GarlicSaves now falls back to the backup service automatically, instead of stopping",
+      "New: a Logs panel (the terminal icon, bottom-left) to see what the engine is doing and copy it when reporting a problem",
+      "Updated the save engine to Save Garage v1.52.0: many fixes and PS5-tested features"
+    ]
+  },
+  {
     "version": "0.2.9",
     "date": "2026-12-03",
     "notes": [

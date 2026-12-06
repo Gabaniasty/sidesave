@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Gamepad2, History, LoaderCircle, Moon, ScrollText, Sun, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Check, Gamepad2, History, LoaderCircle, Moon, ScrollText, Sun, Terminal, type LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -7,6 +7,7 @@ import { useEngine } from '../lib/engine';
 import { isDemo } from '../lib/sg';
 import { useTheme } from '../lib/theme';
 import { Credits } from './Credits';
+import { LogConsole } from './LogConsole';
 import { AUTHOR, Wordmark } from './layout';
 import { UpdateButton } from './UpdateButton';
 import { Changelog } from './WhatsNew';
@@ -44,6 +45,7 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
   const { theme, toggle } = useTheme();
   const [credits, setCredits] = useState(false);
   const [log, setLog] = useState(false);
+  const [logs, setLogs] = useState(false);
   const ps5 = state?.console;
   const live = !!ps5 && !offline;
 
@@ -51,6 +53,7 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
     <aside className={cn('flex h-full shrink-0 flex-col transition-[width] duration-300', narrow ? 'w-[76px]' : 'w-[248px]')} aria-label="Navigation">
       <Credits open={credits} onClose={() => setCredits(false)} />
       <Changelog open={log} onClose={() => setLog(false)} />
+      <LogConsole open={logs} onClose={() => setLogs(false)} />
 
       <div className={cn('drag flex h-[68px] shrink-0 items-center', narrow ? 'justify-center' : 'px-[26px]')}>
         {narrow ? (
@@ -139,6 +142,9 @@ export function AppSidebar({ title, items, active, onPick }: { title: string; it
           </Icon>
           <Icon label="Credits" onClick={() => setCredits(true)}>
             <ScrollText className="size-[17px]" strokeWidth={1.75} />
+          </Icon>
+          <Icon label="Logs" onClick={() => setLogs(true)}>
+            <Terminal className="size-[17px]" strokeWidth={1.75} />
           </Icon>
           <Icon label={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={toggle}>
             <AnimatePresence mode="wait" initial={false}>

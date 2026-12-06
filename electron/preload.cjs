@@ -15,4 +15,8 @@ contextBridge.exposeInMainWorld('sidesave', {
   setTheme: (t) => ipcRenderer.send('app:theme', t === 'dark' ? 'dark' : 'light'),
   // 'light' while something dark fills the window (the intro), 'theme' to go back to the theme's symbols.
   setOverlay: (s) => ipcRenderer.send('app:overlay', s === 'light' ? 'light' : 'theme'),
+  // The engine log, for the in-app Logs console and for a user to send when something goes wrong.
+  readLog: () => ipcRenderer.invoke('log:read'),
+  openLogFolder: () => ipcRenderer.send('log:open'),
+  saveLog: () => ipcRenderer.invoke('log:save'),
 });

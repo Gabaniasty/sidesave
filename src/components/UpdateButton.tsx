@@ -14,6 +14,12 @@ declare global {
       setTheme?: (t: 'light' | 'dark') => void;
       /** Light window-button symbols while the intro's dark artwork fills the window. */
       setOverlay?: (s: 'light' | 'theme') => void;
+      /** The engine log, for the in-app console and the support copy. */
+      readLog?: () => Promise<{ appVersion: string; dir: string; current: string; previous: string; platform: string }>;
+      /** Open the logs folder in the file manager. */
+      openLogFolder?: () => void;
+      /** Save the full log (both runs) to a file the user picks; returns the path, or null if cancelled. */
+      saveLog?: () => Promise<string | null>;
     };
   }
 }

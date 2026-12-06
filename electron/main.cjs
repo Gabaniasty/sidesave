@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 const UPDATES = require('./updates.cjs');
 
@@ -170,6 +171,50 @@ function startUpdater() {
   next(5_000);
 }
 ipcMain.handle('app:version', () => app.getVersion());
+
+// The engine log (electron pipes the engine's output to it) feeds the in-app Logs console and the support copy, so a
+// user who hits an error can read what happened and send it. The file stays open for append while the engine runs; a
+// plain read of it alongside that is fine. Only the tail is returned, so a long session doesn't flood the window.
+function readLogTail(p, cap) {
+  try {
+    const b = fs.readFileSync(p);
+    if (b.length <= cap) return b.toString('utf8');
+    return `…(${b.length - cap} earlier bytes trimmed)…\n` + b.subarray(b.length - cap).toString('utf8');
+  } catch {
+    return '';
+  }
+}
+const OLD_LOG = () => path.join(LOG_DIR, 'engine.old.log');
+ipcMain.handle('log:read', () => ({
+  appVersion: app.getVersion(),
+  dir: LOG_DIR,
+  platform: `${os.type()} ${os.release()} ${os.arch()}`,
+  current: readLogTail(LOG, 400 * 1024),
+  previous: readLogTail(OLD_LOG(), 400 * 1024),
+}));
+ipcMain.on('log:open', () => {
+  void shell.openPath(LOG_DIR);
+});
+ipcMain.handle('log:save', async () => {
+  const r = await dialog.showSaveDialog(win, {
+    title: `Save ${APP_NAME} log`,
+    defaultPath: path.join(app.getPath('desktop'), `gta6unlocks-log-${app.getVersion()}.txt`),
+    filters: [{ name: 'Text file', extensions: ['txt'] }],
+  });
+  if (r.canceled || !r.filePath) return null;
+  const body = [
+    `${APP_NAME} ${app.getVersion()} · ${new Date().toISOString()}`,
+    `${os.type()} ${os.release()} ${os.arch()}`,
+    '',
+    '=== this run (engine.log) ===',
+    readLogTail(LOG, 4 * 1024 * 1024),
+    '',
+    '=== previous run (engine.old.log) ===',
+    readLogTail(OLD_LOG(), 4 * 1024 * 1024),
+  ].join('\n');
+  fs.writeFileSync(r.filePath, body, 'utf8');
+  return r.filePath;
+});
 ipcMain.on('update:ready-for-status', (e) => e.sender.send('update:status', updateStatus));
 
 const ENGINE_EXE = app.isPackaged

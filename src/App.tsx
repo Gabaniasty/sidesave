@@ -285,6 +285,13 @@ function Flow() {
               setFile(f);
               setScreen('restore');
             }}
+            onPreset={(f) => {
+              // The picks made for the save it replaced don't fit the new one: they go, and the editor opens on it.
+              setDrafts((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== f)));
+              setFile(f);
+              setEditTab('overview');
+              setScreen('edit');
+            }}
           />}
         {screen === 'edit' && slot && (
           <Edit

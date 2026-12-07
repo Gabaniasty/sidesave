@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.3.1",
+    "date": "2026-12-07",
+    "notes": [
+      "New: ready-made saves. Pick any of your saves and replace it in one click with a save that already has progress: Story complete (story 100%, all 70 styles, every collectible set, 30 cars), Halfway through, or Early story with money",
+      "Each ready-made save shows exactly what it has and any known issues before you choose, and your own save stays on this PC: Put the original back undoes it at any time",
+      "After the swap the editor opens on the new save, so you can still change money, cars or anything else before sending, or send it as it is"
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-07",
     "notes": [

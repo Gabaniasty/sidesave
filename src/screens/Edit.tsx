@@ -98,9 +98,9 @@ export function Edit({ slot, draft, setDraft, safe, tab, setTab, onBack, onNext 
               <ArrowLeft className="size-4" />
               Back
             </Button>
-            <span className="hidden truncate text-[13px] text-muted-foreground md:inline">Editing {slotTitle(slot)} only. Every other save goes back as it was.</span>
+            <span className="hidden truncate text-[13px] text-muted-foreground md:inline">{slot.recovered && all.length === 0 ? `${slotTitle(slot)} holds a ready-made save. Change anything, or send it as it is.` : `Editing ${slotTitle(slot)} only. Every other save goes back as it was.`}</span>
           </div>
-          <Button disabled={all.length === 0} onClick={onNext}>
+          <Button disabled={all.length === 0 && !slot.recovered} onClick={onNext}>
             Review and send
             {all.length > 0 && <span className="tabular -ml-0.5 opacity-70">({all.length})</span>}
             <ArrowRight className="size-4" />

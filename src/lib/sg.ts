@@ -47,6 +47,34 @@ export async function api<T = any>(path: string, body?: unknown): Promise<T> {
 
 export const q = (file: string) => '?file=' + encodeURIComponent(file);
 
+/**
+ * Put a decrypted story save into one of the open download's saves (a ready-made save): POST /api/recover-slot with the
+ * file as bytes. Starts a "recover" job; the engine keeps the save it replaces (Put the original back undoes it).
+ */
+export async function recoverSlot(target: string, source: string, selectionId: string, data: ArrayBuffer): Promise<void> {
+  if (demo) {
+    await fakeApi('/api/recover-slot', { file: target, source, selectionId, size: data.byteLength });
+    return;
+  }
+  const qs = new URLSearchParams({ file: target, source, selectionId });
+  let r: Response;
+  try {
+    r = await fetch('/api/recover-slot?' + qs.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: data,
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch {
+    throw new SgError('engine_offline');
+  }
+  if (!r.ok) {
+    const e = await r.json().catch(() => null);
+    throw new SgError(e?.error ?? 'request_failed', e?.detail);
+  }
+}
+
 // ---------------------------------------------------------------- state
 
 export type JobKind = 'pair' | 'download' | 'patch' | 'upload' | 'restore' | 'recover' | string;
@@ -86,6 +114,8 @@ export type Slot = {
   sizeLimit: number | null;
   savedAt: string | null;
   modified: boolean;
+  /** A file was put in this save on this computer (a ready-made save); Put the original back undoes it. */
+  recovered?: boolean;
   changes: { kind?: string; label?: string; from: unknown; to: unknown }[];
 };
 
@@ -147,7 +177,7 @@ const STAGE: Record<string, string> = {
   console_connected: 'PS5 connected: tick User data only, then Start transfer and Yes',
   transferring: 'Sending to your PS5',
   uploaded: 'Your saves are back on the PS5',
-  recover_check: 'Checking the backup',
+  recover_check: 'Checking the save file',
   starting: 'Starting',
 };
 export const stageText = (s: string | undefined) => (s && STAGE[s]) || 'Working';
@@ -161,6 +191,10 @@ const ERR: Record<string, string> = {
   save_item_limit_reached: 'That’s more than this character’s inventory can hold. Pick fewer items.',
   engine_offline: 'The save engine isn’t running. Start it with start.bat and keep its window open.',
   not_signed_in: 'Sign in to GarlicSaves first.',
+  invalid_recovery_file: 'That ready-made save doesn’t fit this save slot, so nothing was changed. Pick another of your saves (not the Autosave), or copy your saves from the PS5 again.',
+  recovery_import_failed: 'The ready-made save didn’t check out once it was in your save, so nothing was changed. Try again; if it keeps happening, save a report from Help.',
+  recovery_interrupted: 'Putting in the ready-made save was stopped before it finished. Nothing was changed. Try again.',
+  incomplete_backup: 'The backup of your saves on this PC doesn’t match any more, so nothing was changed. Copy your saves from the PS5 again, then try again.',
   not_paired: 'Pair your PS5 first.',
   console_not_found: 'No PS5 answered at that address. Check the IP address and that the PS5 is on.',
   power_timeout: 'The PS5 power button wasn’t pressed in time. Try again and hold it for 1 second when asked.',

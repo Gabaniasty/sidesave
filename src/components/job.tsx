@@ -262,5 +262,6 @@ export const STAGES = {
   pair: ['pair_waiting_console', 'pair_reading', 'paired'],
   download: ['connecting', 'need_power', 'reading_list', 'downloading', 'decrypting', 'ready'],
   patch: ['patching', 'encrypting', 'importing', 'ready_to_upload'],
+  recover: ['recover_check', 'encrypting', 'importing', 'ready_to_upload'],
   upload: ['preparing', 'waiting_console', 'console_connected', 'transferring', 'uploaded'],
 };

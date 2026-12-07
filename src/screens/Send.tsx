@@ -57,12 +57,15 @@ export function Send({
     if (!state) return;
     setError(mode === 'edits' ? await act('/api/patch', toPatch(draft, slot, state.selectionId)) : await act('/api/restore', { slot: slot.file, selectionId: state.selectionId }));
   }, [state, act, draft, slot, mode]);
-  // Save the changes into the spare (or put the originals back) as soon as this screen opens.
+  // Save the changes into the spare (or put the originals back) as soon as this screen opens. A ready-made save with no
+  // changes on top is already locked and in place (its recover job did that), so there is nothing to save.
+  const presetOnly = mode === 'edits' && !!slot.recovered && lines(draft).length === 0;
   useEffect(() => {
     if (started.current || !state) return;
     started.current = true;
+    if (presetOnly && state.readyToUpload) return;
     void runPatch();
-  }, [state, runPatch]);
+  }, [state, runPatch, presetOnly]);
 
   const job = state?.job;
   const patchJob = job?.kind === 'patch' || job?.kind === 'restore' ? job : null;

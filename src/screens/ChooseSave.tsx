@@ -1,7 +1,8 @@
 import * as RadioGroup from '@radix-ui/react-radio-group';
-import { ArrowRight, Clock, RotateCcw, ShieldCheck, Wallet } from 'lucide-react';
+import { ArrowRight, Clock, RotateCcw, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { PresetDialog } from '../components/PresetDialog';
 import { Step } from '../components/layout';
 import { Button, Tag } from '../components/ui';
 import { cn } from '../lib/cn';
@@ -34,6 +35,7 @@ export function ChooseSave({
   onBack,
   onNext,
   onRestore,
+  onPreset,
 }: {
   file: string | null;
   onFile: (f: string) => void;
@@ -41,7 +43,10 @@ export function ChooseSave({
   onNext: () => void;
   /** Put this save's original back on the PS5. */
   onRestore: (f: string) => void;
+  /** A ready-made save went into this save: open it in the editor. */
+  onPreset: (f: string) => void;
 }) {
+  const [presets, setPresets] = useState(false);
   const { state } = useEngine();
   const slots = state?.slots ?? [];
   const spare = useMemo(() => likelySpare(slots), [slots]);
@@ -71,20 +76,40 @@ export function ChooseSave({
       onBack={onBack}
       footerNote={chosen ? `Editing ${slotTitle(chosen)} · ${missionName(chosen)}` : undefined}
       primary={
-        <Button disabled={!file || (chosen ? isAutosave(chosen) : true)} onClick={onNext}>
-          Edit {chosen ? slotTitle(chosen) : 'this save'}
-          <ArrowRight className="size-4" />
-        </Button>
+        <span className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            disabled={!chosen || isAutosave(chosen)}
+            title="Replace the save you picked with one that already has progress: story complete, halfway, or early with money"
+            onClick={() => setPresets(true)}
+          >
+            <Sparkles className="size-4 text-primary" />
+            Use a ready-made save
+          </Button>
+          <Button disabled={!file || (chosen ? isAutosave(chosen) : true)} onClick={onNext}>
+            Edit {chosen ? slotTitle(chosen) : 'this save'}
+            <ArrowRight className="size-4" />
+          </Button>
+        </span>
       }
     >
+      <PresetDialog
+        open={presets}
+        target={chosen && !isAutosave(chosen) ? chosen : null}
+        onClose={() => setPresets(false)}
+        onApplied={(f) => {
+          setPresets(false);
+          onPreset(f);
+        }}
+      />
       <div className="flex flex-col gap-[clamp(10px,2vh,20px)]">
         {edited.map((s) => (
           <div key={s.file} className="glass flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-3">
             <RotateCcw className="size-5 shrink-0 text-select" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-[14.5px] font-medium">{slotTitle(s)} has your edits</span>
+              <span className="text-[14.5px] font-medium">{slotTitle(s)} {s.recovered ? 'holds a ready-made save' : 'has your edits'}</span>
               <span className="text-[13px] leading-relaxed text-muted-foreground">
-                Game crashing, or something looks wrong? Put the original back: {slotTitle(s)} goes back to how it was before you edited it.
+                Game crashing, or something looks wrong? Put the original back: {slotTitle(s)} goes back to how it was before{s.recovered ? '' : ' you edited it'}.
               </span>
             </span>
             <Button variant="secondary" size="sm" onClick={() => onRestore(s.file)}>
@@ -119,6 +144,7 @@ export function ChooseSave({
                         <span className="font-heading text-[17px] leading-tight font-semibold">{missionName(s)}</span>
                         {spare?.file === s.file && <Tag tone="select">Newest · your spare?</Tag>}
                         {auto && <Tag>Never edited</Tag>}
+                        {s.recovered && <Tag tone="sun">Ready-made save</Tag>}
                         {!auto && twinOf(s) && <Tag tone="ok">Same as {slotTitle(twinOf(s)!)}</Tag>}
                       </span>
                       <span className="text-[13px] text-muted-foreground">{slotTitle(s)}</span>

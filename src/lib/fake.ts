@@ -138,6 +138,22 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       });
       return clone(S);
     }
+    case '/api/recover-slot': {
+      // A ready-made save going into one of the demo's saves: the engine's recover job (check, lock, import).
+      const slot = S.slots.find((s) => s.file === body.file);
+      if (!slot) throw Object.assign(new Error('bad_slot'), { code: 'bad_slot' });
+      if (body.selectionId !== S.selectionId) throw Object.assign(new Error('selection_changed'), { code: 'selection_changed' });
+      cryptoFile = body.file;
+      runJob('recover', [['recover_check', 900], ['encrypting', 6000], ['importing', 700], ['ready_to_upload', 200]], () => {
+        slot.modified = true;
+        (slot as { recovered?: boolean }).recovered = true;
+        slot.subtitle = 'The End of the Road';
+        slot.savedAt = new Date().toISOString();
+        S.selectionId = 'demo-' + Date.now();
+        S.readyToUpload = true;
+      });
+      return { job: clone(S.job) };
+    }
     case '/api/upload':
       runJob('upload', [['preparing', 900], ['waiting_console', 3500], ['console_connected', 800], ['transferring', 2000, true], ['uploaded', 200]], () => (S.readyToUpload = false));
       return clone(S);

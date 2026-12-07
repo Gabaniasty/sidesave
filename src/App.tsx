@@ -14,8 +14,10 @@ import { WhatsNew } from './components/WhatsNew';
 import { emptyDraft, lines, type Draft } from './lib/draft';
 import { EngineProvider, useEngine } from './lib/engine';
 import { useJobErrorReports } from './lib/errors';
+import { AppBoundary, RecoveryBanner, useWatchdog } from './lib/watchdog';
 import { enterDemo, isDemo, missionName, slotTitle } from './lib/sg';
 import { stepInfo, type StepId } from './lib/steps';
+import { CHECK_KEY, Check } from './screens/Check';
 import { ChooseSave } from './screens/ChooseSave';
 import { Connect } from './screens/Connect';
 import { CopySaves } from './screens/CopySaves';
@@ -29,8 +31,9 @@ import { Welcome } from './screens/Welcome';
 
 const DRAFTS_KEY = 'sidesave-drafts-v1';
 
-type Screen = 'welcome' | 'offline' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'done';
+type Screen = 'welcome' | 'offline' | 'check' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'done';
 const STEP_OF: Partial<Record<Screen, StepId>> = {
+  check: 'check',
   connect: 'connect',
   signin: 'signin',
   pair: 'pair',
@@ -40,12 +43,13 @@ const STEP_OF: Partial<Record<Screen, StepId>> = {
   send: 'send',
   restore: 'send',
 };
-const ORDER: StepId[] = ['connect', 'signin', 'pair', 'copy', 'choose', 'edit', 'send'];
+const ORDER: StepId[] = ['check', 'connect', 'signin', 'pair', 'copy', 'choose', 'edit', 'send'];
 
 /** The header's title and a few words of context for each screen. */
 const HEAD: Record<Screen, [string, string]> = {
   welcome: ['Welcome', 'Edit a spare copy of your GTA VI story save'],
   offline: ['Start the engine', 'The part that talks to your PS5'],
+  check: ['Check', 'GarlicSaves, IPv6 and the firewall'],
   connect: ['Connect', 'Find your PS5 on this network'],
   signin: ['Sign in', 'GarlicSaves unlocks the copy for editing'],
   pair: ['Pair', 'Let your PS5 trust this computer'],
@@ -63,7 +67,9 @@ export function App() {
       <MusicProvider>
         <MotionConfig reducedMotion="user">
           <TooltipProvider delayDuration={300}>
-            <Flow />
+            <AppBoundary>
+              <Flow />
+            </AppBoundary>
             <Toaster position="bottom-right" />
             <WhatsNew />
             <UpdateNotice />
@@ -78,6 +84,7 @@ function Flow() {
   const { state, offline, refresh } = useEngine();
   // Surface any failed task clearly and save a log for it the moment it happens.
   useJobErrorReports();
+  const engineHealth = useWatchdog();
   const [screen, setScreen] = useState<Screen>('welcome');
   const [file, setFile] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -98,16 +105,25 @@ function Flow() {
     }
   };
   const [restored, setRestored] = useState(false);
+  // Setup step 1 (the connection check) passed on this PC before: asked again only from the Help centre or the rail.
+  const [checked, setChecked] = useState(() => {
+    try {
+      return !!localStorage.getItem(CHECK_KEY);
+    } catch {
+      return false;
+    }
+  });
 
   /** The first step that isn't done yet. */
   const resume = useCallback(() => {
     if (offline && !isDemo()) return setScreen('offline');
+    if (!checked) return setScreen('check');
     if (!state?.console) return setScreen('connect');
     if (state.garlic && !state.garlic.signedIn) return setScreen('signin');
     if (!state.paired) return setScreen('pair');
     if (!state.hasSession) return setScreen('copy');
     setScreen('choose');
-  }, [offline, state]);
+  }, [offline, state, checked]);
 
   // Leave the "start the engine" screen by itself once the engine answers.
   useEffect(() => {
@@ -144,7 +160,7 @@ function Flow() {
 
   const current = STEP_OF[screen] ?? null;
   const changes = slot ? lines(draft).length : 0;
-  const steps = useMemo(() => stepInfo(state, slot, changes, offline && !isDemo()), [state, slot, changes, offline]);
+  const steps = useMemo(() => stepInfo(state, slot, changes, offline && !isDemo(), checked), [state, slot, changes, offline, checked]);
   const locked = state?.job?.status === 'running';
   const go = (id: StepId) => {
     if (id === 'edit' && !slot) return;
@@ -175,6 +191,7 @@ function Flow() {
         className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_420px_520px_at_0%_100%,var(--chrome-glow),transparent_70%),radial-gradient(ellipse_520px_200px_at_100%_0%,var(--chrome-glow),transparent_75%)]"
       />
       <Boot ready={ready} />
+      <RecoveryBanner engine={engineHealth} />
       <Intro />
       {screen === 'welcome' ? (
         <motion.div
@@ -187,10 +204,10 @@ function Flow() {
           <Welcome onStart={resume} />
         </motion.div>
       ) : (
-        <div className="dark relative flex h-full w-full flex-col p-2.5 sm:p-4">
+        <div className="relative flex h-full w-full flex-col p-2 sm:p-3">
           <SceneBackdrop />
           <motion.div
-            className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-white/[0.08] bg-[rgba(16,16,20,0.78)] shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
+            className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[26px] border border-line bg-[var(--panel-glass)] shadow-[var(--panel-shadow)] backdrop-blur-2xl"
             initial={{ opacity: 0, y: 14 }}
             animate={ready ? { opacity: 1, y: 0 } : undefined}
             transition={{ duration: 0.5, ease: [0.2, 0.7, 0.2, 1] }}
@@ -204,14 +221,14 @@ function Flow() {
                 editing ? (
                   <ExperimentalSwitch on={!safe} onChange={(v) => setSafe(!v)} />
                 ) : slot && ['choose', 'send', 'restore', 'done'].includes(screen) ? (
-                  <span className="hidden min-w-0 items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1.5 text-[12.5px] sm:flex">
-                    <span className="font-medium text-[color:var(--loader-a)]">{slotTitle(slot)}</span>
+                  <span className="hidden min-w-0 items-center gap-2 rounded-full bg-tint/[0.06] px-3 py-1.5 text-[12.5px] sm:flex">
+                    <span className="font-semibold text-primary">{slotTitle(slot)}</span>
                     <span className="truncate text-muted-foreground">{missionName(slot)}</span>
                   </span>
                 ) : undefined
               }
             />
-            <StepCtx.Provider value={{ n, label: HEAD[screen][1] }}>
+            <StepCtx.Provider value={{ n, total: ORDER.length, label: HEAD[screen][1] }}>
               <main className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
@@ -246,7 +263,16 @@ function Flow() {
             }}
           />
         )}
-        {screen === 'connect' && <Connect onBack={() => setScreen('welcome')} onNext={() => setScreen(state?.garlic?.signedIn ? 'pair' : 'signin')} />}
+        {screen === 'check' && (
+          <Check
+            onBack={() => setScreen('welcome')}
+            onNext={() => {
+              setChecked(true);
+              setScreen(!state?.console ? 'connect' : state.garlic && !state.garlic.signedIn ? 'signin' : 'connect');
+            }}
+          />
+        )}
+        {screen === 'connect' && <Connect onBack={() => setScreen('check')} onNext={() => setScreen(state?.garlic?.signedIn ? 'pair' : 'signin')} />}
         {screen === 'signin' && <SignIn onBack={() => setScreen('connect')} onNext={() => setScreen(state?.paired ? 'copy' : 'pair')} />}
         {screen === 'pair' && <Pair onBack={() => setScreen('signin')} onNext={() => setScreen('copy')} />}
         {screen === 'copy' && <CopySaves onBack={() => setScreen('pair')} onNext={() => setScreen('choose')} />}

@@ -2,7 +2,7 @@
 // its own frameless window,
 // and stops the engine when the window closes. The engine serves the app and its API on 127.0.0.1 only,
 // on a random port, and only answers requests that carry this session's token.
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net: electronNet, Notification, screen, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -11,6 +11,10 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const UPDATES = require('./updates.cjs');
+const applog = require('./applog.cjs');
+const updater = require('./updater.cjs');
+const netcheck = require('./netcheck.cjs');
+const diag = require('./diag.cjs');
 
 const APP_NAME = 'GTA 6 Unlocks';
 // The app's settings folder stays %APPDATA%\Sidesave from before the rename, so picks, teleport spots, the map and the
@@ -35,8 +39,8 @@ function savedTheme() {
 // close buttons, drawn by Windows over the app's top bar. Their background is see-through, so they sit on whatever
 // the app shows there (the bar, or the intro's full-window artwork); only the symbols follow the theme.
 const CHROME = {
-  dark: { color: '#121216', symbolColor: '#ececf2' },
-  light: { color: '#eceef4', symbolColor: '#15161c' },
+  dark: { color: '#120d26', symbolColor: '#fff3ea' },
+  light: { color: '#fff4ec', symbolColor: '#1a0f2e' },
 };
 const overlay = (symbols) => ({ color: '#00000000', symbolColor: CHROME[symbols].symbolColor, height: 44 });
 function setOverlay(symbols) {
@@ -84,6 +88,9 @@ ipcMain.handle('win:isMax', () => !!win && !win.isDestroyed() && win.isMaximized
 // %APPDATA%\Sidesave\logs\engine.log (the previous run's is kept as engine.old.log).
 const LOG_DIR = path.join(app.getPath('userData'), 'logs');
 const LOG = path.join(LOG_DIR, 'engine.log');
+applog.init(LOG_DIR, `${APP_NAME} ${app.getVersion()} on ${os.type()} ${os.release()} ${os.arch()}${app.isPackaged ? '' : ' (dev)'}`);
+process.on('uncaughtException', (e) => applog.log('main', 'uncaught exception', String((e && e.stack) || e)));
+process.on('unhandledRejection', (e) => applog.log('main', 'unhandled rejection', String((e && e.stack) || e)));
 function openLog() {
   fs.mkdirSync(LOG_DIR, { recursive: true });
   try {
@@ -96,28 +103,26 @@ function openLog() {
   return out;
 }
 
-// ---------------------------------------------------------------- updates
-// While the app is open it looks for a new release every minute (GitHub's releases feed; more often would risk
-// GitHub throttling everyone's checks). A new version downloads by itself; the page plays a chime and shows a card
-// with the progress, then "Restart now". If the window isn't in front, Windows shows a notification too.
-const CHECK_EVERY = 60_000;
-const CHECK_AFTER_ERROR = 5 * 60_000;
-let updateStatus = { state: 'idle', version: null };
-function sendUpdate(s) {
-  updateStatus = s;
-  if (win && !win.isDestroyed()) win.webContents.send('update:status', s);
-}
-/** GitHub release notes arrive as HTML; the card shows them as plain lines. */
-function noteLines(n) {
-  const text = Array.isArray(n) ? n.map((x) => x.note || '').join('\n') : String(n || '');
-  return text
-    .replace(/<\/(li|p|h\d)>|<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    .split('\n')
-    .map((l) => l.replace(/^\s*[-*•]\s*/, '').trim())
-    .filter(Boolean)
-    .slice(0, 8);
+// ---------------------------------------------------------------- updates (electron/updater.cjs)
+let updates = null;
+function startUpdater() {
+  updates = updater.start({
+    app,
+    ipcMain,
+    shell,
+    net: electronNet,
+    UPDATES,
+    log: applog.log,
+    send: (s) => {
+      if (win && !win.isDestroyed()) win.webContents.send('update:status', s);
+    },
+    notify,
+    getWin: () => win,
+    beforeInstall: () => {
+      quitting = true;
+      stopEngine();
+    },
+  });
 }
 function notify(title, body) {
   if (!win || win.isDestroyed() || win.isFocused() || !Notification.isSupported()) return;
@@ -128,61 +133,6 @@ function notify(title, body) {
     win.focus();
   });
   n.show();
-}
-function startUpdater() {
-  if (!app.isPackaged || !UPDATES.owner) return;
-  let autoUpdater;
-  try {
-    ({ autoUpdater } = require('electron-updater'));
-  } catch {
-    return;
-  }
-  autoUpdater.setFeedURL({ provider: UPDATES.provider, owner: UPDATES.owner, repo: UPDATES.repo });
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-  let notes = [];
-  let timer = null;
-  const busy = () => updateStatus.state === 'downloading' || updateStatus.state === 'ready';
-  const next = (ms) => {
-    clearTimeout(timer);
-    timer = setTimeout(check, ms);
-    timer.unref?.();
-  };
-  const check = () => {
-    // Nothing to look for while one is downloading or waiting for the restart.
-    if (busy()) return next(CHECK_EVERY);
-    autoUpdater.checkForUpdates().catch(() => {});
-    next(CHECK_EVERY);
-  };
-  autoUpdater.on('update-not-available', () => {
-    if (!busy()) sendUpdate({ state: 'latest', version: app.getVersion() });
-  });
-  autoUpdater.on('update-available', (i) => {
-    notes = noteLines(i.releaseNotes);
-    sendUpdate({ state: 'downloading', version: i.version, percent: 0, notes });
-    notify(`${APP_NAME} ${i.version} is available`, 'Downloading it now. You can keep using the app.');
-  });
-  autoUpdater.on('download-progress', (p) =>
-    sendUpdate({ state: 'downloading', version: updateStatus.version, percent: Math.round(p.percent), notes }),
-  );
-  autoUpdater.on('update-downloaded', (i) => {
-    sendUpdate({ state: 'ready', version: i.version, notes });
-    notify(`${APP_NAME} ${i.version} is ready`, 'Restart the app to use it. Your saves and picks are kept.');
-  });
-  autoUpdater.on('error', () => {
-    // A failed check or download: say nothing, try again later (also covers GitHub asking us to slow down).
-    if (updateStatus.state !== 'ready') sendUpdate({ state: 'idle', version: null });
-    next(CHECK_AFTER_ERROR);
-  });
-  ipcMain.on('update:check', check);
-  ipcMain.on('update:restart', () => {
-    if (updateStatus.state !== 'ready') return;
-    quitting = true;
-    stopEngine();
-    // Silent install, then start the new version.
-    setImmediate(() => autoUpdater.quitAndInstall(true, true));
-  });
-  next(5_000);
 }
 ipcMain.handle('app:version', () => app.getVersion());
 
@@ -297,7 +247,91 @@ ipcMain.handle('log:saveEdit', (_e, info) => {
     return null;
   }
 });
-ipcMain.on('update:ready-for-status', (e) => e.sender.send('update:status', updateStatus));
+
+// ---------------------------------------------------------------- connection check, fix, support report
+function engineGet(p) {
+  return new Promise((resolve) => {
+    if (!engineUrl) return resolve(null);
+    const req = http.get(`${engineUrl}${p}`, { headers: { 'X-SaveGarage-Token': engineToken }, timeout: 4000 }, (res) => {
+      let body = '';
+      res.on('data', (d) => (body += d));
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(body));
+        } catch {
+          resolve(null);
+        }
+      });
+    });
+    req.on('error', () => resolve(null));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(null);
+    });
+  });
+}
+let lastNet = null;
+function systemProxy() {
+  const v = process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy || '';
+  return v && !v.includes('://') ? `http://${v}` : v;
+}
+async function runNetCheck() {
+  // The engine's own proxy setting (config.json "proxy", else Windows' proxy) is what curl uses there; the check
+  // reads Windows' proxy the same way.
+  lastNet = await netcheck.check({ exe: ENGINE_EXE, proxy: systemProxy(), log: applog.log });
+  return lastNet;
+}
+ipcMain.handle('net:check', () => runNetCheck());
+ipcMain.handle('net:fix', async () => {
+  const r = await netcheck.fix({ exe: ENGINE_EXE, workDir: path.join(app.getPath('userData'), 'fix'), log: applog.log });
+  return { ...r, check: await runNetCheck() };
+});
+async function buildReport() {
+  return diag.build({
+    app,
+    engineState: () => engineGet('/api/state'),
+    netCheck: () => runNetCheck(),
+    logDir: LOG_DIR,
+    engineLog: LOG,
+    engineOldLog: path.join(LOG_DIR, 'engine.old.log'),
+    updateStatus: updates && updates.status(),
+    installDir: path.dirname(process.execPath),
+    engineExe: ENGINE_EXE,
+  });
+}
+// "Save a report for support": one text file (to the Desktop by default) that says what probably went wrong.
+ipcMain.handle('report:save', async () => {
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  const r = await dialog.showSaveDialog(win, {
+    title: 'Save a report for support',
+    defaultPath: path.join(app.getPath('desktop'), `GTA6Unlocks-report-${stamp}.txt`),
+    filters: [{ name: 'Text file', extensions: ['txt'] }],
+  });
+  if (r.canceled || !r.filePath) return null;
+  const text = await buildReport();
+  fs.writeFileSync(r.filePath, text, 'utf8');
+  applog.log('report', 'saved a support report', { file: r.filePath });
+  shell.showItemInFolder(r.filePath);
+  return r.filePath;
+});
+// The findings alone, for the Help page ("What probably went wrong").
+ipcMain.handle('report:findings', async () => {
+  const text = await buildReport();
+  const a = text.indexOf('=== What probably went wrong ===');
+  const b = text.indexOf('=== This PC ===');
+  return text.slice(a + 33, b).trim().split('\n').map((l) => l.replace(/^\d+\.\s*/, '')).filter(Boolean);
+});
+// The page reports its own events here (watchdog steps, errors in the page), so they land in app.log too.
+let pageLogs = 0;
+setInterval(() => (pageLogs = 0), 60_000).unref();
+ipcMain.on('log:app', (_e, area, msg, data) => {
+  if (++pageLogs > 120) return;
+  applog.log(`page:${String(area).slice(0, 20)}`, String(msg).slice(0, 500), data);
+});
+ipcMain.on('log:openFile', (_e, which) => {
+  const f = which === 'app' ? applog.path() : LOG;
+  if (f) shell.showItemInFolder(f);
+});
 
 const ENGINE_EXE = app.isPackaged
   ? path.join(process.resourcesPath, 'engine', 'SidesaveEngine.exe')
@@ -334,6 +368,44 @@ function freePort() {
   });
 }
 
+// The page's settings (theme, the passed connection check, the intro, picks kept across a restart) live in the
+// browser storage of http://127.0.0.1:<port>, and that storage belongs to the port. A new random port every launch
+// meant all of it was forgotten each time, so the engine keeps one port: the last one used, else a fixed default,
+// and only if both are taken a free one (remembered for next time).
+const DEFAULT_PORT = 47613;
+const PORT_FILE = () => path.join(app.getPath('userData'), 'engine-port.json');
+
+function portFree(port) {
+  return new Promise((resolve) => {
+    const s = net.createServer();
+    s.unref();
+    s.once('error', () => resolve(false));
+    s.listen(port, '127.0.0.1', () => s.close(() => resolve(true)));
+  });
+}
+
+async function stablePort() {
+  let saved = null;
+  try {
+    saved = JSON.parse(fs.readFileSync(PORT_FILE(), 'utf8')).port;
+  } catch {
+    /* first start */
+  }
+  for (const p of [saved, DEFAULT_PORT]) {
+    if (Number.isInteger(p) && p > 1024 && p < 65536 && (await portFree(p))) return rememberPort(p);
+  }
+  return rememberPort(await freePort());
+}
+
+function rememberPort(port) {
+  try {
+    fs.writeFileSync(PORT_FILE(), JSON.stringify({ port }));
+  } catch {
+    /* used for this launch only */
+  }
+  return port;
+}
+
 function ping(port, token) {
   return new Promise((resolve) => {
     const req = http.get(
@@ -361,41 +433,42 @@ async function waitReady(port, token, ms) {
   return false;
 }
 
-// The app's display face (Unbounded, SIL OFL 1.1, electron/unbounded.woff2), so the loading screen's name is set
+// The app's display face (Archivo, SIL OFL 1.1, electron/archivo.woff2), so the loading screen's name is set
 // exactly like the app's own. Read once into a data URL: the screen is a data: page and can't load files.
 let FONT = '';
 try {
-  FONT = `data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'unbounded.woff2')).toString('base64')}`;
+  FONT = `data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'archivo.woff2')).toString('base64')}`;
 } catch {
   /* no font file: the name falls back to Segoe UI */
 }
 
 // The window's first screen while the engine starts, in the theme the player picked: the name rising in letter by
-// letter, a violet light sweeping a thin line under it, and what is happening right now (setLoading() updates the
+// letter, a pink-to-sun light sweeping a thin line under it, and what is happening right now (setLoading() updates the
 // line). It looks the same as the app's own boot screen (src/components/Boot.tsx), and leaveLoading() plays its exit
 // before the app is loaded, so the hand-over is one smooth movement. The whole screen drags the window.
 function loadingPage(theme) {
   const d = theme === 'dark';
   const [bg, fg, mute, glow, track] = d
-    ? ['#121216', '#ececf2', '#8b8b99', 'rgba(123,92,255,.22)', 'rgba(255,255,255,.08)']
-    : ['#eceef4', '#15161c', '#6a6c7a', 'rgba(106,76,255,.16)', 'rgba(20,22,40,.08)'];
-  const accent = d ? '#7b5cff' : '#6a4cff';
+    ? ['#120d26', '#fff3ea', '#b9aed6', 'rgba(255,107,154,.2)', 'rgba(255,243,234,.09)']
+    : ['#fff4ec', '#1a0f2e', '#5e5475', 'rgba(255,150,110,.22)', 'rgba(26,15,46,.08)'];
+  const accent = d ? '#ff6b9a' : '#d42a62';
+  const sun = d ? '#ffb088' : '#e2763f';
   const letters = [...'GTA 6 UNLOCKS']
     .map((c, i) => `<span${c === '6' ? ' class="six"' : ''} style="animation-delay:${0.15 + i * 0.035}s">${c === ' ' ? '&nbsp;' : c}</span>`)
     .join('');
   return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html><head><meta charset="utf-8"><title>${APP_NAME}</title>
 <style>
-${FONT ? `@font-face{font-family:Unbounded;src:url(${FONT}) format("woff2");font-weight:200 900;font-display:block}` : ''}
+${FONT ? `@font-face{font-family:Archivo;src:url(${FONT}) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:block}` : ''}
 html,body{height:100%;margin:0}
 body{display:grid;place-items:center;background:${bg};color:${fg};font:13px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-app-region:drag}
 .orb{position:fixed;width:70vmax;height:70vmax;border-radius:50%;background:radial-gradient(circle,${glow},transparent 62%);filter:blur(10px);animation:float 9s ease-in-out infinite alternate;transition:opacity .5s ease}
 .orb.a{left:-25vmax;top:-30vmax}.orb.b{right:-30vmax;bottom:-35vmax;animation-duration:11s;animation-direction:alternate-reverse;opacity:.75}
 main{position:relative;display:flex;flex-direction:column;align-items:center;gap:28px;transition:opacity .4s ease,transform .4s ease,filter .4s ease}
-h1{margin:0;font:800 30px/1 Unbounded,"Segoe UI Black","Segoe UI",sans-serif;display:flex}
+h1{margin:0;font:850 32px/1 Archivo,"Segoe UI Black","Segoe UI",sans-serif;font-stretch:125%;letter-spacing:-.03em;display:flex}
 h1 span{opacity:0;transform:translateY(10px);filter:blur(6px);animation:letter .6s cubic-bezier(.2,.7,.2,1) forwards}
 h1 .six{color:${accent}}
 .bar{position:relative;width:220px;height:3px;border-radius:3px;background:${track};overflow:hidden;opacity:0;transform:scaleX(.6);animation:grow .6s .5s cubic-bezier(.2,.7,.2,1) forwards}
-.bar i{position:absolute;top:0;bottom:0;width:38%;border-radius:3px;background:linear-gradient(90deg,transparent,${accent},transparent);box-shadow:0 0 14px ${accent};animation:sweep 1.3s cubic-bezier(.6,0,.3,1) infinite}
+.bar i{position:absolute;top:0;bottom:0;width:38%;border-radius:3px;background:linear-gradient(90deg,transparent,${accent},${sun},transparent);box-shadow:0 0 14px ${accent};animation:sweep 1.3s cubic-bezier(.6,0,.3,1) infinite}
 .bar b{position:absolute;inset:0;width:0;border-radius:3px;background:${accent};box-shadow:0 0 14px ${accent};transition:width .35s cubic-bezier(.4,0,.2,1)}
 #status{color:${mute};min-height:20px;text-align:center;max-width:380px;line-height:1.5;opacity:0;animation:fade .6s .7s forwards}
 small{position:fixed;bottom:24px;color:${mute};opacity:0;font-size:11.5px;animation:fade .6s .9s forwards;transition:opacity .3s}
@@ -435,13 +508,51 @@ function setLoading(text) {
   win.webContents.executeJavaScript(`(() => { const s = document.getElementById('status'); if (s) s.textContent = ${JSON.stringify(text)}; })()`).catch(() => {});
 }
 
+// The layout is designed for a 1280 x 800 view. Window sizes are in Windows' scaled pixels, so on a laptop at 150-175 %
+// display scaling (a 1920 x 1080 screen is only ~1100 x 620 of them) a fixed-size window didn't fit and everything
+// looked zoomed in. Instead the window opens at a size that fits the screen it's on, and the page is scaled to fit
+// the window whenever it changes (resize, maximise, full screen, snap, moving to another monitor, scaling changed).
+const DESIGN_W = 1280;
+const DESIGN_H = 800;
+const MIN_ZOOM = 0.55;
+// Big windows (a maximised 1080p screen at 100 % scaling, 1440p, 4K) scale up a little too, so the app keeps its
+// proportions instead of sitting small in an empty frame.
+const MAX_ZOOM = 1.25;
+
+function startBounds() {
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const width = Math.round(Math.min(DESIGN_W, area.width * 0.9));
+  const height = Math.round(Math.min(DESIGN_H + 40, area.height * 0.9));
+  return { width, height, x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2) };
+}
+
+let lastZoom = 0;
+function fitZoom() {
+  if (!win || win.isDestroyed()) return;
+  const [w, h] = win.getContentSize();
+  if (!w || !h) return;
+  const z = Math.round(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, w / DESIGN_W, h / DESIGN_H)) * 100) / 100;
+  win.webContents.setZoomFactor(z);
+  if (z !== lastZoom) {
+    lastZoom = z;
+    const d = screen.getDisplayMatching(win.getBounds());
+    applog.log('window', `content ${w}x${h} at ${Math.round(d.scaleFactor * 100)} % scaling: page zoom ${z}`);
+  }
+}
+
+let fitTimer = null;
+function fitSoon() {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(fitZoom, 60);
+}
+
 async function start() {
   const theme = savedTheme();
   win = new BrowserWindow({
-    width: 1240,
-    height: 840,
-    minWidth: 860,
-    minHeight: 600,
+    ...startBounds(),
+    // At the smallest zoom (0.55) this is still the full 1280 x 800 layout, and it fits a 1280 x 720 laptop at 150 %.
+    minWidth: 704,
+    minHeight: 440,
     title: APP_NAME,
     backgroundColor: CHROME[theme].color,
     // Fully frameless: the app draws its own window buttons (minimise / maximise / close) in the top bar, so they're
@@ -471,37 +582,31 @@ async function start() {
   };
   win.on('maximize', sendMax);
   win.on('unmaximize', sendMax);
+  // Scale the page to the window (see fitZoom). Pinch and Ctrl+wheel zoom are off, so the fit is never undone by accident.
+  for (const ev of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'moved']) win.on(ev, fitSoon);
+  win.webContents.on('did-finish-load', fitZoom);
+  win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {});
+  screen.on('display-metrics-changed', fitSoon);
+  screen.on('display-added', fitSoon);
+  screen.on('display-removed', fitSoon);
+  // F11 toggles full screen, like any app; Esc leaves it.
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F11') {
+      e.preventDefault();
+      win.setFullScreen(!win.isFullScreen());
+    } else if (input.key === 'Escape' && win.isFullScreen()) {
+      win.setFullScreen(false);
+    } else if (input.control && ['+', '=', '-', '0'].includes(input.key)) {
+      e.preventDefault();
+    }
+  });
   await win.loadURL(loadingPage(theme));
   setLoading('Starting the save engine…');
 
-  const port = await freePort();
+  let port = await stablePort();
   const token = crypto.randomBytes(32).toString('base64url');
-  const origin = `http://127.0.0.1:${port}`;
-  engineUrl = origin;
   engineToken = token;
-
-  engine = spawn(ENGINE_EXE, [], {
-    env: {
-      ...process.env,
-      SAVEGARAGE_DESKTOP: '1',
-      SAVEGARAGE_NO_BROWSER: '1',
-      SAVEGARAGE_PORT: String(port),
-      SAVEGARAGE_TOKEN: token,
-      SAVEGARAGE_SHELL: `windows/gta6unlocks-${app.getVersion()}`,
-    },
-    // No stdin pipe: the engine's helper processes (PS5 search, transfer) inherit the engine's stdin, and an open
-    // pipe there made them hang on Windows until the engine's 30 s timeout. Without it the engine ends itself
-    // 10 minutes after the window is gone (its own idle watch), and stopEngine() below ends it at once on quit.
-    stdio: ['ignore', 'pipe', 'pipe'],
-    windowsHide: true,
-  });
-  const log = openLog();
-  engine.stdout.pipe(log, { end: false });
-  engine.stderr.pipe(log, { end: false });
-  engine.on('error', (e) => fail(`The save engine couldn't start.\n\n${e.message}\n\nReinstalling ${APP_NAME} usually fixes this.`));
-  engine.on('exit', (code) => {
-    if (!quitting) fail(`The save engine stopped unexpectedly (code ${code}).\n\nOpen ${APP_NAME} again. Your saves and backups are safe.\nDetails: ${LOG}`);
-  });
 
   // Say so when the engine takes a while (the first start after an install unpacks it), with the real time waited.
   const began = Date.now();
@@ -509,11 +614,26 @@ async function start() {
     const secs = Math.round((Date.now() - began) / 1000);
     if (secs >= 4) setLoading(`Waiting for the save engine to answer (${secs} s). The first start after an update takes longest.`);
   }, 1000);
-  const ready = await waitReady(port, token, 30_000);
+  spawnEngine(port, token, true);
+  let ready = await waitReady(port, token, 30_000);
+  if (!ready && !quitting) {
+    // Self-recovery: one more go on a fresh port (another program may have taken the port, or the first start after
+    // an update was slowed by antivirus scanning the engine).
+    applog.log('engine', 'no answer in 30 s: restarting it on a new port');
+    setLoading('The save engine is slow to start. Trying once more…');
+    killEngine();
+    await new Promise((r) => setTimeout(r, 1500));
+    port = rememberPort(await freePort());
+    spawnEngine(port, token, false);
+    ready = await waitReady(port, token, 45_000);
+  }
   clearInterval(slow);
   if (!ready) {
-    return fail(`The save engine didn’t answer in time.\n\nCheck that your antivirus isn’t blocking SidesaveEngine.exe, then open ${APP_NAME} again.`);
+    applog.log('engine', 'no answer after the second start: giving up');
+    return fail(`The save engine didn’t answer in time.\n\nCheck that your antivirus isn’t blocking SidesaveEngine.exe, then open ${APP_NAME} again.\n\nDetails: ${LOG_DIR}`);
   }
+  applog.log('engine', `answering on port ${port} after ${Math.round((Date.now() - began) / 100) / 10} s`);
+  const origin = `http://127.0.0.1:${port}`;
 
   // Links (GarlicSaves sign-in, GitHub, support pages) open in the normal browser; the window only shows the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -543,6 +663,88 @@ function fail(message) {
 
 let engineUrl = null;
 let engineToken = null;
+let engineLog = null;
+let enginePort = 0;
+const restarts = [];
+
+/** Starts the engine on a port with this session's token. The first start of a run moves the last run's log aside. */
+function spawnEngine(port, token, first) {
+  enginePort = port;
+  engineUrl = `http://127.0.0.1:${port}`;
+  const child = spawn(ENGINE_EXE, [], {
+    env: {
+      ...process.env,
+      SAVEGARAGE_DESKTOP: '1',
+      SAVEGARAGE_NO_BROWSER: '1',
+      SAVEGARAGE_PORT: String(port),
+      SAVEGARAGE_TOKEN: token,
+      SAVEGARAGE_SHELL: `windows/gta6unlocks-${app.getVersion()}`,
+    },
+    // No stdin pipe: the engine's helper processes (PS5 search, transfer) inherit the engine's stdin, and an open
+    // pipe there made them hang on Windows until the engine's 30 s timeout. Without it the engine ends itself
+    // 10 minutes after the window is gone (its own idle watch), and stopEngine() below ends it at once on quit.
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  engine = child;
+  if (first || !engineLog) engineLog = openLog();
+  else engineLog.write(`
+=== engine restarted · ${new Date().toISOString()} ===
+`);
+  child.stdout.pipe(engineLog, { end: false });
+  child.stderr.pipe(engineLog, { end: false });
+  applog.log('engine', `started (pid ${child.pid}, port ${port})`);
+  child.on('error', (e) => {
+    applog.log('engine', 'could not start', String(e));
+    fail(`The save engine couldn't start.
+
+${e.message}
+
+Reinstalling ${APP_NAME} usually fixes this; check that antivirus hasn't quarantined SidesaveEngine.exe.`);
+  });
+  child.on('exit', (code) => {
+    if (quitting || child !== engine) return;
+    applog.log('engine', `stopped unexpectedly (code ${code})`);
+    void recoverEngine(code);
+  });
+}
+
+function killEngine() {
+  const e = engine;
+  engine = null;
+  if (e && e.exitCode === null) {
+    try {
+      e.kill();
+    } catch {
+      /* gone */
+    }
+  }
+}
+
+/**
+ * Self-recovery: the engine stopped while the app was open. Start it again on the same port and token (the page keeps
+ * its session cookie and simply reconnects), up to 3 times in 10 minutes; the page shows "Reconnecting…" meanwhile.
+ * Saves are safe: the engine writes edits to a spare copy and keeps the originals.
+ */
+async function recoverEngine(code) {
+  const now = Date.now();
+  while (restarts.length && now - restarts[0] > 10 * 60_000) restarts.shift();
+  if (restarts.length >= 3) {
+    return fail(`The save engine keeps stopping (code ${code}).
+
+Open ${APP_NAME} again. Your saves and backups are safe.
+Details: ${LOG_DIR}`);
+  }
+  restarts.push(now);
+  if (win && !win.isDestroyed()) win.webContents.send('engine:status', { state: 'restarting', code });
+  await new Promise((r) => setTimeout(r, 1000));
+  if (quitting) return;
+  spawnEngine(enginePort, engineToken, false);
+  const ok = await waitReady(enginePort, engineToken, 30_000);
+  applog.log('engine', ok ? 'restarted and answering' : 'restart did not answer');
+  if (!ok) return recoverEngine(code);
+  if (win && !win.isDestroyed()) win.webContents.send('engine:status', { state: 'running', restarted: true });
+}
 
 function stopEngine() {
   if (!engine || engine.exitCode !== null) return;

@@ -1,8 +1,10 @@
 import { ArrowRight, Check, Copy, ExternalLink, Info, LogIn, LogOut } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { NetChecklist, useNetCheck } from '../components/HelpCenter';
 import { ErrorNote, Numbered, Step } from '../components/layout';
 import { Button, Panel, StatusLine } from '../components/ui';
 import { useEngine } from '../lib/engine';
+import { shellLog } from '../lib/shell';
 
 export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
   const { state, act } = useEngine();
@@ -14,7 +16,32 @@ export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => v
   const signin = g?.signin;
   const waiting = !!signin?.code && !g?.signedIn;
 
-  const start = async () => setError(await act('/api/signin', {}));
+  const [askedAt, setAskedAt] = useState<number | null>(null);
+  const [, tick] = useState(0);
+  const retried = useRef(0);
+  const start = async () => {
+    setAskedAt(Date.now());
+    setError(await act('/api/signin', {}));
+  };
+  // No code yet 12 s after asking, or an error: something between this PC and GarlicSaves. Say so and check why.
+  const starting = !g?.signedIn && !signin?.code && askedAt !== null && !signin?.error;
+  useEffect(() => {
+    if (!starting) return;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [starting]);
+  const slow = starting && Date.now() - (askedAt ?? 0) > 12_000;
+  const trouble = !g?.signedIn && (!!signin?.error || !!error || slow);
+  // Self-recovery: one quiet second try after a failed request for a code (a dropped connection, a busy moment).
+  useEffect(() => {
+    if (!signin?.error || g?.signedIn || retried.current >= 1) return;
+    retried.current += 1;
+    shellLog('signin', 'sign-in code request failed; trying once more', { error: signin.error });
+    const t = setTimeout(() => void start(), 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signin?.error, g?.signedIn]);
+  const net = useNetCheck(trouble);
   const signOut = async () => {
     setConfirmOut(false);
     setError(await act('/api/signout', {}));
@@ -34,7 +61,7 @@ export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => v
   return (
     <Step
       title="Sign in to GarlicSaves"
-      lead="Your PS5 locks every save to your account. GarlicSaves unlocks the copy so it can be edited, then locks it again before it goes back. You sign in once on this computer."
+      lead={trouble ? undefined : 'Your PS5 locks every save to your account. GarlicSaves unlocks the copy so it can be edited, then locks it again before it goes back. You sign in once on this computer.'}
       onBack={onBack}
       primary={
         <Button disabled={!g?.signedIn} onClick={onNext}>
@@ -44,7 +71,7 @@ export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => v
       }
       aside={
         <div className="flex flex-col gap-5">
-          <Panel className="flex flex-col gap-6 p-6">
+          <Panel className="flex flex-col gap-[clamp(14px,2.6vh,24px)] p-[clamp(16px,2.4vh,24px)]">
             {g?.signedIn ? (
               <div className="flex flex-col gap-4">
                 <StatusLine state="done">Signed in{g.username ? ` as ${g.username}` : ''}</StatusLine>
@@ -119,32 +146,52 @@ export function SignIn({ onBack, onNext }: { onBack: () => void; onNext: () => v
             )}
             {signin?.error && <ErrorNote>{signin.error}</ErrorNote>}
             {error && <ErrorNote>{error}</ErrorNote>}
+            {slow && !signin?.error && <StatusLine state="working">Still asking GarlicSaves for a code ({Math.round((Date.now() - (askedAt ?? 0)) / 1000)} s)…</StatusLine>}
+            {trouble && !g?.signedIn && (
+              <Button variant="secondary" className="self-start" onClick={() => void start()}>
+                <LogIn className="size-4" />
+                Ask for a code again
+              </Button>
+            )}
           </Panel>
+          {!trouble && (
           <p className="flex gap-3 text-[14px] leading-relaxed text-muted-foreground">
             <Info className="mt-0.5 size-4 shrink-0" />
             You don't need to add a PS4/PS5 profile or an account ID on GarlicSaves. This app reads your PSN account ID
             from the save itself. GarlicSaves gets the locked save files and that ID, nothing else.
           </p>
+          )}
         </div>
       }
     >
+      {trouble ? (
+        <Panel className="flex flex-col gap-3 p-[clamp(14px,2.2vh,20px)]">
+          <div className="flex flex-col gap-0.5">
+            <span className="eyebrow text-sun">No code?</span>
+            <h2 className="text-[19px]">Let’s find out why</h2>
+            <p className="text-[13.5px] leading-snug text-muted-foreground">Checked the same way the app asks for the code, with the usual workarounds tried by itself.</p>
+          </div>
+          <NetChecklist net={net} />
+        </Panel>
+      ) : (
       <Numbered
-        items={[
-          <>
-            No GarlicSaves account yet? Make one at{' '}
-            <a href="https://garlicsaves.com" target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
-              garlicsaves.com
-            </a>{' '}
-            and log in.
-          </>,
-          <>
-            Press <strong className="font-medium">Get a sign-in code</strong>, then <strong className="font-medium">Open GarlicSaves</strong>.
-            It opens <span className="font-mono text-[13.5px]">garlicsaves.com/device</span> in your browser.
-          </>,
-          <>Type the code shown here into the box on that page and confirm. The code lasts 10 minutes.</>,
-          <>Come back here. This screen says Signed in by itself, then press Continue.</>,
-        ]}
-      />
+          items={[
+            <>
+              No GarlicSaves account yet? Make one at{' '}
+              <a href="https://garlicsaves.com" target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
+                garlicsaves.com
+              </a>{' '}
+              and log in.
+            </>,
+            <>
+              Press <strong className="font-medium">Get a sign-in code</strong>, then <strong className="font-medium">Open GarlicSaves</strong>.
+              It opens <span className="font-mono text-[13.5px]">garlicsaves.com/device</span> in your browser.
+            </>,
+            <>Type the code shown here into the box on that page and confirm. The code lasts 10 minutes.</>,
+            <>Come back here. This screen says Signed in by itself, then press Continue.</>,
+          ]}
+        />
+      )}
     </Step>
   );
 }

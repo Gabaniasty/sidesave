@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-07",
+    "notes": [
+      "All-new look and setup: a clearer three-part first run (check your connection, sign in, pair), day and night themes, smoother animations and a custom loader",
+      "Fixed the app looking zoomed in on laptops and high-DPI screens: the window now fits your screen at any Windows display scaling, and the app scales smoothly when you resize, maximise or go full screen (F11)",
+      "Fixed the long stall at 38% while sending: you now see exactly where your save is at GarlicSaves (sending, its place in the queue, being locked), with a live clock",
+      "Fixed not getting a GarlicSaves sign-in code on some PCs: the app now works round certificate-check, IPv6 and DNS problems by itself",
+      "New connection check with a one-click fix for IPv6 and Windows Firewall (Windows asks for permission first; nothing changes without your Yes)",
+      "The PS5 can now connect on networks Windows calls Public (firewall rule limited to your local network)",
+      "Updates that fail now say why and offer Try again, Run the installer or Download it yourself, instead of failing silently",
+      "New Help centre: save a support report that says what probably went wrong, plus detailed logs",
+      "Self-recovery: the save engine restarts by itself if it stops, saving to GarlicSaves retries by itself when they're busy, and long stalls are flagged"
+    ]
+  },
+  {
     "version": "0.2.14",
     "date": "2026-12-06",
     "notes": [

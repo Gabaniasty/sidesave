@@ -1,196 +1,224 @@
-import { ArrowRight, BadgeCheck, Car, Crosshair, Gamepad2, MapPin, Shirt, Target, User, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Car, Check, Crosshair, Gamepad2, LogIn, MapPin, ShieldCheck, Shirt, Target, User, Wallet, Wifi, type LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useState } from 'react';
-import { Coverflow, CoverDots, type CoverItem } from '../components/Coverflow';
-import { BlurText } from '../components/fx';
-import { Wordmark, AUTHOR } from '../components/layout';
-import { cn } from '../lib/cn';
-import { isDemo } from '../lib/sg';
-import { useEngine } from '../lib/engine';
+import { useEffect, useState } from 'react';
+import { openHelp } from '../components/HelpCenter';
+import { AUTHOR, Wordmark } from '../components/layout';
+import { SceneBackdrop } from '../components/SceneBackdrop';
 import { WindowControls } from '../components/WindowControls';
+import { Tag } from '../components/ui';
+import { cn } from '../lib/cn';
+import { useEngine } from '../lib/engine';
+import { isDemo } from '../lib/sg';
+import { CHECK_KEY } from './Check';
 
-/** The cards in the carousel — what the editor can change, each with GTA VI artwork. */
-type Card = CoverItem & { icon: LucideIcon; blurb: string };
-const CARDS: Card[] = [
-  { key: 'money', icon: Wallet, label: 'Money & bank', tag: 'Cash', img: 'art/official/cover-art-1920.webp', blurb: 'Set cash and bank balances for Jason, Lucia and the family savings.' },
-  { key: 'garage', icon: Car, label: 'Garage', tag: 'Vehicles', img: 'art/official/jl-motel-1920.webp', blurb: 'Park the cars you want and set custom plates on the ones that allow it.' },
-  { key: 'wardrobe', icon: Shirt, label: 'Wardrobe', tag: 'Outfits', img: 'art/lucia-portrait-1200.webp', blurb: 'Unlock outfits, and fix hair, make-up and tattoo shops that get stuck.' },
-  { key: 'weapons', icon: Crosshair, label: 'Weapons', tag: 'Loadout', img: 'art/official/jl-lock-and-load-1920.webp', blurb: 'Give yourself the weapons you want, ready in the wheel.' },
-  { key: 'character', icon: User, label: 'Character', tag: 'Looks & skills', img: 'art/jason-portrait-1200.webp', blurb: 'Adjust stats and appearance for Jason and Lucia.' },
-  { key: 'completion', icon: Target, label: '100% completion', tag: 'Progress', img: 'art/official/leonida-map-1800.webp', blurb: 'Tick off collectibles, stunts and tasks toward 100%.' },
-  { key: 'teleport', icon: MapPin, label: 'Teleport', tag: 'Map', img: 'art/place-mount-kalaga-1600.webp', blurb: 'Drop the player anywhere across Leonida.' },
+/** What the editor changes, each with its art: the strip under the home screen. */
+const EDITS: { key: string; icon: LucideIcon; label: string; img: string }[] = [
+  { key: 'money', icon: Wallet, label: 'Money', img: 'art/official/cover-art-1920.webp' },
+  { key: 'garage', icon: Car, label: 'Garage', img: 'art/official/jl-motel-1920.webp' },
+  { key: 'wardrobe', icon: Shirt, label: 'Wardrobe', img: 'art/lucia-portrait-1200.webp' },
+  { key: 'weapons', icon: Crosshair, label: 'Weapons', img: 'art/official/jl-lock-and-load-1920.webp' },
+  { key: 'character', icon: User, label: 'Character', img: 'art/jason-portrait-1200.webp' },
+  { key: 'completion', icon: Target, label: '100%', img: 'art/official/leonida-map-1800.webp' },
+  { key: 'teleport', icon: MapPin, label: 'Teleport', img: 'art/place-mount-kalaga-1600.webp' },
 ];
 
+const ease = [0.2, 0.7, 0.2, 1] as const;
+const rise = (d: number) => ({ initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { delay: d, duration: 0.55, ease } });
+
 /**
- * The home screen, built like a game launcher (the reference): a dark scene, a floating panel, a 3D cover-flow of
- * everything you can edit, a circular readiness ring, and one big button that picks up where you left off. All the
- * app's real state (engine, PS5, sign-in, pairing, copied saves) drives the ring and the status chip.
+ * Home. First run: a postcard (the art, the stamp) and the three-part setup you do once — check the connection, sign
+ * in to GarlicSaves, pair the PS5 — each ticked from the engine's real state. After that: "Ready when you are", the
+ * three moves of every session (copy, edit, send) and how GarlicSaves is doing right now.
  */
 export function Welcome({ onStart }: { onStart: () => void }) {
   const { state, offline } = useEngine();
   const g = state?.garlic;
-  const [active, setActive] = useState(2);
-
-  // How ready we are, out of five, drives the circular ring.
-  const checks = [
-    offline ? false : !!state,
-    !!state?.console,
-    state ? !g || g.signedIn : false,
-    !!state?.paired,
-    !!state?.hasSession,
+  const [checked] = useState(() => {
+    try {
+      return !!localStorage.getItem(CHECK_KEY);
+    } catch {
+      return false;
+    }
+  });
+  const setup = [
+    { icon: Wifi, title: 'Check your connection', text: 'We test GarlicSaves, your firewall and IPv6, and fix what we can.', done: checked },
+    { icon: LogIn, title: 'Sign in to GarlicSaves', text: 'The free service that unlocks and re-locks PS5 saves.', done: !!state && (!g || g.signedIn) },
+    { icon: Gamepad2, title: 'Pair your PS5', text: 'Type one code on your PS5. It stays paired after that.', done: !!state?.paired },
   ];
-  const ready = checks.filter(Boolean).length;
-  const started = ready > 1;
-  const card = CARDS[active];
-
-  const status = offline
-    ? { text: 'Engine not running', ok: false as const }
-    : !state
-      ? { text: 'Starting the engine…', ok: null }
-      : state.console
-        ? { text: `${state.console.name || 'PS5'} connected`, ok: true as const }
-        : { text: 'No PS5 connected yet', ok: null };
+  const setupDone = setup.every((s) => s.done) && !!state?.console;
+  const health = state?.garlicHealth;
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#070709]">
-      {/* The dark scene behind the launcher: a blurred night-city still, darkened, with a violet glow and a vignette. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <img src="art/texture-night-city-1600.webp" alt="" className="size-full scale-110 object-cover opacity-40 blur-[3px]" draggable={false} />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_50%_42%,var(--loader-glow),transparent_70%)] opacity-70" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_120%_90%_at_50%_120%,#000,transparent_60%),linear-gradient(180deg,rgba(7,7,9,0.6),transparent_30%,rgba(7,7,9,0.85))]" />
-      </div>
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-background">
+      <SceneBackdrop />
+      <header className="drag relative z-10 flex h-[64px] shrink-0 items-center gap-4 pr-2 pl-6">
+        <span className="flex flex-col leading-none">
+          <Wordmark className="text-[16px]" />
+          <span className="mt-1 text-[10.5px] text-muted-foreground">
+            by {AUTHOR}
+            {isDemo() && <span className="ml-1.5 rounded border border-dashed border-line-strong px-1 font-mono text-[9.5px]">demo</span>}
+          </span>
+        </span>
+        <span className="flex-1" />
+        {state?.console && (
+          <Tag tone="ok">{state.console.name || 'PS5'}</Tag>
+        )}
+        <WindowControls />
+      </header>
 
-      {/* The floating launcher panel. */}
-      <div className="relative z-10 grid h-full place-items-center p-4 sm:p-8">
-        <motion.section
-          initial={{ opacity: 0, y: 22, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1] }}
-          className="relative flex h-full max-h-[760px] w-full max-w-[1120px] flex-col overflow-hidden rounded-[28px] border border-white/[0.08] bg-[rgba(16,16,20,0.72)] shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
-        >
-          {/* A soft violet glow pooled behind the centre card. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-2/3 bg-[radial-gradient(ellipse_50%_70%_at_50%_0%,var(--loader-glow),transparent_70%)] opacity-60" />
-
-          {/* Top bar: logo, a quiet tab, and the live status chip. */}
-          <header className="drag relative flex items-center justify-between gap-4 px-6 py-4 sm:px-8">
-            <div className="flex items-center gap-3">
-              <span className="grid size-9 place-items-center rounded-xl bg-[linear-gradient(135deg,var(--loader-a),var(--loader-b))] shadow-[0_6px_18px_-6px_var(--loader-glow)]">
-                <Gamepad2 className="size-5 text-white" strokeWidth={2} />
-              </span>
-              <span className="flex flex-col leading-none">
-                <Wordmark className="text-[16px] text-white" />
-                <span className="mt-1 text-[11px] text-white/45">
-                  by {AUTHOR}
-                  {isDemo() && <span className="ml-1.5 rounded border border-dashed border-white/20 px-1 font-mono text-[9.5px]">demo</span>}
-                </span>
-              </span>
-            </div>
-            <nav className="no-drag hidden items-center gap-1 sm:flex">
-              <span className="rounded-full bg-white/[0.06] px-3.5 py-1.5 text-[12.5px] font-medium text-white">Story mode</span>
-              <span className="px-3.5 py-1.5 text-[12.5px] text-white/40">PS5</span>
-            </nav>
-            <div className="flex items-center gap-2.5">
-              <div className="no-drag flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1.5 pr-3.5 pl-1.5">
-                <span className="relative grid size-7 place-items-center rounded-full bg-white/[0.06]">
-                  <Gamepad2 className={cn('size-3.5', status.ok ? 'text-ok' : 'text-white/60')} strokeWidth={2} />
-                  <span className={cn('absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-[#101014]', status.ok ? 'bg-ok' : status.ok === false ? 'bg-bad' : 'bg-white/30')} />
-                </span>
-                <span className="hidden text-[12px] text-white/70 md:inline">{status.text}</span>
-              </div>
-              <WindowControls />
-            </div>
-          </header>
-
-          {/* Centre: a line of pitch, then the cover-flow of what you can edit. */}
-          <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-4 pt-1 pb-2">
-            <div className="text-center">
-              <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-[12px] font-medium tracking-[0.16em] text-[color:var(--loader-a)] uppercase">
-                GTA VI · Story save editor
-              </motion.p>
-              <h1 className="mt-1 text-[clamp(26px,3.4vw,40px)] leading-[1.02] font-semibold tracking-[-0.03em] text-white">
-                <BlurText text="Your save. Your rules." />
-              </h1>
-            </div>
-
-            <Coverflow items={CARDS} active={active} onActive={setActive} onOpen={() => onStart()} className="w-full flex-1" />
-
-            {/* The centre card's name + blurb, swapped as you move. */}
-            <div className="flex min-h-[52px] flex-col items-center gap-1 text-center">
-              <motion.div key={card.key} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col items-center gap-1">
-                <span className="text-[16px] font-semibold text-white">{card.label}</span>
-                <span className="max-w-[52ch] text-[12.5px] leading-snug text-white/55">{card.blurb}</span>
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="mx-auto flex min-h-0 w-full max-w-[1320px] flex-1 flex-col gap-6 px-4 pb-[clamp(12px,2.5vh,24px)] sm:px-6 md:flex-row">
+          {/* The postcard. */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.8, ease }}
+            className="relative min-h-[240px] overflow-hidden rounded-[28px] bg-raised shadow-[var(--lift-2)] md:min-h-0 md:flex-[0_0_38%] xl:flex-[0_0_42%]"
+          >
+            <motion.img
+              src={setupDone ? 'art/jason-portrait-1200.webp' : 'art/lucia-portrait-1200.webp'}
+              alt=""
+              draggable={false}
+              initial={{ scale: 1.08 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 1.6, ease }}
+              className="absolute inset-0 size-full object-cover object-[center_20%]"
+            />
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgb(18_13_38/0.55))]" />
+            <div className="absolute right-6 bottom-6 left-6 flex flex-wrap items-end justify-between gap-4">
+              <motion.div
+                initial={{ opacity: 0, y: 24, rotate: -9 }}
+                animate={{ opacity: 1, y: 0, rotate: -3 }}
+                transition={{ delay: 0.45, type: 'spring', stiffness: 120, damping: 14 }}
+                className="stamp px-[18px] pt-3.5 pb-3"
+              >
+                <div className="eyebrow text-[10.5px]">Greetings from</div>
+                <div className="display text-[34px] text-[var(--stamp-ink)]">LEONIDA</div>
               </motion.div>
-              <div className="mt-1">
-                <CoverDots n={CARDS.length} active={active} onActive={setActive} />
-              </div>
+              <span className="rounded-full bg-[rgb(18_13_38/0.62)] px-3 py-2 text-[12px] text-[#fff3ea] backdrop-blur">Story mode saves · PS5 · no jailbreak</span>
             </div>
+          </motion.div>
+
+          {/* The words. */}
+          <div className="flex min-w-0 flex-1 flex-col justify-center gap-[clamp(12px,2.4vh,24px)] py-2 sm:px-2 lg:px-8 xl:px-12">
+            {setupDone ? (
+              <>
+                <motion.span {...rise(0.1)} className="eyebrow text-sun">Welcome back</motion.span>
+                <motion.h1 {...rise(0.16)} className="display text-[clamp(30px,min(4.2vw,7vh),60px)]">
+                  Ready when
+                  <br />
+                  you are.
+                </motion.h1>
+                <motion.p {...rise(0.22)} className="max-w-[520px] text-[15.5px] leading-relaxed lg:text-[17px] text-muted-foreground">
+                  {state?.hasSession
+                    ? 'Your saves are copied. Pick up where you left off: choose a save, change what you like, send it back.'
+                    : 'Your PS5 is paired. Copy your saves, change what you like, and send them back.'}
+                </motion.p>
+                <motion.ol {...rise(0.28)} className="flex flex-wrap items-center gap-3" aria-label="Every session">
+                  {['Copy from PS5', 'Edit', 'Send back'].map((t, i) => (
+                    <li key={t} className="flex items-center gap-3">
+                      <span className="flex items-center gap-2.5 rounded-full bg-tint/[0.06] py-1.5 pr-4 pl-1.5 text-[14px] font-semibold">
+                        <span className={cn('grid size-7 place-items-center rounded-full font-heading text-[13px] font-extrabold', i === 0 ? 'bg-primary text-primary-foreground' : 'bg-tint/[0.08]')}>{i + 1}</span>
+                        {t}
+                      </span>
+                      {i < 2 && <span aria-hidden="true" className="h-[3px] w-6 rounded-full bg-tint/[0.12]" />}
+                    </li>
+                  ))}
+                </motion.ol>
+                <Health health={health} />
+              </>
+            ) : (
+              <>
+                <motion.span {...rise(0.1)} className="eyebrow text-sun">Welcome</motion.span>
+                <motion.h1 {...rise(0.16)} className="display text-[clamp(30px,min(4.2vw,7vh),60px)]">
+                  Your story save,
+                  <br />
+                  your rules.
+                </motion.h1>
+                <motion.p {...rise(0.22)} className="max-w-[540px] text-[15.5px] leading-relaxed lg:text-[17px] text-muted-foreground">
+                  Copy your GTA VI save from your PS5, change what you like, and send it back. First, a short setup you only ever do once.
+                </motion.p>
+                <ol className="flex max-w-[560px] flex-col gap-2">
+                  {setup.map((s, i) => (
+                    <motion.li key={s.title} {...rise(0.28 + i * 0.07)} className="flex items-center gap-4 rounded-[18px] bg-panel/80 px-4 py-[clamp(8px,1.4vh,14px)] shadow-[var(--lift-1)] backdrop-blur">
+                      <span className={cn('display w-9 text-[22px]', s.done ? 'text-ok' : 'text-primary')}>{s.done ? <Check className="size-6" strokeWidth={3} /> : `0${i + 1}`}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[15.5px] font-semibold">{s.title}</div>
+                        <div className="text-[13px] leading-snug text-muted-foreground">{s.text}</div>
+                      </div>
+                      <s.icon className="size-5 shrink-0 text-muted-foreground" />
+                    </motion.li>
+                  ))}
+                </ol>
+              </>
+            )}
+
+            <motion.div {...rise(0.5)} className="flex flex-wrap items-center gap-5">
+              <button
+                type="button"
+                onClick={onStart}
+                disabled={!state && !offline}
+                className="group inline-flex h-[clamp(46px,6.5vh,56px)] items-center gap-3 rounded-2xl bg-primary px-7 font-heading text-[16px] font-bold text-primary-foreground [font-stretch:112%] shadow-[0_14px_34px_-14px_var(--glow)] transition-[transform,box-shadow,filter] duration-200 hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-14px_var(--glow)] hover:brightness-105 active:translate-y-0 disabled:opacity-40"
+              >
+                {!state && !offline ? 'Starting…' : setupDone ? (state?.hasSession ? 'Pick up where I left off' : 'Copy my saves') : setup.some((s) => s.done) ? 'Continue setup' : 'Start setup'}
+                <ArrowRight className="size-[18px] transition-transform duration-200 group-hover:translate-x-1" strokeWidth={2.4} />
+              </button>
+              <button type="button" onClick={openHelp} className="text-[14.5px] font-medium text-primary underline-offset-4 hover:underline">
+                What does this app change on my PC?
+              </button>
+            </motion.div>
+            <motion.p {...rise(0.56)} className="flex items-center gap-2.5 text-[13.5px] text-muted-foreground">
+              <ShieldCheck className="size-[18px] shrink-0 text-ok" />
+              Your original save is always kept on this PC. Nothing is ever deleted.
+            </motion.p>
           </div>
+        </div>
 
-          {/* Bottom bar: the readiness ring on the left, the one big action on the right. */}
-          <footer className="relative flex items-center justify-between gap-4 border-t border-white/[0.07] px-6 py-4 sm:px-8">
-            <div className="flex items-center gap-3.5">
-              <Ring value={ready} total={checks.length} />
-              <div className="flex flex-col leading-tight">
-                <span className="text-[13.5px] font-medium text-white">{ready === checks.length ? 'Ready to edit' : started ? 'Almost there' : 'Setup'}</span>
-                <span className="text-[12px] text-white/50">{ready} of {checks.length} steps ready</span>
-              </div>
-            </div>
-            <motion.button
-              type="button"
-              onClick={onStart}
-              disabled={!state && !offline}
-              whileTap={{ scale: 0.97 }}
-              className="group relative flex items-center gap-2.5 overflow-hidden rounded-full bg-[linear-gradient(135deg,var(--loader-a),var(--loader-b))] px-7 py-3.5 text-[15px] font-semibold text-white shadow-[0_14px_36px_-12px_var(--loader-glow)] transition-all hover:shadow-[0_18px_44px_-10px_var(--loader-glow)] disabled:opacity-40 disabled:shadow-none"
-            >
-              <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-              {started ? 'Continue' : 'Get started'}
-              <ArrowRight className="size-[18px]" strokeWidth={2.25} />
-            </motion.button>
-          </footer>
-        </motion.section>
-
-        <p className="mt-3 max-w-[90ch] px-4 text-center text-[11px] leading-relaxed text-white/35">
-          Based on Save Garage by NotHGM. A modified version, not the official Save Garage, and not made or supported by NotHGM. Story mode only; GTA Online is
-          never touched. Not affiliated with Rockstar Games or Sony Interactive Entertainment.
-        </p>
+        {/* What you can change. */}
+        <div className="mx-auto w-full max-w-[1320px] shrink-0 px-4 pb-[clamp(12px,2.5vh,24px)] sm:px-6">
+          <motion.ul {...rise(0.62)} className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
+            {EDITS.map((e, i) => (
+              <motion.li
+                key={e.key}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.66 + i * 0.05, duration: 0.5, ease }}
+                className="group relative h-[clamp(56px,10vh,96px)] min-w-[130px] flex-1 overflow-hidden rounded-[18px] bg-raised"
+              >
+                <img src={e.img} alt="" draggable={false} className="absolute inset-0 size-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105" />
+                <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_20%,rgb(18_13_38/0.78))]" />
+                <span className="absolute bottom-2.5 left-3 flex items-center gap-2 text-[13.5px] font-semibold text-[#fff3ea]">
+                  <e.icon className="size-4" />
+                  {e.label}
+                </span>
+              </motion.li>
+            ))}
+          </motion.ul>
+        </div>
       </div>
     </div>
   );
 }
 
-/** The circular readiness ring: a violet→magenta arc that fills as more of the setup is done. */
-function Ring({ value, total }: { value: number; total: number }) {
-  const r = 20;
-  const c = 2 * Math.PI * r;
-  const pct = total ? value / total : 0;
+/** GarlicSaves right now, from the engine's own recent requests (nothing is sent to find out). */
+function Health({ health }: { health: { state: string; kind?: string; seconds?: number; minutes?: number } | null | undefined }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  if (!health) return null;
+  const t =
+    health.state === 'ok'
+      ? { tone: 'ok' as const, text: 'GarlicSaves is quick right now' }
+      : health.state === 'slow'
+        ? { tone: 'warn' as const, text: `GarlicSaves is slow (${health.kind === 'keys' ? 'keys' : 'queue'} took ${health.seconds ?? '?'} s)` }
+        : health.state === 'limited'
+          ? { tone: 'bad' as const, text: `GarlicSaves is limiting requests for about ${health.minutes ?? '?'} min` }
+          : { tone: 'bad' as const, text: 'GarlicSaves is busy: expect waits' };
   return (
-    <span className="relative grid size-[52px] place-items-center">
-      <svg viewBox="0 0 48 48" className="size-full -rotate-90">
-        <defs>
-          <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="var(--loader-a)" />
-            <stop offset="100%" stopColor="var(--loader-b)" />
-          </linearGradient>
-        </defs>
-        <circle cx="24" cy="24" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="3.5" />
-        <motion.circle
-          cx="24"
-          cy="24"
-          r={r}
-          fill="none"
-          stroke="url(#ring-grad)"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          initial={{ strokeDashoffset: c }}
-          animate={{ strokeDashoffset: c * (1 - pct) }}
-          transition={{ duration: 0.9, ease: [0.2, 0.7, 0.2, 1] }}
-          style={{ filter: 'drop-shadow(0 0 5px var(--loader-glow))' }}
-        />
-      </svg>
-      <span className="absolute inset-0 grid place-items-center">
-        {pct === 1 ? <BadgeCheck className="size-5 text-ok" strokeWidth={2.25} /> : <span className="tabular text-[13px] font-semibold text-white">{value}</span>}
-      </span>
-    </span>
+    <motion.div {...rise(0.34)}>
+      <Tag tone={t.tone}>{t.text}</Tag>
+    </motion.div>
   );
 }

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { useEngine } from '../lib/engine';
 import { chime, useUpdate } from '../lib/updates';
+import { UpdateFixes } from './HelpCenter';
 import { Button } from './ui';
 
 /**
@@ -23,7 +24,9 @@ export function UpdateNotice() {
     chime(u.state === 'downloading');
   }, [key, u.state]);
 
-  const open = (u.state === 'downloading' || u.state === 'ready') && hidden !== key;
+  const open = (u.state === 'downloading' || u.state === 'ready' || u.state === 'failed' || u.state === 'installing') && hidden !== key;
+  const failed = u.state === 'failed';
+  const installing = u.state === 'installing';
   const ready = u.state === 'ready';
   const transfer = state?.job?.status === 'running';
   const notes = u.notes ?? [];
@@ -39,7 +42,7 @@ export function UpdateNotice() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 16, scale: 0.97, transition: { duration: 0.2 } }}
           transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-          className="fixed right-5 bottom-5 z-40 w-[min(360px,calc(100vw-40px))] overflow-hidden rounded-2xl border border-line bg-popover shadow-[0_24px_70px_-24px_rgb(0_0_0/0.55)]"
+          className="no-drag fixed right-5 bottom-5 z-40 w-[min(380px,calc(100vw-40px))] overflow-hidden rounded-[22px] border border-line bg-popover shadow-[var(--lift-2)]"
         >
           <div className="flex items-start gap-3.5 p-4">
             <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-select-soft text-primary">
@@ -47,9 +50,19 @@ export function UpdateNotice() {
               {!ready && <span className="absolute inset-0 animate-ping rounded-xl bg-primary/15" />}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-[14.5px] font-medium">{ready ? `Update ${u.version} is ready` : `Update ${u.version} found`}</span>
+              <span className="text-[14.5px] font-semibold">
+                {failed ? `Update ${u.version} needs a hand` : installing ? `Installing ${u.version}…` : ready ? `Update ${u.version} is ready` : `Update ${u.version} found`}
+              </span>
               <span className="text-[13px] leading-snug text-muted-foreground">
-                {ready ? 'Restart to finish. It takes a few seconds, and your picks are kept.' : 'Downloading in the background. Keep going, nothing stops.'}
+                {failed
+                  ? 'It couldn’t get through by itself. One click below fixes it.'
+                  : installing
+                    ? 'Windows asks for permission: choose Yes. The app opens again by itself.'
+                    : ready
+                      ? u.retry
+                        ? 'Last time it didn’t install. Restart, and when Windows asks for permission, choose Yes.'
+                        : 'Restart to finish. Windows asks for permission once; your picks are kept.'
+                      : 'Downloading in the background. Keep going, nothing stops.'}
               </span>
             </div>
             <button
@@ -62,7 +75,13 @@ export function UpdateNotice() {
             </button>
           </div>
 
-          {!ready && (
+          {failed && (
+            <div className="px-4 pb-4">
+              <UpdateFixes />
+            </div>
+          )}
+
+          {u.state === 'downloading' && (
             <div className="flex items-center gap-3 px-4 pb-4">
               <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-tint/[0.08]">
                 <motion.span
@@ -76,7 +95,7 @@ export function UpdateNotice() {
             </div>
           )}
 
-          {notes.length > 0 && (
+          {notes.length > 0 && !failed && (
             <div className="border-t border-line px-4 py-3">
               <span className="text-[11.5px] font-medium text-muted-foreground">What's new</span>
               <ul className="mt-1.5 flex flex-col gap-1">

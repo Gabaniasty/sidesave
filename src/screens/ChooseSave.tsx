@@ -67,7 +67,7 @@ export function ChooseSave({
       wide
       eyebrow={`${slots.length} saves copied from your PS5`}
       title="Pick the save to edit"
-      lead="Every save from your PS5 is listed below, newest first, with its mission and when it was saved. Pick your spare. Only that one is edited; every other save goes back exactly as it came."
+      lead="Newest first. Pick your spare: only it is edited, the rest go back unchanged."
       onBack={onBack}
       footerNote={chosen ? `Editing ${slotTitle(chosen)} · ${missionName(chosen)}` : undefined}
       primary={
@@ -77,9 +77,9 @@ export function ChooseSave({
         </Button>
       }
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-[clamp(10px,2vh,20px)]">
         {edited.map((s) => (
-          <div key={s.file} className="glass flex flex-wrap items-center gap-4 rounded-2xl p-4">
+          <div key={s.file} className="glass flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-3">
             <RotateCcw className="size-5 shrink-0 text-select" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-[14.5px] font-medium">{slotTitle(s)} has your edits</span>
@@ -92,7 +92,7 @@ export function ChooseSave({
             </Button>
           </div>
         ))}
-        <RadioGroup.Root value={file ?? ''} onValueChange={onFile} className="grid gap-3 md:grid-cols-2" aria-label="Save to edit">
+        <RadioGroup.Root value={file ?? ''} onValueChange={onFile} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-label="Save to edit">
           {ordered.map((s, i) => {
             const active = file === s.file;
             const auto = isAutosave(s);
@@ -105,12 +105,12 @@ export function ChooseSave({
                   value={s.file}
                   disabled={auto}
                   className={cn(
-                    'glass flex h-full w-full flex-col gap-4 rounded-2xl p-5 text-left transition-all focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed',
+                    'glass flex h-full w-full flex-col gap-2.5 rounded-2xl px-4 py-[clamp(12px,2vh,18px)] text-left transition-all focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed',
                     active ? 'border-primary/70 bg-select-soft shadow-[0_0_0_1px_var(--glow),0_18px_40px_-18px_var(--glow)]' : 'card-3d hover:border-line-strong',
                     auto && 'opacity-55',
                   )}
                 >
-                  <div className="flex items-start gap-4">
+                  <div className="flex items-start gap-3">
                     <span className={cn('mt-1 grid size-5 shrink-0 place-items-center rounded-full border', active ? 'border-primary bg-primary' : 'border-line-strong')}>
                       <RadioGroup.Indicator className="size-2 rounded-full bg-primary-foreground" />
                     </span>
@@ -124,7 +124,7 @@ export function ChooseSave({
                       <span className="text-[13px] text-muted-foreground">{slotTitle(s)}</span>
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pl-9 text-[13px]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-8 text-[13px]">
                     <span className="flex items-center gap-1.5">
                       <Clock className="size-3.5 text-muted-foreground" />
                       {fullTime(s.savedAt)}
@@ -152,7 +152,7 @@ export function ChooseSave({
           </p>
         )}
 
-        <div className="glass flex items-start gap-3 rounded-2xl p-4 text-[13.5px] leading-relaxed text-muted-foreground">
+        <div className="glass flex items-start gap-3 rounded-2xl px-4 py-3 text-[13.5px] leading-snug text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" />
           <span>
             {chosen && twinOf(chosen) && (

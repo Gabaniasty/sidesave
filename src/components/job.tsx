@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { cn } from '../lib/cn';
 import { errorText, slotTitle, stageText, type Job } from '../lib/sg';
 import { CountUp } from './stats';
-import { DoneMark, Spinner } from './ui';
+import { Spinner } from './ui';
 
 type LogEntry = { t?: number; m?: string };
 
@@ -36,7 +36,34 @@ const clock = (secs: number) => `${Math.floor(secs / 60)}:${String(Math.floor(se
 const friendly = (status: string | null | undefined) =>
   status === 'queued' ? 'waiting in GarlicSaves’ queue' : status === 'running' ? 'being unlocked' : status ?? '';
 
-/** The engine's running task: an overall bar, each stage with real details (time, files, which save), and errors. */
+type Crypto = { op?: string; service?: 'garlic' | 'backup' | 'both' | string; status?: string; position?: number | null; eta?: number | null; elapsed?: number | null };
+
+/** One save's lock/unlock job at GarlicSaves, in plain words. */
+function cryptoWords(c: Crypto): { text: string; tone: 'work' | 'wait' | 'busy' } {
+  const backup = c.service === 'backup' ? ' (backup service)' : c.service === 'both' ? ' (GarlicSaves and the backup)' : '';
+  switch (c.status) {
+    case 'sending':
+      return { text: `Sending to GarlicSaves${backup}`, tone: 'work' };
+    case 'queued': {
+      const where = typeof c.position === 'number' ? ` · number ${c.position}` : '';
+      const eta = typeof c.eta === 'number' && c.eta > 0 ? ` · about ${c.eta < 90 ? `${Math.round(c.eta)} s` : `${Math.round(c.eta / 60)} min`}` : '';
+      return { text: `Waiting in GarlicSaves’ queue${where}${eta}${backup}`, tone: (c.elapsed ?? 0) > 60 ? 'busy' : 'wait' };
+    }
+    case 'running':
+      return { text: `${c.op === 'decrypt' ? 'Being unlocked' : c.op === 'resign' ? 'Being re-signed' : 'Being locked to your account'}${backup}`, tone: 'work' };
+    case 'downloading':
+      return { text: 'Coming back from GarlicSaves', tone: 'work' };
+    default:
+      return { text: (c.status ?? 'Working').replace(/_/g, ' ') + backup, tone: 'work' };
+  }
+}
+
+/**
+ * The engine's running task, honestly: the route of its stages (done, now, next), and for the current one only what
+ * the engine really reports — files moved, each save's place at GarlicSaves (sending, queued with its number and
+ * wait when GarlicSaves gives them, being worked on), how long it has taken. No made-up percentage: a stage with no
+ * numbers shows a moving route line and the real clock instead (v0.2.x showed a fixed 38% while GarlicSaves queued).
+ */
 export function JobLine({ job, stages }: { job: Job | null | undefined; stages: string[] }) {
   const [, tick] = useState(0);
   const running = job?.status === 'running';
@@ -52,108 +79,142 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
   const p = job.progress;
   const ratio = p && typeof p.files === 'number' && typeof p.total === 'number' && p.total > 0 ? Math.min(1, p.files / p.total) : null;
   const dec = job.stage === 'decrypting' ? decryptProgress(entries) : null;
-
-  // Overall: finished stages plus how far the current one is, when the engine tells us.
-  const within = ratio ?? (dec ? Math.min(0.9, dec.done / (dec.done + 1)) : 0.15);
-  const overall = job.status === 'done' ? 1 : at < 0 ? 0 : Math.min(1, (at + (running ? within : 0)) / Math.max(1, stages.length - 1));
+  const crypto = Object.entries(((job as { crypto?: Record<string, Crypto> }).crypto ?? {}) as Record<string, Crypto>);
   const started = running && job.stage ? stageStart(entries, job.stage) : null;
   const elapsed = started ? Math.max(0, Date.now() / 1000 - started) : null;
-
   const failed = job.status === 'error';
-  const segs = Math.max(1, stages.length - 1);
-  const fillOf = (i: number) => (job.status === 'done' ? 1 : at > i ? 1 : at === i ? (running ? within : failed ? 0.5 : 0) : 0);
-  const pctNow = Math.round(overall * 100);
+  const done = job.status === 'done';
+  const queuedLong = crypto.some(([, c]) => c.status === 'queued' && (c.elapsed ?? 0) > 60);
+  const queuedVeryLong = crypto.some(([, c]) => c.status === 'queued' && (c.elapsed ?? 0) > 300);
 
   return (
     <div className="flex flex-col gap-5" aria-live="polite">
-      <div className="flex flex-col gap-3">
-        <div className="flex items-end justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className={cn('text-[11px] font-medium tracking-[0.12em] uppercase', failed ? 'text-bad' : job.status === 'done' ? 'text-ok' : 'text-muted-foreground')}>
-              {job.status === 'done' ? 'Done' : failed ? 'Stopped' : `Step ${Math.max(1, at + 1)} of ${stages.length}`}
-            </span>
-            <span className="truncate text-[15px] font-medium">{stageText(job.stage)}</span>
-          </div>
-          <div className="flex shrink-0 items-baseline gap-3">
-            {elapsed !== null && <span className="tabular font-mono text-[12px] text-muted-foreground">{clock(elapsed)}</span>}
-            <span className="font-heading text-[28px] leading-none font-semibold tracking-[-0.03em]">
-              <CountUp value={pctNow} />
+      {/* Where we are: the stage in words, the real clock, and a percentage only when the engine counts files. */}
+      <div className="flex items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className={cn('eyebrow', failed ? 'text-bad' : done ? 'text-ok' : 'text-sun')}>
+            {done ? 'Done' : failed ? 'Stopped' : `Step ${Math.max(1, at + 1)} of ${stages.length}`}
+          </span>
+          <span className="truncate font-heading text-[19px] font-bold [font-stretch:112%]">{stageText(job.stage)}</span>
+        </div>
+        <div className="flex shrink-0 items-baseline gap-3">
+          {elapsed !== null && <span className="tabular font-mono text-[13px] text-muted-foreground">{clock(elapsed)}</span>}
+          {ratio !== null && running && (
+            <span className="display text-[30px]">
+              <CountUp value={Math.round(ratio * 100)} />
               <span className="text-[15px] text-muted-foreground">%</span>
             </span>
-          </div>
-        </div>
-        <div className="flex gap-1" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctNow} aria-label="Progress">
-          {Array.from({ length: segs }, (_, i) => {
-            const f = fillOf(i);
-            const live = running && at === i;
-            return (
-              <div key={i} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-tint/[0.07]">
-                <motion.div
-                  className={cn('absolute inset-y-0 left-0 rounded-full', failed && at === i ? 'bg-bad' : job.status === 'done' ? 'bg-ok' : 'bg-primary', live && 'bar-flow')}
-                  initial={false}
-                  animate={{ width: `${Math.round(f * 100)}%` }}
-                  transition={{ type: 'spring', stiffness: 120, damping: 24 }}
-                />
-              </div>
-            );
-          })}
+          )}
         </div>
       </div>
 
-      <ol className="flex flex-col">
-        {stages.map((s, i) => {
-          const done = job.status === 'done' ? true : at > i;
-          const now = running && at === i;
-          const stopped = failed && at === i;
-          let detail: string | null = null;
-          if (now) {
-            if (dec) {
-              const parts = [`${dec.done} unlocked`];
-              if (dec.now) parts.unshift(`${slotTitle({ file: dec.now, subtitle: '' })} ${friendly(dec.nowStatus)}`);
-              detail = parts.join(' · ');
-            } else if (ratio !== null) detail = `${Math.min(p!.files, p!.total!)} of ${p!.total} files`;
-            else if (typeof p?.files === 'number' && s === 'downloading') detail = `${p.files} files copied`;
-            if (job.wait) detail = `trying again in ${job.wait}s`;
-          }
-          const last = i === stages.length - 1;
-          return (
-            <li key={s} className="relative flex gap-3 pb-3 last:pb-0">
-              {!last && <span aria-hidden="true" className={cn('absolute top-6 bottom-0 left-[9.5px] w-px', done ? 'bg-ok/40' : 'bg-tint/[0.08]')} />}
-              <span className="relative z-[1] mt-px grid size-5 shrink-0 place-items-center">
-                {done ? (
-                  <DoneMark />
-                ) : now ? (
-                  <span className="relative grid size-5 place-items-center">
-                    <Spinner className="absolute inset-0 size-5 text-primary" />
-                    <span className="size-1.5 rounded-full bg-primary" />
-                  </span>
-                ) : stopped ? (
-                  <span className="grid size-5 place-items-center rounded-full bg-bad text-[11px] font-bold text-background">!</span>
-                ) : (
-                  <span className="size-2 rounded-full bg-tint/[0.16]" />
-                )}
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <div className={cn('flex items-center gap-3 text-[14px]', !done && !now && !stopped && 'text-muted-foreground', stopped && 'text-bad')}>
-                  <span className={cn(now && 'font-medium')}>{stageText(s)}</span>
+      <Route stages={stages} at={at} running={running} failed={failed} done={done} ratio={ratio} />
+
+      {/* Each save at GarlicSaves: the real status the engine reports (job.crypto). */}
+      {running && crypto.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {crypto.map(([file, c]) => {
+            const w = cryptoWords(c);
+            return (
+              <motion.li
+                key={file}
+                layout
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex items-center gap-3 rounded-2xl bg-tint/[0.045] px-4 py-3"
+              >
+                <span className={cn('relative grid size-8 shrink-0 place-items-center rounded-full', w.tone === 'busy' ? 'bg-warn-soft text-warn' : w.tone === 'wait' ? 'bg-sun-soft text-sun' : 'bg-select-soft text-primary')}>
+                  {w.tone === 'work' ? <Spinner className="size-4" /> : <span className="soft-pulse size-2 rounded-full bg-current" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-semibold">{slotTitle({ file, subtitle: '' })}</div>
+                  <div className="truncate text-[12.5px] text-muted-foreground">{w.text}</div>
                 </div>
-                {now && detail && <span className="text-[12.5px] text-muted-foreground">{detail}</span>}
-                {now && ratio !== null && (
-                  <div className="h-1 overflow-hidden rounded-full bg-tint/[0.07]">
-                    <motion.div className="bar-flow h-full rounded-full bg-primary/80" animate={{ width: `${Math.round(ratio * 100)}%` }} />
-                  </div>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+                {typeof c.elapsed === 'number' && <span className="tabular shrink-0 font-mono text-[12px] text-muted-foreground">{clock(c.elapsed)}</span>}
+              </motion.li>
+            );
+          })}
+        </ul>
+      )}
+      {running && queuedLong && (
+        <p className={cn('rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed', queuedVeryLong ? 'bg-warn-soft text-warn' : 'bg-sun-soft text-foreground')}>
+          {queuedVeryLong
+            ? 'GarlicSaves has had this save in its queue for over 5 minutes. That’s their side being busy, not your PC or PS5. It will move on by itself; you can also stop and try again later. Your save is safe either way.'
+            : 'GarlicSaves is busy right now, so your save is waiting in their queue. It moves on by itself; nothing is wrong on your side.'}
+        </p>
+      )}
+
+      {/* The current stage's own numbers when there are no per-save rows. */}
+      {running && !crypto.length && (dec || ratio !== null || job.wait) && (
+        <p className="text-[13px] text-muted-foreground">
+          {job.wait
+            ? `Trying again in ${job.wait} s`
+            : dec
+              ? [dec.now ? `${slotTitle({ file: dec.now, subtitle: '' })} ${friendly(dec.nowStatus)}` : null, `${dec.done} unlocked`].filter(Boolean).join(' · ')
+              : ratio !== null
+                ? `${Math.min(p!.files, p!.total!)} of ${p!.total} files`
+                : null}
+        </p>
+      )}
+      {running && !ratio && !crypto.length && typeof p?.files === 'number' && job.stage === 'downloading' && (
+        <p className="text-[13px] text-muted-foreground">{p.files} files copied</p>
+      )}
 
       {running && job.hint && <p className="text-[14px] leading-relaxed text-warn">{hintText(job.hint.code)}</p>}
-      {job.status === 'error' && (
-        <p className="rounded-xl bg-bad-soft px-4 py-3 text-[14px] leading-relaxed text-bad">{errorText(job.error?.code, job.error?.detail, job.log)}</p>
-      )}
-      {job.status === 'error' && entries.length > 0 && <JobDetails entries={entries} />}
+      {failed && <p className="rounded-2xl bg-bad-soft px-4 py-3 text-[14px] leading-relaxed text-bad">{errorText(job.error?.code, job.error?.detail, job.log)}</p>}
+      {failed && entries.length > 0 && <JobDetails entries={entries} />}
+    </div>
+  );
+}
+
+/** The stages as a GPS route: done stops in mint, the current one pink with a flowing line to it, the rest hollow. */
+function Route({ stages, at, running, failed, done, ratio }: { stages: string[]; at: number; running: boolean; failed: boolean; done: boolean; ratio: number | null }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center" role="progressbar" aria-valuemin={0} aria-valuemax={stages.length} aria-valuenow={done ? stages.length : Math.max(0, at)} aria-label="Progress">
+        {stages.map((s, i) => {
+          const passed = done || at > i;
+          const now = !done && at === i;
+          const last = i === stages.length - 1;
+          return (
+            <div key={s} className={cn('flex items-center', !last && 'flex-1')}>
+              <motion.span
+                initial={false}
+                animate={{ scale: now ? 1 : 0.86 }}
+                className={cn(
+                  'relative grid size-3.5 shrink-0 place-items-center rounded-full',
+                  passed && 'bg-ok',
+                  now && (failed ? 'bg-bad' : 'bg-primary shadow-[0_0_0_5px_var(--select-soft)]'),
+                  !passed && !now && 'border-2 border-line-strong',
+                )}
+                title={stageText(s)}
+              >
+                {now && running && <span className="absolute inset-[-6px] animate-ping rounded-full bg-primary/25" />}
+              </motion.span>
+              {!last && (
+                <span className="relative mx-1.5 h-[3px] flex-1 overflow-hidden rounded-full bg-tint/[0.09]">
+                  {passed && <span className="absolute inset-0 rounded-full bg-ok/70" />}
+                  {now && running && (
+                    <motion.span
+                      className="route-flow absolute inset-y-0 left-0 rounded-full text-primary"
+                      initial={false}
+                      animate={{ width: ratio !== null ? `${Math.max(8, Math.round(ratio * 100))}%` : '100%' }}
+                      style={{ opacity: ratio !== null ? 1 : 0.55 }}
+                    />
+                  )}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="hidden justify-between gap-2 text-[11.5px] text-muted-foreground sm:flex">
+        {stages.map((s, i) => (
+          <span key={s} className={cn('max-w-[9rem] truncate', i === at && !done && 'font-semibold text-foreground', i > 0 && i < stages.length - 1 && 'text-center', i === stages.length - 1 && 'text-right')}>
+            {stageText(s)}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

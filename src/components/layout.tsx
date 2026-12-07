@@ -18,7 +18,7 @@ export function Wordmark({ short, className }: { short?: boolean; className?: st
 }
 
 /** Which step the screen on show is, so every Step frame can number itself (set by App). */
-export const StepCtx = createContext<{ n?: number; label?: string }>({});
+export const StepCtx = createContext<{ n?: number; total?: number; label?: string }>({});
 
 type StepProps = {
   title: string;
@@ -42,15 +42,15 @@ type StepProps = {
  * never scrolls away. Kept short so a step fits a normal window without scrolling.
  */
 export function Step({ title, eyebrow, lead, children, aside, onBack, primary, footerNote, wide, compact, titleAside }: StepProps) {
-  const { n, label } = useContext(StepCtx);
+  const { n, total = 8, label } = useContext(StepCtx);
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className={cn('mx-auto flex w-full flex-col px-6 sm:px-9', compact ? 'gap-5 py-6' : 'gap-7 py-7 sm:py-9', wide ? 'max-w-[1400px]' : 'max-w-[1180px]')}>
+        <div className={cn('mx-auto flex w-full flex-col px-6 sm:px-9', compact ? 'gap-[clamp(14px,2.4vh,20px)] py-[clamp(14px,2.8vh,24px)]' : 'gap-[clamp(16px,3vh,28px)] pt-[clamp(16px,3.4vh,36px)] pb-[clamp(12px,2vh,24px)]', wide ? 'max-w-[1400px]' : 'max-w-[1180px]')}>
           <motion.header {...rise} className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-            <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex min-w-0 flex-col gap-[clamp(4px,0.9vh,8px)]">
               <span className="text-[12.5px] font-medium text-primary">
-                {n !== undefined ? `Step ${n} of 7` : null}
+                {n !== undefined ? `Step ${n} of ${total}` : null}
                 {n !== undefined && (eyebrow || label) ? <span className="text-muted-foreground"> · {eyebrow ?? label}</span> : !n && (eyebrow ?? label)}
               </span>
               <h1 className={cn('leading-[1.08] font-semibold tracking-[-0.025em]', compact ? 'text-[24px]' : 'text-[28px] sm:text-[32px]')}>{title}</h1>
@@ -59,7 +59,7 @@ export function Step({ title, eyebrow, lead, children, aside, onBack, primary, f
             {titleAside}
           </motion.header>
           {(children || aside) && (
-            <div className={cn('grid gap-6', children && aside && '@4xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @4xl:gap-8')}>
+            <div className={cn('grid gap-6', children && aside && '@4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @4xl:gap-8')}>
               {children && (
                 <motion.div {...rise} transition={{ ...rise.transition, delay: 0.05 }} className="min-w-0">
                   {children}
@@ -98,21 +98,21 @@ const rise = {
   transition: { duration: 0.35, ease: [0.2, 0.7, 0.2, 1] as const },
 };
 
-export function Numbered({ items }: { items: ReactNode[] }) {
+export function Numbered({ items, start = 1 }: { items: ReactNode[]; start?: number }) {
   return (
-    <ol className="flex flex-col gap-2">
+    <ol className="flex flex-col gap-[clamp(6px,1vh,8px)]">
       {items.map((item, i) => (
         <motion.li
           key={i}
           initial={{ opacity: 0, x: -8 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.12 + i * 0.06, duration: 0.35 }}
-          className="flex gap-3.5 rounded-xl frost border border-line px-4 py-3.5"
+          className="flex gap-3.5 rounded-xl frost border border-line px-4 py-[clamp(9px,1.6vh,14px)]"
         >
           <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-tint/[0.08] font-mono text-[12px] text-foreground/80">
-            {i + 1}
+            {i + start}
           </span>
-          <div className="min-w-0 pt-0.5 text-[15px] leading-relaxed">{item}</div>
+          <div className="min-w-0 pt-0.5 text-[15px] leading-[1.55]">{item}</div>
         </motion.li>
       ))}
     </ol>
@@ -124,7 +124,7 @@ export function PathChips({ parts }: { parts: string[] }) {
     <span className="flex flex-wrap items-center gap-1">
       {parts.map((p, i) => (
         <span key={p + i} className="flex items-center gap-1">
-          <span className="inline-flex h-8 items-center rounded-lg border border-line bg-tint/[0.06] px-3 text-[13.5px] whitespace-nowrap">
+          <span className="inline-flex h-7 items-center rounded-lg border border-line bg-tint/[0.06] px-2.5 text-[13px] whitespace-nowrap">
             {p}
           </span>
           {i < parts.length - 1 && <ChevronRight className="size-3.5 text-muted-foreground" />}

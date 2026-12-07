@@ -86,4 +86,112 @@ OLD_CAP = '\nSTACK_CAP = 100\n'
 if mtext.count(OLD_CAP) != 1:
     raise SystemExit('patch-engine: expected one STACK_CAP = 100 in money.py')
 money.write_text(mtext.replace(OLD_CAP, '\nSTACK_CAP = 10 ** 9   # Sidesave: no cap (was 100), see scripts/patch-engine.py\n'), encoding='utf-8')
+
+# 3. Reach GarlicSaves on networks where Windows' curl fails before anything is sent.
+#    Players reported never getting the sign-in code, and saves that never reached GarlicSaves. The usual causes on
+#    Windows: Schannel can't reach the certificate's revocation server (antivirus web shields, some ISPs and routers):
+#    curl exit 35 CRYPT_E_NO_REVOCATION_CHECK / REVOCATION_OFFLINE; a broken IPv6 route that curl tries first (exit 7 or
+#    a connect timeout); or a DNS server that won't resolve garlicsaves.com (exit 6). When a request fails in one of
+#    those ways, which all happen before the request reaches GarlicSaves (so a save job is never sent twice), it is
+#    tried again with each fallback in turn: revocation check best-effort (the certificate itself is still fully
+#    verified), then IPv4 only, then DNS over HTTPS (Cloudflare 1.1.1.1). The first that works is kept for the rest of
+#    the run and written to the log. A curl too old for an option (exit 2) just skips that one.
+gar = eng / 'garlic.py'
+gtext = gar.read_text(encoding='utf-8')
+
+
+def gedit(old, new):
+    global gtext
+    n = gtext.count(old)
+    if n != 1:
+        raise SystemExit('patch-engine: expected one match in garlic.py, found %d, for:\n%s' % (n, old))
+    gtext = gtext.replace(old, new)
+
+
+gedit("""        cmd += args
+        try:
+            r = subprocess.run(cmd, input=''.join(c + '\\n' for c in conf).encode('utf-8'), capture_output=True,
+                               timeout=timeout + 5, creationflags=NOWIN)
+        except subprocess.TimeoutExpired:
+            raise NetworkError('network: no answer in %g s' % timeout) from None
+        if r.returncode != 0:""",
+      """        stdin = ''.join(c + '\\n' for c in conf).encode('utf-8')
+        try:
+            r = self._run_fallback(cmd, args, stdin, timeout + 5)
+        except subprocess.TimeoutExpired:
+            raise NetworkError('network: no answer in %g s' % timeout) from None
+        if r.returncode != 0:""")
+
+gedit("""    def reachable(self):
+        try:
+            cmd = [self.curl, '-sS', '-m', '10', '-o', os.devnull, '-w', '%{http_code}']
+            if self.proxy:
+                cmd += ['-x', self.proxy]
+            r = subprocess.run(cmd + [self.server + '/'], capture_output=True, timeout=15, creationflags=NOWIN)
+            return r.stdout.strip() == b'200'
+        except Exception:
+            return False""",
+      """    # Sidesave: fallbacks for a request that failed before reaching GarlicSaves (scripts/patch-engine.py, edit 3).
+    NET_FALLBACKS = (
+        ('revocation check best-effort', ['--ssl-revoke-best-effort']),
+        ('IPv4 only', ['--ssl-revoke-best-effort', '-4']),
+        ('DNS over HTTPS (1.1.1.1)', ['--ssl-revoke-best-effort', '-4', '--doh-url', 'https://1.1.1.1/dns-query']),
+    )
+    net_extra = ()           # the fallback in use for the rest of the run, once one has worked
+    net_mode = 'direct'
+
+    @staticmethod
+    def _before_send(r):
+        \"\"\"Whether curl failed before the request reached the server: DNS (6), connect (7), TLS handshake (35), or a
+        timeout while connecting (28 with curl's connect wording; a timeout mid-transfer could mean a job was sent).\"\"\"
+        if r.returncode in (6, 7, 35):
+            return True
+        if r.returncode == 28:
+            err = r.stderr.decode('utf-8', 'replace')
+            return 'Connection timed out' in err or 'Resolving timed out' in err or 'Failed to connect' in err
+        return False
+
+    def _run_fallback(self, cmd, args, stdin, timeout):
+        \"\"\"Run curl (cmd + the fallback in use + args); when it fails before anything was sent, try the next
+        fallbacks in turn and keep the first that works.\"\"\"
+        r = subprocess.run(cmd + list(self.net_extra) + list(args), input=stdin, capture_output=True,
+                           timeout=timeout, creationflags=NOWIN)
+        if r.returncode == 0 or not self._before_send(r):
+            return r
+        first = r
+        # every other way, direct included (the network may have changed since a fallback was picked)
+        ways = [('direct', [])] + [(n, list(e)) for n, e in self.NET_FALLBACKS]
+        for name, extra in ways:
+            if extra == list(self.net_extra):
+                continue
+            t = subprocess.run(cmd + extra + list(args), input=stdin, capture_output=True, timeout=timeout,
+                               creationflags=NOWIN)
+            if t.returncode == 2:           # this curl doesn't know the option
+                continue
+            if t.returncode == 0 or not self._before_send(t):
+                if t.returncode == 0:
+                    Garlic.net_extra, Garlic.net_mode = tuple(extra), name
+                    print('network: GarlicSaves answered with the fallback: %s (direct failed: curl %d %s)'
+                          % (name, first.returncode, first.stderr.decode('utf-8', 'replace').strip()[:160]), flush=True)
+                return t
+        return first
+
+    def reachable(self):
+        try:
+            cmd = [self.curl, '-sS', '-m', '10', '-o', os.devnull, '-w', '%{http_code}']
+            if self.proxy:
+                cmd += ['-x', self.proxy]
+            r = self._run_fallback(cmd, [self.server + '/'], b'', 15)
+            return r.stdout.strip() == b'200'
+        except Exception:
+            return False""")
+gar.write_text(gtext, encoding='utf-8')
+
+# 4. /api/network also says which fallback is in use, for the app's connection check and the support report.
+edit_app = app.read_text(encoding='utf-8')
+OLD_NET = "                    STATE['network'] = {'ok': ok, 'proxy': bool(G.proxy)}"
+if edit_app.count(OLD_NET) != 1:
+    raise SystemExit('patch-engine: expected one /api/network state line in app.py')
+app.write_text(edit_app.replace(OLD_NET, "                    STATE['network'] = {'ok': ok, 'proxy': bool(G.proxy), 'mode': garlic.Garlic.net_mode}"),
+               encoding='utf-8')
 print('patch-engine: engine copied and patched at', eng)

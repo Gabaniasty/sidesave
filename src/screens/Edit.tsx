@@ -67,7 +67,7 @@ export function Edit({ slot, draft, setDraft, safe, tab, setTab, onBack, onNext 
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-6 py-6 sm:px-8"
+              className="mx-auto flex w-full max-w-[1440px] flex-col gap-[clamp(14px,2.4vh,20px)] px-6 pt-[clamp(14px,2.6vh,24px)] pb-[clamp(12px,2vh,24px)] sm:px-8"
             >
               {!safe && (
                 <p className="flex items-start gap-2.5 rounded-xl bg-warn-soft px-4 py-3 text-[13.5px] leading-relaxed text-warn">
@@ -137,8 +137,8 @@ export function ExperimentalSwitch({ on, onChange }: { on: boolean; onChange: (v
     >
       <FlaskConical className={cn('size-4', on ? 'text-warn' : 'text-muted-foreground')} />
       <span className="flex flex-col leading-tight">
-        <span className="text-[13px] font-medium">Experimental features</span>
-        <span className="text-[11.5px] text-muted-foreground">{on ? 'On: untested edits are shown' : 'Off: only PS5-tested edits'}</span>
+        <span className="text-[13px] font-medium whitespace-nowrap">Experimental<span className="hidden 2xl:inline"> features</span></span>
+        <span className="hidden text-[11.5px] text-muted-foreground 2xl:inline">{on ? 'On: untested edits are shown' : 'Off: only PS5-tested edits'}</span>
       </span>
       <Switch id="experimental" checked={on} onChange={onChange} />
     </label>

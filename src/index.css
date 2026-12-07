@@ -1,145 +1,154 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/instrument-sans/wdth.css";
 @import "@fontsource-variable/geist-mono";
-@import "@fontsource-variable/outfit";
-@import "@fontsource-variable/unbounded";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* GTA 6 Unlocks: a flat, quiet tool window. Graphite panels in dark (paper-white ones in light), one violet accent for
-   what you act on and what's selected, and green / amber / red only ever for done / careful / failed. `tint` is the
-   theme's ink for soft overlays (hover, wells, hairlines): white on dark, near-black on light. Light is :root, dark is
-   .dark. `chrome` is the window's outer ground (sidebar, top bar) and must match the native window buttons'
-   colour in electron/main.cjs. */
+/* Leonida — GTA 6 Unlocks' own design system (v0.3.0). Colours from the game's sunset and night: ink-violet grounds,
+   one Vice-pink accent for what you act on, sun-peach for highlights, and mint / amber / red only ever for fine /
+   needs you / stopped (always with words, never colour alone). Archivo, expanded, for headings and numbers; Instrument
+   Sans for everything you read. Light ("day") is :root, dark ("night") is .dark. `tint` is the theme's ink for soft
+   overlays (hover, wells, hairlines). `chrome` is the window's outer ground and must match electron/main.cjs. */
 :root {
   color-scheme: light;
 
-  /* shadcn/ui tokens */
-  --background: #eceef4;
-  --foreground: #15161c;
+  --background: #fff4ec;
+  --foreground: #1a0f2e;
   --card: #ffffff;
-  --card-foreground: #15161c;
+  --card-foreground: #1a0f2e;
   --popover: #ffffff;
-  --popover-foreground: #15161c;
-  --primary: #6a4cff;
+  --popover-foreground: #1a0f2e;
+  --primary: #d42a62;
   --primary-foreground: #ffffff;
-  --secondary: #f3f4f8;
-  --secondary-foreground: #15161c;
-  --muted: #f3f4f8;
-  --muted-foreground: #6a6c7a;
-  --accent: #f0f1f6;
-  --accent-foreground: #15161c;
-  --destructive: #d64545;
-  --border: rgb(20 22 40 / 0.09);
-  --input: rgb(20 22 40 / 0.14);
-  --ring: #6a4cff;
-  --radius: 0.75rem;
+  --secondary: #ffe8da;
+  --secondary-foreground: #1a0f2e;
+  --muted: #ffe8da;
+  --muted-foreground: #5e5475;
+  --accent: #ffe1cf;
+  --accent-foreground: #1a0f2e;
+  --destructive: #d33a4e;
+  --border: rgb(26 15 46 / 0.1);
+  --input: rgb(26 15 46 / 0.16);
+  --ring: #d42a62;
+  --radius: 1rem;
 
-  /* app tokens */
-  --tint: #14162a;
+  --tint: #1a0f2e;
   --bg: var(--background);
-  --chrome: #eceef4;
+  --chrome: #fff4ec;
   --panel: #ffffff;
-  --surface: #f5f6fa;
-  --subtle: rgb(20 22 40 / 0.04);
-  --line: rgb(20 22 40 / 0.08);
-  --line-strong: rgb(20 22 40 / 0.15);
+  --panel-glass: rgb(255 250 246 / 0.86);
+  --surface: #fff0e6;
+  --raised: #ffe8da;
+  --subtle: rgb(26 15 46 / 0.04);
+  --line: rgb(26 15 46 / 0.09);
+  --line-strong: rgb(26 15 46 / 0.17);
   --ink: var(--foreground);
   --on-primary: var(--primary-foreground);
-  --select: #5a3cf0;
-  --select-soft: rgb(106 76 255 / 0.1);
-  --ok: #14a06a;
-  --ok-soft: rgb(20 160 106 / 0.1);
-  --warn: #b0730f;
-  --warn-soft: rgb(214 150 30 / 0.13);
-  --bad: #d23f3f;
-  --bad-soft: rgb(210 63 63 / 0.09);
-  --glow: rgb(106 76 255 / 0.4);
-  --frost: rgb(245 246 250 / 0.8);
-  --art-opacity: 0.4;
-  --art-glow: rgb(122 92 255 / 0.16);
-  --art-glow-2: rgb(122 92 255 / 0.1);
-  --chrome-glow: rgb(106 76 255 / 0.13);
-  --glass-shadow: 0 1px 2px rgb(20 22 40 / 0.04);
-  --panel-shadow: 0 1px 3px rgb(20 22 40 / 0.06), 0 12px 40px -20px rgb(20 22 40 / 0.18);
+  --select: #c21f56;
+  --select-soft: rgb(212 42 98 / 0.1);
+  --sun: #e2763f;
+  --sun-soft: rgb(226 118 63 / 0.13);
+  --ok: #18a66e;
+  --ok-soft: rgb(24 166 110 / 0.11);
+  --warn: #b7741a;
+  --warn-soft: rgb(230 160 40 / 0.16);
+  --bad: #d33a4e;
+  --bad-soft: rgb(211 58 78 / 0.1);
+  --glow: rgb(212 42 98 / 0.35);
+  --frost: rgb(255 250 246 / 0.82);
+  --art-opacity: 0.5;
+  --art-glow: rgb(255 140 110 / 0.2);
+  --art-glow-2: rgb(212 42 98 / 0.1);
+  --chrome-glow: rgb(255 150 110 / 0.22);
+  --glass-shadow: 0 1px 2px rgb(26 15 46 / 0.05);
+  --panel-shadow: 0 1px 3px rgb(26 15 46 / 0.06), 0 18px 50px -24px rgb(120 40 60 / 0.25);
 
-  /* Reference structure (hero stays violet): glossy loader gradient, 3D card lift, and red/gold accent pops. */
-  --loader-a: #7c3aed;
-  --loader-b: #d946a6;
-  --loader-glow: rgb(124 58 237 / 0.35);
-  --accent-red: #e0362a;
-  --accent-red-soft: rgb(224 54 42 / 0.12);
-  --accent-gold: #c98a12;
-  --accent-gold-soft: rgb(201 138 18 / 0.14);
-  --lift-1: 0 1px 3px rgb(20 22 40 / 0.08), 0 10px 26px -16px rgb(20 22 40 / 0.22);
-  --lift-2: 0 4px 12px rgb(20 22 40 / 0.1), 0 22px 48px -22px rgb(20 22 40 / 0.3);
+  --loader-a: #d42a62;
+  --loader-b: #e2763f;
+  --loader-glow: rgb(212 42 98 / 0.3);
+  --accent-red: #d33a4e;
+  --accent-red-soft: rgb(211 58 78 / 0.1);
+  --accent-gold: #b7741a;
+  --accent-gold-soft: rgb(230 160 40 / 0.14);
+  --lift-1: 0 1px 3px rgb(26 15 46 / 0.07), 0 12px 28px -18px rgb(120 40 60 / 0.28);
+  --lift-2: 0 4px 12px rgb(26 15 46 / 0.08), 0 26px 52px -24px rgb(120 40 60 / 0.36);
+  --stamp: #1a0f2e;
+  --stamp-ink: #d42a62;
+  --stamp-paper: #fffaf5;
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: #121216;
-  --foreground: #ececf2;
-  --card: #1a1a20;
-  --card-foreground: #ececf2;
-  --popover: #1f1f26;
-  --popover-foreground: #ececf2;
-  --primary: #7b5cff;
-  --primary-foreground: #ffffff;
-  --secondary: #23232b;
-  --secondary-foreground: #ececf2;
-  --muted: #202027;
-  --muted-foreground: #8b8b99;
-  --accent: #25252d;
-  --accent-foreground: #ececf2;
-  --destructive: #f06a6a;
-  --border: rgb(255 255 255 / 0.07);
-  --input: rgb(255 255 255 / 0.1);
-  --ring: #7b5cff;
+  --background: #120d26;
+  --foreground: #fff3ea;
+  --card: #1b1538;
+  --card-foreground: #fff3ea;
+  --popover: #221a44;
+  --popover-foreground: #fff3ea;
+  --primary: #ff6b9a;
+  --primary-foreground: #1a0f2e;
+  --secondary: #251d4a;
+  --secondary-foreground: #fff3ea;
+  --muted: #221a44;
+  --muted-foreground: #b9aed6;
+  --accent: #2a2152;
+  --accent-foreground: #fff3ea;
+  --destructive: #ff5a6e;
+  --border: rgb(255 243 234 / 0.08);
+  --input: rgb(255 243 234 / 0.14);
+  --ring: #ff6b9a;
 
-  --tint: #ffffff;
-  --chrome: #121216;
-  --panel: #19191f;
-  --surface: #202027;
-  --subtle: rgb(255 255 255 / 0.04);
-  --line: rgb(255 255 255 / 0.065);
-  --line-strong: rgb(255 255 255 / 0.12);
-  --select: #a690ff;
-  --select-soft: rgb(123 92 255 / 0.16);
-  --ok: #3ecf8e;
-  --ok-soft: rgb(62 207 142 / 0.12);
-  --warn: #f2b84b;
-  --warn-soft: rgb(242 184 75 / 0.12);
-  --bad: #f06a6a;
-  --bad-soft: rgb(240 106 106 / 0.12);
-  --glow: rgb(123 92 255 / 0.55);
-  --frost: rgb(34 34 43 / 0.62);
-  --art-opacity: 0.58;
-  --art-glow: rgb(123 92 255 / 0.22);
-  --art-glow-2: rgb(123 92 255 / 0.14);
-  --chrome-glow: rgb(123 92 255 / 0.2);
+  --tint: #fff3ea;
+  --chrome: #120d26;
+  --panel: #1b1538;
+  --panel-glass: rgb(24 18 50 / 0.84);
+  --surface: #221a44;
+  --raised: #251d4a;
+  --subtle: rgb(255 243 234 / 0.04);
+  --line: rgb(255 243 234 / 0.08);
+  --line-strong: rgb(255 243 234 / 0.16);
+  --select: #ff8fb3;
+  --select-soft: rgb(255 107 154 / 0.15);
+  --sun: #ffb088;
+  --sun-soft: rgb(255 176 136 / 0.14);
+  --ok: #5ee6b0;
+  --ok-soft: rgb(94 230 176 / 0.12);
+  --warn: #ffc15e;
+  --warn-soft: rgb(255 193 94 / 0.14);
+  --bad: #ff5a6e;
+  --bad-soft: rgb(255 90 110 / 0.14);
+  --glow: rgb(255 107 154 / 0.45);
+  --frost: rgb(34 26 68 / 0.66);
+  --art-opacity: 0.62;
+  --art-glow: rgb(255 107 154 / 0.2);
+  --art-glow-2: rgb(255 176 136 / 0.12);
+  --chrome-glow: rgb(255 107 154 / 0.16);
   --glass-shadow: none;
-  --panel-shadow: 0 0 0 1px rgb(255 255 255 / 0.03);
+  --panel-shadow: 0 0 0 1px rgb(255 243 234 / 0.04), 0 40px 120px -30px rgb(6 3 16 / 0.9);
 
-  /* Dark: deeper, near-black ground and real card depth, like the reference loader. */
-  --loader-a: #8b5cff;
-  --loader-b: #e65cc4;
-  --loader-glow: rgb(139 92 255 / 0.5);
-  --accent-red: #ff5a4d;
-  --accent-red-soft: rgb(255 90 77 / 0.14);
-  --accent-gold: #f2c04b;
-  --accent-gold-soft: rgb(242 192 75 / 0.14);
-  --lift-1: 0 2px 6px rgb(0 0 0 / 0.4), 0 10px 28px -14px rgb(0 0 0 / 0.55);
-  --lift-2: 0 8px 22px rgb(0 0 0 / 0.5), 0 28px 60px -22px rgb(0 0 0 / 0.68);
+  --loader-a: #ff6b9a;
+  --loader-b: #ffb088;
+  --loader-glow: rgb(255 107 154 / 0.45);
+  --accent-red: #ff5a6e;
+  --accent-red-soft: rgb(255 90 110 / 0.14);
+  --accent-gold: #ffc15e;
+  --accent-gold-soft: rgb(255 193 94 / 0.14);
+  --lift-1: 0 2px 6px rgb(6 3 16 / 0.4), 0 12px 30px -14px rgb(6 3 16 / 0.6);
+  --lift-2: 0 8px 22px rgb(6 3 16 / 0.5), 0 30px 64px -22px rgb(6 3 16 / 0.72);
+  --stamp: #fff3ea;
+  --stamp-ink: #e0336b;
+  --stamp-paper: #fff3ea;
 }
 
 @theme inline {
-  --font-sans: "Outfit Variable", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", monospace;
-  --font-heading: "Outfit Variable", ui-sans-serif, sans-serif;
-  --font-display: "Unbounded Variable", "Outfit Variable", ui-sans-serif, sans-serif;
+  --font-sans: "Instrument Sans Variable", "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Mono", monospace;
+  --font-heading: "Archivo Variable", "Segoe UI Variable Display", ui-sans-serif, sans-serif;
+  --font-display: "Archivo Variable", "Segoe UI Black", ui-sans-serif, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -184,6 +193,9 @@
   --color-accent-red-soft: var(--accent-red-soft);
   --color-accent-gold: var(--accent-gold);
   --color-accent-gold-soft: var(--accent-gold-soft);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
+  --color-raised: var(--raised);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -205,14 +217,19 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
     font-size: 15px;
-    letter-spacing: 0.005em;
-    font-feature-settings: "ss01", "cv11";
+    letter-spacing: 0;
   }
   h1,
   h2,
   h3 {
     font-family: var(--font-heading);
+    font-stretch: 118%;
+    font-weight: 750;
+    letter-spacing: -0.02em;
     text-wrap: balance;
+  }
+  .font-display {
+    font-stretch: 125%;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -237,6 +254,18 @@
   app-region: drag;
 }
 .no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+/* The window is frameless: a bar you can drag it by is a "drag region", and Windows swallows clicks there. Everything
+   you can click, type in or that pops up is always outside it, wherever it sits, so no button can ever go dead. */
+.drag :is(button, a, input, select, textarea, label, summary, [role="button"], [role="switch"], [role="checkbox"], [role="tab"], [tabindex]),
+dialog,
+dialog *,
+[role="dialog"],
+[role="dialog"] *,
+[data-sonner-toaster],
+[data-radix-popper-content-wrapper] {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
@@ -368,34 +397,92 @@
   }
 }
 
-/* The signature custom loader: a glossy violet→magenta ring that spins, with a soft glow. Scales with its box. */
+/* Leonida's loader: a sun setting behind the horizon. A pink arc and a peach arc chase each other round a ring; at
+   inline sizes it reads as a two-tone spinner, at large sizes (Boot) the arcs leave soft trails. Scales with its box. */
 @keyframes sg-spin {
   to {
     transform: rotate(360deg);
   }
 }
+@keyframes sg-spin-back {
+  to {
+    transform: rotate(-360deg);
+  }
+}
 .sg-loader {
+  position: relative;
   display: inline-block;
   aspect-ratio: 1;
   border-radius: 9999px;
-  background: conic-gradient(from 90deg, transparent 0deg, var(--loader-a) 150deg, var(--loader-b) 320deg, transparent 360deg);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11%), #000 calc(100% - 10%));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 11%), #000 calc(100% - 10%));
-  animation: sg-spin 0.85s cubic-bezier(0.5, 0.12, 0.5, 0.88) infinite;
-  filter: drop-shadow(0 0 9px var(--loader-glow));
 }
-/* A soft dot pulsing at the centre of the ring, for the launch loader. */
+.sg-loader::before,
+.sg-loader::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 14%), #000 calc(100% - 13%));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 14%), #000 calc(100% - 13%));
+}
+.sg-loader::before {
+  background: conic-gradient(from 0deg, transparent 0deg, var(--loader-a) 110deg, transparent 112deg);
+  animation: sg-spin 0.9s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+  filter: drop-shadow(0 0 6px var(--loader-glow));
+}
+.sg-loader::after {
+  inset: 22%;
+  background: conic-gradient(from 180deg, transparent 0deg, var(--loader-b) 90deg, transparent 92deg);
+  animation: sg-spin-back 1.3s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+}
 .sg-loader-core {
-  background: radial-gradient(circle, var(--loader-b), var(--loader-a) 70%);
+  background: radial-gradient(circle, var(--loader-b), var(--loader-a) 72%);
   border-radius: 9999px;
   filter: drop-shadow(0 0 8px var(--loader-glow));
   animation: soft-pulse 1.4s ease-in-out infinite;
 }
 
-/* Thin scrollbars inside the panels */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--tint) 16%, transparent) transparent;
+/* The route: progress drawn like the in-game GPS. A dashed line that flows towards where you're going. */
+@keyframes route-flow {
+  to {
+    background-position: 24px 0;
+  }
+}
+.route-flow {
+  background-image: repeating-linear-gradient(90deg, currentColor 0 12px, transparent 12px 24px);
+  animation: route-flow 0.9s linear infinite;
+}
+
+/* The postcard stamp ("Greetings from Leonida"). */
+.stamp {
+  background: var(--stamp-paper);
+  color: #1a0f2e;
+  border-radius: 6px;
+  box-shadow: 0 18px 40px rgb(10 6 24 / 0.35);
+}
+
+/* Display type: Archivo at its widest. */
+.display {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.eyebrow {
+  font-family: var(--font-heading);
+  font-stretch: 112%;
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Thin scrollbars inside the panels (in the base layer, so a utility like [scrollbar-width:none] still wins) */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--tint) 16%, transparent) transparent;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -406,8 +493,10 @@
   .boot-sweep,
   .skel,
   .bar-flow,
-  .sg-loader,
-  .sg-loader-core {
+  .sg-loader::before,
+  .sg-loader::after,
+  .sg-loader-core,
+  .route-flow {
     animation: none;
   }
 }

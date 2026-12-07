@@ -107,7 +107,8 @@ function Row({
         <span className="text-[13px] leading-relaxed text-muted-foreground">{NOTE(item)}</span>
       </div>
       <div className="flex flex-col gap-2">
-        <div className={cn('flex h-11 items-center rounded-[10px] border bg-surface px-3 focus-within:border-select', over ? 'border-warn' : 'border-line')}>
+        <div className="flex gap-2">
+        <div className={cn('flex h-11 min-w-0 flex-1 items-center rounded-[10px] border bg-surface px-3 focus-within:border-select', over ? 'border-warn' : 'border-line')}>
           <span className="text-muted-foreground">$</span>
           <input
             id={`m-${item.inv}-${item.idx}`}
@@ -124,6 +125,17 @@ function Row({
           {edit != null && (
             <button type="button" aria-label="Clear" onClick={() => set(undefined)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-subtle hover:text-ink">
               <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+          {item.max != null && (
+            <button
+              type="button"
+              onClick={() => set(item.max)}
+              title={`Set to the most it can hold: ${money(item.max)}`}
+              className="h-11 shrink-0 rounded-[10px] border border-line px-3 text-[12.5px] whitespace-nowrap text-muted-foreground transition-colors hover:border-line-strong hover:text-ink"
+            >
+              Max
             </button>
           )}
         </div>
@@ -150,16 +162,8 @@ function Row({
               : 'Past about $10.5M is untested: a $273M bank once made the game nearly freeze whenever it paid. If buying lags, set it lower.'}
           </span>
         )}
+        {stacksMax != null && (
         <span className="flex flex-wrap gap-2">
-          {item.max != null && (
-            <button
-              type="button"
-              onClick={() => set(item.max)}
-              className="h-8 rounded-lg border border-line px-3 text-[12px] text-muted-foreground transition-colors hover:border-line-strong hover:text-ink"
-            >
-              Max · {money(item.max)}
-            </button>
-          )}
           {stacksMax != null && (
             <button
               type="button"
@@ -170,6 +174,7 @@ function Row({
             </button>
           )}
         </span>
+        )}
       </div>
     </div>
   );

@@ -35,6 +35,7 @@ const S: SgState = {
 };
 
 let jobId = 0;
+let cryptoFile = '';
 function runJob(kind: string, steps: [string, number, boolean?][], onDone?: () => void) {
   const job: Job = { id: ++jobId, kind, status: 'running', stage: steps[0][0], progress: null };
   S.job = job;
@@ -43,6 +44,25 @@ function runJob(kind: string, steps: [string, number, boolean?][], onDone?: () =
       if (S.job !== job) return;
       job.stage = stage;
       job.needPower = stage === 'need_power';
+      if (stage === 'encrypting') {
+        // GarlicSaves' queue, as the engine reports it in job.crypto (v0.3.0 shows this instead of a fixed 38%).
+        const crypto: Record<string, unknown> = {};
+        (job as { crypto?: unknown }).crypto = crypto;
+        const f = cryptoFile || 'sdimg_SAVEDATASARC0001';
+        const t0 = Date.now();
+        const el = () => Math.round((Date.now() - t0) / 1000);
+        crypto[f] = { op: 'encrypt', service: 'garlic', status: 'sending', elapsed: 0 };
+        await wait(1500);
+        for (const pos of [3, 2, 1]) {
+          if (S.job !== job) return;
+          crypto[f] = { op: 'encrypt', service: 'garlic', status: 'queued', position: pos, eta: pos * 40, elapsed: el() };
+          await wait(ms / 3);
+        }
+        crypto[f] = { op: 'encrypt', service: 'garlic', status: 'running', elapsed: el() };
+        await wait(1800);
+        (job as { crypto?: unknown }).crypto = {};
+        continue;
+      }
       if (counted) {
         for (let i = 1; i <= 5; i++) {
           job.progress = { files: i, total: 5 };
@@ -108,7 +128,8 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return clone(S);
     case '/api/patch': {
       const slot = S.slots.find((s) => s.file === body.slot);
-      runJob('patch', [['patching', 1200], ['encrypting', 1500], ['importing', 600], ['ready_to_upload', 200]], () => {
+      cryptoFile = body?.slot ?? '';
+      runJob('patch', [['patching', 1200], ['encrypting', 6000], ['importing', 600], ['ready_to_upload', 200]], () => {
         if (slot) {
           slot.modified = true;
           slot.changes = summarise(body);

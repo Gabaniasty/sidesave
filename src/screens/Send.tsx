@@ -1,5 +1,5 @@
-import { Check, Gamepad2, Lock, Upload, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, Gamepad2, Lock, Upload, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CeTransferHelp } from '../components/CeTransferHelp';
 import { Ipv6Help } from '../components/Ipv6Help';
 import { JobLine, STAGES } from '../components/job';
@@ -10,6 +10,7 @@ import { lines, toPatch, type Draft } from '../lib/draft';
 import { fixFor } from '../lib/fixes';
 import { useEngine } from '../lib/engine';
 import { errorText, slotTitle, type Slot } from '../lib/sg';
+import { shellLog } from '../lib/shell';
 
 /** What to do on the PS5 before pressing Send. */
 const BEFORE = [
@@ -26,6 +27,9 @@ const BEFORE = [
     path: ['Settings', 'Saved Data and Game/App Settings', 'Saved Data (PS5)', 'Console Storage', 'Delete', 'Grand Theft Auto VI'],
   },
 ] as const;
+
+/** Failures on GarlicSaves' side, worth trying again by themselves. */
+const RETRYABLE = new Set(['garlic_unavailable', 'garlic_unreachable', 'garlic_rate_limited', 'key_rate_limited', 'key_timeout', 'request_failed', 'engine_offline']);
 
 export function Send({
   mode,
@@ -49,17 +53,51 @@ export function Send({
   const [sending, setSending] = useState(false);
   const started = useRef(false);
 
+  const runPatch = useCallback(async () => {
+    if (!state) return;
+    setError(mode === 'edits' ? await act('/api/patch', toPatch(draft, slot, state.selectionId)) : await act('/api/restore', { slot: slot.file, selectionId: state.selectionId }));
+  }, [state, act, draft, slot, mode]);
   // Save the changes into the spare (or put the originals back) as soon as this screen opens.
   useEffect(() => {
     if (started.current || !state) return;
     started.current = true;
-    void (async () => {
-      setError(mode === 'edits' ? await act('/api/patch', toPatch(draft, slot, state.selectionId)) : await act('/api/restore', { slot: slot.file, selectionId: state.selectionId }));
-    })();
-  }, [state, act, draft, slot, mode]);
+    void runPatch();
+  }, [state, runPatch]);
 
   const job = state?.job;
   const patchJob = job?.kind === 'patch' || job?.kind === 'restore' ? job : null;
+
+  // Self-recovery: when GarlicSaves was down, busy or limiting (not a problem with the save or the picks), try again by
+  // itself, twice, after 20 s then 60 s. The countdown shows, with "Try now". Nothing is written until a try works.
+  const autoFor = useRef<number | null>(null);
+  const tries = useRef(0);
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!patchJob || patchJob.status !== 'error' || patchJob.id === autoFor.current) return;
+    autoFor.current = patchJob.id;
+    const code = patchJob.error?.code ?? '';
+    if (RETRYABLE.has(code) && tries.current < 2) {
+      const wait = tries.current === 0 ? 20 : 60;
+      tries.current += 1;
+      shellLog('watchdog', `saving the edit failed (${code}); trying again in ${wait} s`, { try: tries.current });
+      setRetryAt(Date.now() + wait * 1000);
+    }
+  }, [patchJob]);
+  useEffect(() => {
+    if (!retryAt) return;
+    const t = setInterval(() => {
+      if (Date.now() >= retryAt) {
+        setRetryAt(null);
+        void runPatch();
+      } else tick((n) => n + 1);
+    }, 500);
+    return () => clearInterval(t);
+  }, [retryAt, runPatch]);
+  const retryNow = () => {
+    setRetryAt(null);
+    void runPatch();
+  };
   const uploadJob = job?.kind === 'upload' ? job : null;
   const saved = !!state?.readyToUpload && !(patchJob?.status === 'running');
   const sent = uploadJob?.status === 'done';
@@ -106,10 +144,55 @@ export function Send({
     }
   };
 
+  const nowOnPs5 = (
+    <Panel className="flex flex-col gap-[clamp(10px,1.8vh,16px)] border-select p-[clamp(16px,2.4vh,24px)]">
+      <span className="flex items-center gap-3 text-[16px] font-medium">
+        <Gamepad2 className="size-5 text-select" />
+        Now on your PS5
+      </span>
+      {choosing && (
+        <div className="flex flex-col gap-2 rounded-xl bg-select-soft px-4 py-3 text-[14.5px] leading-relaxed">
+          <strong className="font-medium">Your PS5 is connected and asks what to transfer. Do this now:</strong>
+          <span>
+            Tick <strong className="font-medium">User data</strong> only. Do <strong className="font-medium">not</strong> tick Console settings. Press{' '}
+            <strong className="font-medium">Start transfer</strong>, then <strong className="font-medium">Yes</strong>. Then leave the PS5 alone and wait: this app does
+            the rest.
+          </span>
+        </div>
+      )}
+      <Numbered
+        items={[
+          <div className="flex flex-col gap-1.5">
+            <span>Open</span>
+            <PathChips parts={['Settings', 'System', 'System Software', 'Data Transfer']} />
+          </div>,
+          <>
+            Pick <strong className="font-medium">Save Garage</strong> from the list (that's this app).
+          </>,
+          <div className="flex flex-col gap-1.5">
+            <span>
+              On <strong className="font-medium">Select what to transfer</strong>, tick <strong className="font-medium">User data</strong> only:
+            </span>
+            <PathChips parts={['User data ✓', 'Console settings ✗']} />
+          </div>,
+          <div className="flex flex-col gap-1.5">
+            <span>
+              Press <strong className="font-medium">Start transfer</strong>, then <strong className="font-medium">Yes</strong> when the PS5 asks to confirm.
+            </span>
+          </div>,
+          <>
+            Now wait. The PS5 counts to 100% and restarts by itself; that's normal. Leave it and keep this window open.
+          </>,
+        ].slice(choosing ? 2 : 0)}
+        start={choosing ? 3 : 1}
+      />
+    </Panel>
+  );
+
   return (
     <Step
       title={mode === 'edits' ? 'Send it back to your PS5' : 'Put your original saves back'}
-      lead="Two things on your PS5 first, then press Send. The app tells you what to pick on the PS5 after that."
+      lead={uploadJob?.status === 'running' ? undefined : 'Two things on your PS5 first, then press Send. The app tells you what to pick on the PS5 after that.'}
       onBack={uploadJob?.status === 'running' ? undefined : onBack}
       footerNote={
         uploadJob?.status === 'running'
@@ -128,53 +211,7 @@ export function Send({
       }
       aside={
         <div className="flex flex-col gap-4">
-          {waitingForPs5 && (
-            <Panel className="flex flex-col gap-4 border-select p-6">
-              <span className="flex items-center gap-3 text-[16px] font-medium">
-                <Gamepad2 className="size-5 text-select" />
-                Now on your PS5
-              </span>
-              {choosing && (
-                <div className="flex flex-col gap-2 rounded-xl bg-select-soft px-4 py-3 text-[14.5px] leading-relaxed">
-                  <strong className="font-medium">Your PS5 is connected and asks what to transfer. Do this now:</strong>
-                  <span>
-                    Tick <strong className="font-medium">User data</strong> only. Do <strong className="font-medium">not</strong> tick Console settings. Press{' '}
-                    <strong className="font-medium">Start transfer</strong>, then <strong className="font-medium">Yes</strong>. Then leave the PS5 alone and wait: this app does
-                    the rest.
-                  </span>
-                </div>
-              )}
-              <Numbered
-                items={[
-                  <div className="flex flex-col gap-2">
-                    <span>Open</span>
-                    <PathChips parts={['Settings', 'System', 'System Software', 'Data Transfer']} />
-                  </div>,
-                  <>
-                    Pick <strong className="font-medium">Save Garage</strong> from the list (that's this app).
-                  </>,
-                  <div className="flex flex-col gap-2">
-                    <span>
-                      On <strong className="font-medium">Select what to transfer</strong>: tick <strong className="font-medium">User data</strong> only. Do{' '}
-                      <strong className="font-medium">not</strong> select <strong className="font-medium">Console settings</strong>.
-                    </span>
-                    <PathChips parts={['User data ✓', 'Console settings ✗']} />
-                  </div>,
-                  <div className="flex flex-col gap-2">
-                    <span>
-                      Press <strong className="font-medium">Start transfer</strong>, then <strong className="font-medium">Yes</strong> when the PS5 asks to confirm.
-                    </span>
-                    <PathChips parts={['Start transfer', 'Yes']} />
-                  </div>,
-                  <>
-                    Now just wait. The PS5 shows Preparing, counts to 100% and restarts by itself. That's normal. Don't touch the PS5 and keep this window
-                    open: the app does the rest and tells you when your saves are back.
-                  </>,
-                ]}
-              />
-              <CeTransferHelp compact />
-            </Panel>
-          )}
+          {waitingForPs5 && <CeTransferHelp compact />}
           {uploadJob?.status === 'error' && <CeTransferHelp />}
           {emptyPayload && (
             <Panel className="border-warn/40 p-5">
@@ -198,9 +235,17 @@ export function Send({
               <span className="text-[14px] leading-relaxed"><strong className="font-medium text-ok">Your changes are saved and ready.</strong> Now do steps 1 and 2 on your PS5 (left), then press Send to PS5.</span>
             )}
             {error && <ErrorNote>{error}</ErrorNote>}
+            {patchJob?.status === 'error' && !sending && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button size="sm" onClick={retryNow}>
+                  Try again{retryAt ? ` now (auto in ${Math.max(0, Math.ceil((retryAt - Date.now()) / 1000))} s)` : ''}
+                </Button>
+                {retryAt && <span className="text-[12.5px] text-muted-foreground">GarlicSaves didn’t manage it this time. Trying again by itself ({tries.current} of 2).</span>}
+              </div>
+            )}
           </Panel>
 
-          {patchJob?.status === 'error' && mode === 'edits' && (() => {
+          {patchJob?.status === 'error' && mode === 'edits' && !RETRYABLE.has(patchJob.error?.code ?? '') && (() => {
             const fix = fixFor(patchJob.error?.code, draft);
             return (
               <Panel className="flex flex-col gap-3 border-warn/40 p-5">
@@ -249,62 +294,89 @@ export function Send({
 
           <Ipv6Help />
 
-          <Panel className="flex flex-col">
-            <div className="border-b border-line px-5 py-4 text-[14px] font-medium">
-              Going back to your PS5{state?.fileCount ? ` · ${state.fileCount} files` : ''}
-            </div>
-            <ul className="flex flex-col py-2">
-              {(state?.slots ?? []).map((s) => {
-                const edited = mode === 'edits' && s.file === slot.file;
-                return (
-                  <li key={s.file} className="flex h-11 items-center justify-between gap-4 px-5 text-[14px]">
-                    <span className="flex items-center gap-2.5">
-                      {edited ? <span className="size-2 rounded-full bg-select" /> : <Lock className="size-3.5 text-muted-foreground" />}
-                      {slotTitle(s)}
-                    </span>
-                    {edited ? <Tag tone="select">Edited</Tag> : <span className="text-[13px] text-muted-foreground">{mode === 'restore' ? 'Original' : 'Unchanged'}</span>}
-                  </li>
-                );
-              })}
-            </ul>
-          </Panel>
+          <FileList
+            files={(state?.slots ?? []).map((s) => ({ key: s.file, title: slotTitle(s), edited: mode === 'edits' && s.file === slot.file }))}
+            count={state?.fileCount}
+            restore={mode === 'restore'}
+          />
         </div>
       }
     >
-      <ol className="flex flex-col gap-3">
-        {BEFORE.map((s, i) => {
-          const done = !!ticks[s.id];
-          return (
-            <li key={s.id} className={cn('glass flex flex-col gap-3 rounded-2xl p-5 transition-colors', done && 'border-ok/40')}>
-              <div className="flex items-start gap-3">
+      {waitingForPs5 ? (
+        nowOnPs5
+      ) : (
+      <ol className="flex flex-col gap-[clamp(8px,1.4vh,12px)]">
+          {BEFORE.map((s, i) => {
+            const done = !!ticks[s.id];
+            return (
+              <li key={s.id} className={cn('glass flex items-start gap-3 rounded-2xl px-4 py-[clamp(10px,1.8vh,16px)] transition-colors', done && 'border-ok/40')}>
                 <span className={cn('tabular grid size-7 shrink-0 place-items-center rounded-full font-mono text-[13px]', done ? 'bg-ok text-background' : 'bg-tint/[0.08]')}>
                   {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <span className="text-[15.5px] font-medium">On your PS5: {s.title.charAt(0).toLowerCase() + s.title.slice(1)}</span>
-                  <p className="text-[14px] leading-relaxed text-muted-foreground">{s.body}</p>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="pt-0.5 text-[15.5px] font-medium">On your PS5: {s.title.charAt(0).toLowerCase() + s.title.slice(1)}</span>
+                    <Button
+                      variant={done ? 'ghost' : 'secondary'}
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => setTicks((t) => ({ ...t, [s.id]: !t[s.id] }))}
+                    >
+                      {done ? 'Done · undo' : (<><Check className="size-3.5" />I did this</>)}
+                    </Button>
+                  </div>
+                  <p className="text-[14px] leading-[1.5] text-muted-foreground">{s.body}</p>
                   <PathChips parts={[...s.path]} />
                 </div>
-              </div>
-              <Button
-                variant={done ? 'ghost' : 'secondary'}
-                size="sm"
-                className="self-end"
-                onClick={() => setTicks((t) => ({ ...t, [s.id]: !t[s.id] }))}
-              >
-                {done ? 'Done · undo' : (<><Check className="size-3.5" />I did this</>)}
-              </Button>
-            </li>
-          );
-        })}
-        <li className={cn('glass flex items-start gap-3 rounded-2xl p-5', !ready && 'opacity-60')}>
-          <span className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-tint/[0.08] font-mono text-[13px]">3</span>
-          <p className="pt-0.5 text-[15px] leading-relaxed">
-            Press <strong className="font-medium">Send to PS5</strong> (bottom right). Then on the PS5 open Data Transfer and pick{' '}
-            <strong className="font-medium">Save Garage</strong>. This screen shows you where.
-          </p>
-        </li>
-      </ol>
+              </li>
+            );
+          })}
+          <li className={cn('glass flex items-start gap-3 rounded-2xl px-4 py-[clamp(10px,1.8vh,16px)]', !ready && 'opacity-60')}>
+            <span className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-tint/[0.08] font-mono text-[13px]">3</span>
+            <p className="pt-0.5 text-[15px] leading-relaxed">
+              Press <strong className="font-medium">Send to PS5</strong> (bottom right). Then on the PS5 open Data Transfer and pick{' '}
+              <strong className="font-medium">Save Garage</strong>. This screen shows you where.
+            </p>
+          </li>
+        </ol>
+      )}
     </Step>
+  );
+}
+
+/** What goes back to the PS5: a one-line summary, the full list one click away (it can be long). */
+function FileList({ files, count, restore }: { files: { key: string; title: string; edited: boolean }[]; count?: number; restore: boolean }) {
+  const [open, setOpen] = useState(false);
+  const edited = files.filter((f) => f.edited);
+  return (
+    <Panel className="flex flex-col">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex items-center justify-between gap-3 rounded-[inherit] px-5 py-3.5 text-left text-[14px] transition-colors hover:bg-tint/[0.04]"
+      >
+        <span className="min-w-0">
+          <span className="font-medium">Going back to your PS5{count ? ` · ${count} files` : ''}</span>
+          <span className="block truncate text-[12.5px] text-muted-foreground">
+            {edited.length ? `${edited.map((f) => f.title).join(', ')} edited · every other save goes back as it was` : restore ? 'Your original saves' : 'Every save goes back as it was'}
+          </span>
+        </span>
+        <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <ul className="flex max-h-[min(260px,32vh)] flex-col overflow-y-auto border-t border-line py-1.5">
+          {files.map((f) => (
+            <li key={f.key} className="flex h-10 items-center justify-between gap-4 px-5 text-[14px]">
+              <span className="flex items-center gap-2.5">
+                {f.edited ? <span className="size-2 rounded-full bg-select" /> : <Lock className="size-3.5 text-muted-foreground" />}
+                {f.title}
+              </span>
+              {f.edited ? <Tag tone="select">Edited</Tag> : <span className="text-[13px] text-muted-foreground">{restore ? 'Original' : 'Unchanged'}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }

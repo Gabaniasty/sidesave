@@ -9,10 +9,15 @@
 !macroend
 
 ; Lets the PS5 reach the save engine during Data Transfer (it connects back on TCP 1004-1005 and UDP 1006).
-; One rule for the engine program on private and domain networks; removed again on uninstall.
+; One rule for the engine program on every network profile, but only from the local network (remoteip=localsubnet):
+; many home Wi-Fi connections are marked Public by Windows, where the old private/domain-only rule didn't apply and the
+; PS5 couldn't connect. Before adding it, every rule Windows has for the engine program is removed: a player who once
+; pressed Cancel on Windows' "allow access" prompt has block rules for it, and a block rule beats any allow rule.
+; Runs on every install and auto-update (the installer is elevated); removed again on uninstall.
 !macro customInstall
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Sidesave engine"'
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="Sidesave engine" dir=in action=allow program="$INSTDIR\resources\engine\SidesaveEngine.exe" enable=yes profile=private,domain'
+  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name=all program="$INSTDIR\resources\engine\SidesaveEngine.exe"'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="Sidesave engine" dir=in action=allow program="$INSTDIR\resources\engine\SidesaveEngine.exe" enable=yes profile=any remoteip=localsubnet'
 !macroend
 
 !macro customUnInstall

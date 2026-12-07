@@ -3,7 +3,7 @@
   "productName": "GTA 6 Unlocks",
   "description": "Edit your GTA VI story save on PS5 from a Windows PC, no jailbreak. One-click installer. Based on Save Garage by NotHGM.",
   "private": true,
-  "version": "0.2.14",
+  "version": "0.3.0",
   "license": "GPL-3.0-only",
   "repository": "github:Gabaniasty/sidesave",
   "author": "JTA2K",
@@ -18,9 +18,11 @@
     "installer": "npm run build && npm run engine && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource-variable/outfit": "^5.3.0",
     "@fontsource-variable/unbounded": "^5.3.0",
     "@radix-ui/react-checkbox": "^1.4.1",

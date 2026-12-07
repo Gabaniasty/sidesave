@@ -1,11 +1,11 @@
 /**
- * The seven steps of the flow and where each one stands, worked out from the engine's own state (GET /api/state)
+ * The eight steps of the flow and where each one stands, worked out from the engine's own state (GET /api/state)
  * and the save picked on this PC. Nothing here is assumed: a step is done only when the engine says so.
  */
-import { Download, Gamepad2, Link2, ListChecks, LogIn, Pencil, Upload, type LucideIcon } from 'lucide-react';
+import { Download, Gamepad2, Link2, ListChecks, LogIn, Pencil, Upload, Wifi, type LucideIcon } from 'lucide-react';
 import { slotTitle, stageText, type SgState, type Slot } from './sg';
 
-export type StepId = 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send';
+export type StepId = 'check' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send';
 
 export type StepInfo = {
   id: StepId;
@@ -24,6 +24,7 @@ export type StepInfo = {
 };
 
 export const STEP_META: { id: StepId; label: string; icon: LucideIcon }[] = [
+  { id: 'check', label: 'Check', icon: Wifi },
   { id: 'connect', label: 'Connect', icon: Gamepad2 },
   { id: 'signin', label: 'Sign in', icon: LogIn },
   { id: 'pair', label: 'Pair', icon: Link2 },
@@ -35,7 +36,7 @@ export const STEP_META: { id: StepId; label: string; icon: LucideIcon }[] = [
 
 const JOB_OF: Partial<Record<StepId, string[]>> = { pair: ['pair'], copy: ['download'], edit: ['patch'], send: ['upload', 'restore'] };
 
-export function stepInfo(state: SgState | null, slot: Slot | null, changes: number, offline: boolean): StepInfo[] {
+export function stepInfo(state: SgState | null, slot: Slot | null, changes: number, offline: boolean, checked = true): StepInfo[] {
   const job = state?.job ?? null;
   const g = state?.garlic;
   const slots = state?.slots ?? [];
@@ -48,6 +49,7 @@ export function stepInfo(state: SgState | null, slot: Slot | null, changes: numb
   };
 
   const done: Record<StepId, boolean> = {
+    check: checked,
     connect: !!state?.console,
     signin: !!state && (!g || g.signedIn),
     pair: !!state?.paired,
@@ -58,6 +60,7 @@ export function stepInfo(state: SgState | null, slot: Slot | null, changes: numb
   };
 
   const detail: Record<StepId, string> = {
+    check: checked ? 'Connection checked' : 'Test GarlicSaves, IPv6 and the firewall',
     connect: offline ? 'Engine not running' : state?.console ? `${state.console.name || 'PS5'} · ${state.console.host}` : 'No PS5 picked yet',
     signin: !state ? '—' : !g ? 'Not needed' : g.signedIn ? (g.username ? `Signed in as ${g.username}` : 'Signed in') : g.signin.status === 'waiting' ? 'Waiting for your code' : 'Not signed in',
     pair: progress('pair') ?? (state?.paired ? 'Paired with this PC' : 'Not paired yet'),

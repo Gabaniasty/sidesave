@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { AUTHOR } from './layout';
-import { LoaderOrb } from './Loader';
 import { WindowControls } from './WindowControls';
 
 const WORD = 'GTA 6 UNLOCKS';
@@ -9,7 +8,7 @@ const WORD = 'GTA 6 UNLOCKS';
 /**
  * Shown only while the save engine hasn't answered yet (in the desktop app that's normally already done behind the
  * loading screen, so this is skipped). Same look as the desktop loading screen (electron/main.cjs, loadingPage), so
- * one flows into the other: the name rising in letter by letter, a thin violet line sweeping under it, and what's
+ * one flows into the other: the name rising in letter by letter, a thin pink line sweeping under it, and what's
  * happening. It only appears after a short moment, so a fast start never flashes it.
  */
 export function Boot({ ready }: { ready: boolean }) {
@@ -42,10 +41,11 @@ export function Boot({ ready }: { ready: boolean }) {
             <WindowControls />
           </div>
           <motion.div className="relative flex flex-col items-center gap-7" exit={{ y: -10, filter: 'blur(6px)', opacity: 0, transition: { duration: 0.4 } }}>
-            <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }} aria-hidden="true">
-              <LoaderOrb size={52} />
+            <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }} aria-hidden="true" className="relative grid size-14 place-items-center">
+              <span className="sg-loader absolute inset-0" />
+              <span className="sg-loader-core size-3" />
             </motion.span>
-            <h1 className="flex font-display text-[30px] leading-none font-extrabold" aria-label="GTA 6 Unlocks">
+            <h1 className="display flex text-[32px]" aria-label="GTA 6 Unlocks">
               {[...WORD].map((c, i) => (
                 <motion.span
                   key={i}
@@ -66,7 +66,7 @@ export function Boot({ ready }: { ready: boolean }) {
               transition={{ delay: 0.5, duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }}
               aria-hidden="true"
             >
-              <span className="boot-sweep absolute inset-y-0 w-[38%] rounded-full bg-[linear-gradient(90deg,transparent,var(--primary),transparent)] shadow-[0_0_14px_var(--primary)]" />
+              <span className="boot-sweep absolute inset-y-0 w-[38%] rounded-full bg-[linear-gradient(90deg,transparent,var(--primary),var(--sun),transparent)] shadow-[0_0_14px_var(--primary)]" />
             </motion.span>
             <motion.span className="h-5 text-[13px] text-muted-foreground" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }}>
               {slow ? 'Still starting. The first start after an update takes longest.' : 'Starting the save engine…'}
@@ -81,7 +81,7 @@ export function Boot({ ready }: { ready: boolean }) {
   );
 }
 
-/** Two soft violet glows drifting slowly behind the loader. */
+/** Two soft pink glows drifting slowly behind the loader. */
 function Orbs() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">

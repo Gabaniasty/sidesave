@@ -34,34 +34,6 @@ const BIG_BANK =
 
 export const SAVE_PRESETS: SavePreset[] = [
   {
-    id: 'story-complete',
-    url: 'presets/story-complete.sav',
-    source: 'SARC0000',
-    bytes: 1_988_400,
-    title: 'Story complete',
-    tagline: 'The whole story done, with every collectible set, every style and a full garage.',
-    art: 'art/official/cover-art-1920.webp',
-    completion: 72.3,
-    story: 100,
-    facts: [
-      { label: 'Bank', value: '$999M' },
-      { label: 'Savings', value: '$2M' },
-      { label: 'Cars kept', value: '30' },
-      { label: 'Cheats unlocked', value: '30 of 62' },
-    ],
-    done: [
-      'Story 100%',
-      'All 15 card sets',
-      'All 30 magazines, books and comics',
-      'All 33 underwater discoveries',
-      'All 100 WAiNK locations',
-      'All 70 styles discovered',
-      '158 of 200 base vehicles',
-      'Every standard-issue weapon',
-    ],
-    cautions: [BIG_BANK],
-  },
-  {
     id: 'story-halfway',
     url: 'presets/story-halfway.sav',
     source: 'SARC0001',

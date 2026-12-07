@@ -96,6 +96,10 @@ money.write_text(mtext.replace(OLD_CAP, '\nSTACK_CAP = 10 ** 9   # Sidesave: no 
 #    tried again with each fallback in turn: revocation check best-effort (the certificate itself is still fully
 #    verified), then IPv4 only, then DNS over HTTPS (Cloudflare 1.1.1.1). The first that works is kept for the rest of
 #    the run and written to the log. A curl too old for an option (exit 2) just skips that one.
+#    Separately, the curl.exe some Windows builds ship (8.8.0) has a Schannel bug where '-w' on an https URL fails with
+#    exit 43 ("A libcurl function was given a bad argument") before anything is sent, which blocked sign-in and sending
+#    entirely. _run_curl catches exit 43, retries without '-w', and rebuilds the status line from the '-D -' header dump,
+#    so callers are unaffected; a healthy curl never hits this path.
 gar = eng / 'garlic.py'
 gtext = gar.read_text(encoding='utf-8')
 
@@ -141,6 +145,23 @@ gedit("""    def reachable(self):
     net_mode = 'direct'
 
     @staticmethod
+    def _run_curl(cmd, **kw):
+        \"\"\"Run curl once. The curl.exe Windows ships is sometimes 8.8.0, whose Schannel build rejects '-w' on an
+        https URL with exit 43 ('A libcurl function was given a bad argument'); that one bad argument made sign-in and
+        sending fail outright on those PCs. When it happens, retry without '-w' and rebuild the %{http_code} line the
+        callers read from the '-D -' header dump, so nothing downstream changes.\"\"\"
+        r = subprocess.run(cmd, **kw)
+        if r.returncode == 43 and '-w' in cmd:
+            i = cmd.index('-w')
+            bare = cmd[:i] + cmd[i + 2:]
+            t = subprocess.run(bare, **kw)
+            if t.returncode == 0:
+                m = re.search(rb'HTTP/\\S+\\s+(\\d{3})', t.stdout)
+                return subprocess.CompletedProcess(bare, 0, t.stdout + b'\\n' + (m.group(1) if m else b'0'), t.stderr)
+            return t
+        return r
+
+    @staticmethod
     def _before_send(r):
         \"\"\"Whether curl failed before the request reached the server: DNS (6), connect (7), TLS handshake (35), or a
         timeout while connecting (28 with curl's connect wording; a timeout mid-transfer could mean a job was sent).\"\"\"
@@ -154,7 +175,7 @@ gedit("""    def reachable(self):
     def _run_fallback(self, cmd, args, stdin, timeout):
         \"\"\"Run curl (cmd + the fallback in use + args); when it fails before anything was sent, try the next
         fallbacks in turn and keep the first that works.\"\"\"
-        r = subprocess.run(cmd + list(self.net_extra) + list(args), input=stdin, capture_output=True,
+        r = self._run_curl(cmd + list(self.net_extra) + list(args), input=stdin, capture_output=True,
                            timeout=timeout, creationflags=NOWIN)
         if r.returncode == 0 or not self._before_send(r):
             return r
@@ -164,7 +185,7 @@ gedit("""    def reachable(self):
         for name, extra in ways:
             if extra == list(self.net_extra):
                 continue
-            t = subprocess.run(cmd + extra + list(args), input=stdin, capture_output=True, timeout=timeout,
+            t = self._run_curl(cmd + extra + list(args), input=stdin, capture_output=True, timeout=timeout,
                                creationflags=NOWIN)
             if t.returncode == 2:           # this curl doesn't know the option
                 continue
@@ -178,11 +199,12 @@ gedit("""    def reachable(self):
 
     def reachable(self):
         try:
-            cmd = [self.curl, '-sS', '-m', '10', '-o', os.devnull, '-w', '%{http_code}']
+            cmd = [self.curl, '-q', '-sS', '-m', '10', '-o', os.devnull, '-D', '-', '-w', '%{http_code}']
             if self.proxy:
                 cmd += ['-x', self.proxy]
             r = self._run_fallback(cmd, [self.server + '/'], b'', 15)
-            return r.stdout.strip() == b'200'
+            m = re.search(rb'(\\d{3})\\s*$', r.stdout)
+            return bool(m) and 200 <= int(m.group(1)) < 400
         except Exception:
             return False""")
 gar.write_text(gtext, encoding='utf-8')

@@ -8,7 +8,7 @@ export type NetVerdict = { id: string; status: 'fine' | 'fixed' | 'warn' | 'bad'
 export type NetCheck = {
   at: string;
   ms: number;
-  garlic: { ok: boolean; mode: string | null; tries: { way: string; exit: number; http: number; ip: string; ms: number; err: string }[]; missingCurl?: boolean };
+  garlic: { ok: boolean; mode: string | null; tries: { way: string; exit: number; http: number; ip: string; ms: number; err: string; wBroken?: boolean }[]; missingCurl?: boolean };
   dns: { v4: string[] | { error: string }; v6: string[] | { error: string } };
   windows: unknown;
   verdict: NetVerdict[];

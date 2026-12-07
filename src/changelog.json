@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.2",
+    "date": "2026-12-07",
+    "notes": [
+      "New: the first step now runs a full Wi-Fi and network scan before anything else — it checks whether this PC can reach GarlicSaves, whether IPv6 is on, whether your Wi-Fi is set to Private or Public, and whether Windows Firewall lets your PS5 connect, and fixes what it can with one Windows permission prompt",
+      "Fixed GarlicSaves showing “can’t be reached / curl exit 43” on some PCs: the copy of curl that Windows ships has a bug that was blocking sign-in and sending, and the app now works around it by itself",
+      "Can now set your network to Private for you (behind the same one Windows permission prompt) when it is on Public, the setup recommended for a PS5 transfer",
+      "Ready-made saves: removed the ‘Story complete’ save, which didn’t work; the two that remain (Halfway through and Early story with money) are unchanged"
+    ]
+  },
+  {
     "version": "0.3.1",
     "date": "2026-12-07",
     "notes": [

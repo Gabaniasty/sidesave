@@ -62,9 +62,18 @@ function run(cmd, args, { timeout = 20_000, input } = {}) {
 }
 
 async function curlTry(extra, proxy) {
-  const args = ['-q', '-sS', '-m', '12', '--connect-timeout', '8', '-o', 'NUL', '-w', '%{http_code} %{remote_ip} %{time_total}'];
-  if (proxy) args.push('-x', proxy);
-  const r = await run(CURL, [...args, ...extra, `https://${HOST}/`], { timeout: 16_000 });
+  const base = ['-q', '-sS', '-m', '12', '--connect-timeout', '8', '-o', 'NUL'];
+  if (proxy) base.push('-x', proxy);
+  const url = `https://${HOST}/`;
+  const r = await run(CURL, [...base, '-w', '%{http_code} %{remote_ip} %{time_total}', ...extra, url], { timeout: 16_000 });
+  // Windows ships curl 8.8.0 on some builds; its Schannel build rejects -w on an https URL with exit 43 ("bad
+  // argument") before anything is sent, so every way fails the same. Retry without -w and read the status from the
+  // header dump (-D -). The engine does the same, so GarlicSaves works on these PCs — this just reports it honestly.
+  if (r.code === 43) {
+    const h = await run(CURL, [...base, '-D', '-', ...extra, url], { timeout: 16_000 });
+    const m = /HTTP\/\S+\s+(\d{3})/.exec(h.out);
+    return { exit: h.code, http: m ? Number(m[1]) : 0, ip: '', ms: 0, err: h.err.trim().slice(0, 240), wBroken: true };
+  }
   const [http, ip, secs] = r.out.trim().split(' ');
   return { exit: r.code, http: Number(http) || 0, ip: ip || '', ms: Math.round((Number(secs) || 0) * 1000), err: r.err.trim().slice(0, 240) };
 }
@@ -146,7 +155,15 @@ async function check({ exe, proxy, log }) {
     verdict.push({ id: 'garlic', status: 'bad', title: 'Windows’ curl.exe is missing', detail: 'The app reaches GarlicSaves through curl.exe, which Windows 10 (1803 or newer) and 11 include. Update Windows, then try again.' });
   } else if (garlic.ok && garlic.mode === 'direct') {
     const t = garlic.tries[0];
-    verdict.push({ id: 'garlic', status: 'fine', title: 'GarlicSaves answers', detail: `Reached in ${t.ms} ms.` });
+    const wq = garlic.tries.some((x) => x.wBroken);
+    verdict.push({
+      id: 'garlic',
+      status: wq ? 'fixed' : 'fine',
+      title: 'GarlicSaves answers',
+      detail: wq
+        ? 'The copy of curl Windows gave this PC has a known bug that was blocking sign-in and sending. The app now works around it by itself. Nothing to do.'
+        : `Reached in ${t.ms} ms.`,
+    });
   } else if (garlic.ok) {
     const first = garlic.tries[0];
     verdict.push({
@@ -195,6 +212,23 @@ async function check({ exe, proxy, log }) {
     } else {
       verdict.push({ id: 'firewall', status: 'fine', title: 'Firewall allows the PS5', detail: 'Local network only.' });
     }
+
+    // Wi-Fi / network profile: a connected network set to Public hides this PC from the PS5. The firewall rule above
+    // already lets the PS5 through on the local network whatever the profile, but Private is the setup Windows
+    // recommends for a console transfer, so offer to set it.
+    const live = arr(win.profiles).filter((p) => /Internet|LocalNetwork/.test(`${p.v4} ${p.v6}`));
+    const pub = live.filter((p) => p.category === 'Public');
+    if (pub.length) {
+      verdict.push({
+        id: 'profile',
+        status: 'warn',
+        title: `Your Wi-Fi is set to Public (${pub.map((p) => p.name).join(', ')})`,
+        detail: 'On a Public network Windows hides this PC from other devices. Your PS5 can still reach it through the firewall rule above, but Private is the setup Windows recommends for a transfer. The fix sets this network to Private.',
+        fix: true,
+      });
+    } else if (live.length) {
+      verdict.push({ id: 'profile', status: 'fine', title: 'Wi-Fi is set to Private', detail: live.map((p) => p.name).join(', ') });
+    }
   } else {
     verdict.push({ id: 'windows', status: 'warn', title: 'Couldn’t read the network settings', detail: (win && win.error) || 'PowerShell didn’t answer.' });
   }
@@ -235,6 +269,12 @@ try {
   New-NetFirewallRule -DisplayName ${q(RULE)} -Direction Inbound -Action Allow -Program $exe -Profile Any -RemoteAddress LocalSubnet -Enabled True | Out-Null
   $log += 'Firewall: save engine allowed on the local network'
 } catch { $log += "Firewall: $($_.Exception.Message)" }
+try {
+  Get-NetConnectionProfile | Where-Object { $_.NetworkCategory -eq 'Public' -and ($_.IPv4Connectivity -match 'Internet|LocalNetwork' -or $_.IPv6Connectivity -match 'Internet|LocalNetwork') } | ForEach-Object {
+    Set-NetConnectionProfile -InterfaceIndex $_.InterfaceIndex -NetworkCategory Private -ErrorAction Stop
+    $log += "Network '$($_.Name)' set to Private"
+  }
+} catch { $log += "Network profile: $($_.Exception.Message)" }
 $log | ConvertTo-Json -Compress | Set-Content -LiteralPath ${q(resultFile)} -Encoding UTF8
 `;
 }

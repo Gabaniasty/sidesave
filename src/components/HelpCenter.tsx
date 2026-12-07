@@ -28,6 +28,7 @@ const DEMO: NetCheck = {
   verdict: [
     { id: 'garlic', status: 'fixed', title: 'GarlicSaves answers', detail: 'The usual way failed (Windows couldn’t check the site’s certificate), so the app uses “revocation check best-effort” instead. Nothing to do.' },
     { id: 'ipv6', status: 'warn', title: 'IPv6 is off on Wi-Fi', detail: 'Some routers need it for the PS5 transfer. The fix turns it on for that adapter.', fix: true },
+    { id: 'profile', status: 'warn', title: 'Your Wi-Fi is set to Public', detail: 'On a Public network Windows hides this PC from other devices. Private is the setup recommended for a transfer. The fix sets this network to Private.', fix: true },
     { id: 'firewall', status: 'bad', title: 'The firewall rule doesn’t cover this network', detail: 'Windows treats this network as Public, where the PS5 can’t connect back to this PC. The fix allows the save engine on your local network only.', fix: true },
   ],
 };
@@ -61,7 +62,7 @@ export function useNetCheck(auto: boolean) {
     try {
       if (!api?.netFix) {
         await new Promise((r) => setTimeout(r, 1500));
-        setCheck((c) => c && { ...c, verdict: c.verdict.map((v) => (v.fix ? { ...v, status: 'fine' as const, title: v.title.replace(/is off|doesn’t cover this network/, 'fixed'), fix: false } : v)) });
+        setCheck((c) => c && { ...c, verdict: c.verdict.map((v) => (v.fix ? { ...v, status: 'fine' as const, title: v.title.replace(/is off|doesn’t cover this network/, 'fixed').replace('is set to Public', 'is set to Private'), fix: false } : v)) });
         setFixNote({ tone: 'ok', text: 'Done. (Demo: nothing on this PC was changed.)' });
         return;
       }

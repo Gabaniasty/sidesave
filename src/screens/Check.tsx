@@ -25,8 +25,8 @@ export function Check({ onBack, onNext }: { onBack: () => void; onNext: () => vo
   };
   return (
     <Step
-      title="Check your connection"
-      lead="Two things must work: this PC reaching GarlicSaves, and your PS5 reaching this PC. We test both and fix what we can."
+      title="Check your Wi-Fi and connection"
+      lead="Before anything else, we scan what makes a transfer work: this PC reaching GarlicSaves, IPv6, whether your Wi-Fi is Public or Private, and Windows Firewall for your PS5 — and fix what we can in one click."
       onBack={onBack}
       footerNote={net.running ? 'Checking…' : bad ? 'You can carry on, but the red item will likely stop a copy or a send.' : undefined}
       primary={

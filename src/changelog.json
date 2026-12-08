@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.3.3",
+    "date": "2026-12-08",
+    "notes": [
+      "Ready-made saves: the ‘Story complete’ save is back (story 100%, all 70 styles, every collectible set, 30 cars, 99M bank)",
+      "New tip when you pick a save to edit: always start from a fresh save. If you’ve already edited a save and sent it to your PS5, make a new save in the game first — editing the same save a second time can fail",
+      "New free tool for the ‘Can’t transfer data’ (NW-102265-6) PS5 error: download GTA6-Network-Fix from the releases page and run it as administrator. It sets IPv6, your Private network and the firewall ports your PS5 needs, all in one go"
+    ]
+  },
+  {
     "version": "0.3.2",
     "date": "2026-12-07",
     "notes": [

@@ -1,5 +1,5 @@
 import * as RadioGroup from '@radix-ui/react-radio-group';
-import { ArrowRight, Clock, RotateCcw, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
+import { ArrowRight, Clock, Info, RotateCcw, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { PresetDialog } from '../components/PresetDialog';
@@ -103,6 +103,17 @@ export function ChooseSave({
         }}
       />
       <div className="flex flex-col gap-[clamp(10px,2vh,20px)]">
+        <div className="flex items-start gap-3 rounded-2xl border border-sun/30 bg-sun-soft px-4 py-3">
+          <Info className="mt-0.5 size-5 shrink-0 text-sun" />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-[14.5px] font-semibold">Edit from a fresh save</span>
+            <span className="text-[13px] leading-relaxed text-muted-foreground">
+              Always edit a save you haven’t changed with this app before. If you’ve already edited a save and sent it to your PS5, make a{' '}
+              <strong className="font-medium text-foreground">new save in the game first</strong>, then copy again — editing the same save a second time can fail. Keep one untouched
+              save as your safe starting point.
+            </span>
+          </span>
+        </div>
         {edited.map((s) => (
           <div key={s.file} className="glass flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-3">
             <RotateCcw className="size-5 shrink-0 text-select" />

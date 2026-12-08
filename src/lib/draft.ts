@@ -268,7 +268,7 @@ export function lines(d: Draft): Line[] {
     if (w[who]?.meter)
       out.push({ group: 'Character', label: `${whoName(who)} · special meter`, value: 'Full', remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], meter: undefined } } }) });
     if (w[who]?.profile != null)
-      out.push({ group: 'Character', label: `${whoName(who)} · criminal profile (experimental)`, value: `${w[who]!.profile}`, remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], profile: undefined } } }) });
+      out.push({ group: 'Character', label: `${whoName(who)} · criminal profile${who === 'lucia' ? ' (experimental)' : ''}`, value: `${w[who]!.profile}`, remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], profile: undefined } } }) });
     if (w[who]?.vest)
       out.push({ group: 'Character', label: `${whoName(who)} · vest armour`, value: 'Full', remove: (x) => ({ ...x, world: { ...x.world, [who]: { ...x.world[who], vest: undefined } } }) });
     if (w[who]?.wearVest)

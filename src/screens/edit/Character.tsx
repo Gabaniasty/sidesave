@@ -194,7 +194,7 @@ export function Character({ slot, draft, setDraft, safe }: TabProps) {
       {pl && pl.profile != null && !pl.attributesProblem && data.player?.profileMin != null && (
         <Section
           title="Criminal profile"
-          note={`The score behind the Professional, Hardened, Violent, Psycho and Irredeemable profiles in the Jason & Lucia menu. Which score gives which profile isn’t known yet. A new game starts at ${data.player.profileNewGame ?? -25}. Experimental: not tested on a PS5 yet.`}
+          note={`The score behind the Professional, Hardened, Violent, Psycho and Irredeemable profiles in the Jason & Lucia menu. Which score gives which profile isn’t known yet. A new game starts at ${data.player.profileNewGame ?? -25}. ${who === 'jason' ? 'Tested on a PS5 (Jason showed as Professional after the edit).' : 'Experimental for Lucia: not confirmed on a PS5 yet — a high level can hold her profile.'}`}
         >
           <NumberSlider
             id={`profile-${who}`}
@@ -204,7 +204,7 @@ export function Character({ slot, draft, setDraft, safe }: TabProps) {
             step={0.25}
             now={Math.round(pl.profile * 100) / 100}
             value={w[who]?.profile}
-            disabled={safe}
+            disabled={who === 'lucia' && safe}
             why="Turn on Experimental features at the top to change this."
             onChange={(v) => setW((x) => ({ ...x, [who]: { ...x[who], profile: v } }))}
           />
@@ -339,15 +339,13 @@ function VestSection({ who, vest, edit, safe, set }: { who: Who; vest: Vest; edi
         {(vest.canRemove || vest.removeProblem) && (
           <PickRow
             title="Remove body armour"
-            note="Takes every vest and its armour away, as before the first vest. The game won’t let you change a vest’s colour once you own one, so this lets you buy a new vest and pick its colour. Experimental: not tested on a PS5 yet."
+            note="Takes every vest and its armour away, as before the first vest. The game won’t let you change a vest’s colour once you own one, so this lets you buy a new vest and pick its colour. Tested on a PS5."
             on={!!edit.removeVest}
-            disabled={safe || !vest.canRemove || !!edit.vest || !!edit.wearVest}
+            disabled={!vest.canRemove || !!edit.vest || !!edit.wearVest}
             why={
-              safe
-                ? 'Turn on Experimental features at the top to use this.'
-                : !vest.canRemove
-                  ? 'This save keeps the vest in a way the editor doesn’t recognise, so it’s left alone.'
-                  : 'Untick giving the vest armour or putting it on first: those keep the vest.'
+              !vest.canRemove
+                ? 'This save keeps the vest in a way the editor doesn’t recognise, so it’s left alone.'
+                : 'Untick giving the vest armour or putting it on first: those keep the vest.'
             }
             onToggle={() => set('removeVest', !edit.removeVest)}
           />

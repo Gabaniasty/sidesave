@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.3.5",
+    "date": "2026-12-08",
+    "notes": [
+      "Two editor features now confirmed working on a PS5 are no longer hidden behind the Experimental switch: ‘Remove body armour’ (so you can buy a new vest and change its colour) and Jason’s criminal profile. You can use them without turning Experimental on",
+      "Lucia’s criminal profile and ‘Put the vest on’ stay under Experimental, since those haven’t been confirmed on a PS5 yet"
+    ]
+  },
+  {
     "version": "0.3.4",
     "date": "2026-12-08",
     "notes": [

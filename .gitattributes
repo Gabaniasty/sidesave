@@ -1,0 +1,6 @@
+* text=auto
+
+# Scripts and CI that run on Linux must keep LF endings, even when edited on Windows.
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

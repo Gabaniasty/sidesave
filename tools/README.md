@@ -21,9 +21,13 @@ Both come from a Windows **network or firewall setting**, not from your saves. *
 |------|------|-----|
 | 1 | Turns **IPv6** on for connected adapters | Some routers need it for the transfer |
 | 2 | Sets your network to **Private** | On Public, Windows hides this PC from the PS5 |
-| 3 | Opens firewall ports **TCP 1004-1005** and **UDP 1006** (local network only) | The ports the PS5 uses to connect |
+| 3 | Opens firewall ports **TCP 1004-1005** and **UDP 1006** (local network only), removes old block rules, allows the app | The ports the PS5 uses to connect |
 | 4 | Allows **Network Discovery** + **File and Printer Sharing** on Private | Helps the PS5 find this PC |
-| 5 | Checks the firewall is on and warns about third-party antivirus | Those have their own firewall |
-| 6 | Flushes the DNS cache | Clears stale network state |
+| 5 | Starts the **Windows services** the transfer and firewall need (BFE, Defender Firewall, DNS Client, Function Discovery, SSDP, UPnP) | If these are stopped, the PS5 can't find the PC and the firewall rules don't apply |
+| 6 | Starts **Windows Time** and resyncs the **clock**, then shows it | A wrong clock makes the GarlicSaves sign-in fail with a certificate error |
+| 7 | Tests the **GarlicSaves connection** and checks the Windows **curl** version | Catches a blocked connection and the curl 8.8.0 bug (fixed in the app from v0.3.2) |
+| 8 | Warns about active **VPNs** and **third-party antivirus**, checks the **firewall is on**, flushes **DNS** | Common things that silently block the transfer |
+
+If anything still fails, the tool prints the next things to try (same router, delete the PS5 saved data before sending, keep laptops awake, and — as a last resort — `netsh winsock reset` + restart).
 
 Every firewall rule is limited to your **local network only** (`LocalSubnet`), so nothing is exposed to the internet. The PowerShell it runs is embedded in the `.bat` itself — it's plain text you can read before running.

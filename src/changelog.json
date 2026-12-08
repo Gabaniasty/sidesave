@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.3.4",
+    "date": "2026-12-08",
+    "notes": [
+      "Ready-made saves now carry a safe $2 million in the bank instead of $999 million. All three (Story complete, Halfway, Early) are fixed",
+      "Why it matters: that giant balance was stored as hundreds of extra bank entries the game can’t actually spend and has to shuffle on every purchase, which could make the game stutter, freeze or crash when you bought or customised something. $2M is the game’s own top bank limit, kept in its normal bank boxes, so the saves play smoothly",
+      "Everything else in the saves is untouched: story progress, garage, collectibles, styles and weapons are exactly as before — only the bank was normalised"
+    ]
+  },
+  {
     "version": "0.3.3",
     "date": "2026-12-08",
     "notes": [

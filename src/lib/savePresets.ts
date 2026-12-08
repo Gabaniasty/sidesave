@@ -29,9 +29,6 @@ export type SavePreset = {
   cautions: string[];
 };
 
-const BIG_BANK =
-  'The bank holds $999 million. Very large balances have made the game lag when it pays for something (seen with $273 million). If buying lags in the game, lower it under Money before you send.';
-
 export const SAVE_PRESETS: SavePreset[] = [
   {
     id: 'story-complete',
@@ -44,7 +41,7 @@ export const SAVE_PRESETS: SavePreset[] = [
     completion: 72.3,
     story: 100,
     facts: [
-      { label: 'Bank', value: '$999M' },
+      { label: 'Bank', value: '$2M' },
       { label: 'Savings', value: '$2M' },
       { label: 'Cars kept', value: '30' },
       { label: 'Cheats unlocked', value: '30 of 62' },
@@ -59,7 +56,7 @@ export const SAVE_PRESETS: SavePreset[] = [
       '158 of 200 base vehicles',
       'Every standard-issue weapon',
     ],
-    cautions: [BIG_BANK],
+    cautions: [],
   },
   {
     id: 'story-halfway',
@@ -72,7 +69,7 @@ export const SAVE_PRESETS: SavePreset[] = [
     completion: 32.8,
     story: 54,
     facts: [
-      { label: 'Bank', value: '$67M' },
+      { label: 'Bank', value: '$2M' },
       { label: 'Savings', value: '$100K' },
       { label: 'Cars kept', value: '24' },
       { label: 'Last mission', value: 'Company Property' },
@@ -86,17 +83,17 @@ export const SAVE_PRESETS: SavePreset[] = [
     source: 'SARC0013',
     bytes: 1_710_962,
     title: 'Early story, rich',
-    tagline: 'A third of the story played, with both wallets full and almost a billion in the bank.',
+    tagline: 'A third of the story played, with both wallets full and $2 million in the bank.',
     art: 'art/official/jl-lock-and-load-1920.webp',
     completion: 22.3,
     story: 34,
     facts: [
-      { label: 'Bank', value: '$999M' },
+      { label: 'Bank', value: '$2M' },
       { label: 'Cash', value: '$20K each' },
       { label: 'Cars kept', value: '11' },
       { label: 'Cheats unlocked', value: '3 of 62' },
     ],
     done: ['Story 34%', 'Both characters at the $20,000 cash cap'],
-    cautions: [BIG_BANK, 'This save was made in a Chinese-language game. Its last mission’s name is stored in Chinese, so it may show that way in the game’s save list.'],
+    cautions: ['This save was made in a Chinese-language game. Its last mission’s name is stored in Chinese, so it may show that way in the game’s save list.'],
   },
 ];

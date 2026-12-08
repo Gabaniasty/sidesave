@@ -96,7 +96,7 @@
         }
       ],
       "icon": "build-resources/icon.png",
-      "artifactName": "GTA6Unlocks-Setup-${version}.${ext}"
+      "artifactName": "GTA6Unlocks-Setup.${ext}"
     },
     "nsis": {
       "oneClick": true,

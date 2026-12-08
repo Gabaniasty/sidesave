@@ -107,6 +107,20 @@
       "include": "build-resources/installer.nsh",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build-resources/icon.png",
+      "category": "Utility",
+      "synopsis": "PS5 GTA VI story-save editor",
+      "artifactName": "GTA6Unlocks-${version}-x86_64.${ext}"
     }
   },
   "dependencies": {

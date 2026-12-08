@@ -20,7 +20,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const HOST = 'garlicsaves.com';
-const CURL = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe');
+const WIN = process.platform === 'win32';
+const CURL = WIN ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'curl.exe') : 'curl';
+const DEVNULL = WIN ? 'NUL' : '/dev/null';
 const PS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 const RULE = 'Sidesave engine';
 const WAYS = [
@@ -62,7 +64,7 @@ function run(cmd, args, { timeout = 20_000, input } = {}) {
 }
 
 async function curlTry(extra, proxy) {
-  const base = ['-q', '-sS', '-m', '12', '--connect-timeout', '8', '-o', 'NUL'];
+  const base = ['-q', '-sS', '-m', '12', '--connect-timeout', '8', '-o', DEVNULL];
   if (proxy) base.push('-x', proxy);
   const url = `https://${HOST}/`;
   const r = await run(CURL, [...base, '-w', '%{http_code} %{remote_ip} %{time_total}', ...extra, url], { timeout: 16_000 });
@@ -80,7 +82,7 @@ async function curlTry(extra, proxy) {
 
 /** GarlicSaves: direct, then the fallbacks until one answers. */
 async function checkGarlic(proxy) {
-  if (!fs.existsSync(CURL)) return { ok: false, mode: null, tries: [], missingCurl: true };
+  if (WIN && !fs.existsSync(CURL)) return { ok: false, mode: null, tries: [], missingCurl: true };
   const tries = [];
   for (const [name, extra] of WAYS) {
     const t = await curlTry(extra, proxy);
@@ -129,6 +131,7 @@ $fw = @(Get-NetFirewallProfile | ForEach-Object { [pscustomobject]@{ name = $_.N
 }
 
 async function checkWindows(exe) {
+  if (!WIN) return { error: 'not windows' };
   const r = await run(PS, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encode(windowsScript(exe))], {
     timeout: 45_000,
   });
@@ -281,6 +284,7 @@ $log | ConvertTo-Json -Compress | Set-Content -LiteralPath ${q(resultFile)} -Enc
 
 /** Runs the fix elevated. Resolves { ok, declined?, steps: [] }. */
 async function fix({ exe, workDir, log }) {
+  if (!WIN) return { ok: false, unsupported: true, steps: [] };
   fs.mkdirSync(workDir, { recursive: true });
   const script = path.join(workDir, 'network-fix.ps1');
   const result = path.join(workDir, 'network-fix.json');

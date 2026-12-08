@@ -333,9 +333,10 @@ ipcMain.on('log:openFile', (_e, which) => {
   if (f) shell.showItemInFolder(f);
 });
 
+const ENGINE_BIN = process.platform === 'win32' ? 'SidesaveEngine.exe' : 'SidesaveEngine';
 const ENGINE_EXE = app.isPackaged
-  ? path.join(process.resourcesPath, 'engine', 'SidesaveEngine.exe')
-  : path.join(__dirname, '..', 'build', 'engine', 'SidesaveEngine', 'SidesaveEngine.exe');
+  ? path.join(process.resourcesPath, 'engine', ENGINE_BIN)
+  : path.join(__dirname, '..', 'build', 'engine', 'SidesaveEngine', ENGINE_BIN);
 
 let engine = null;
 let win = null;
@@ -678,7 +679,7 @@ function spawnEngine(port, token, first) {
       SAVEGARAGE_NO_BROWSER: '1',
       SAVEGARAGE_PORT: String(port),
       SAVEGARAGE_TOKEN: token,
-      SAVEGARAGE_SHELL: `windows/gta6unlocks-${app.getVersion()}`,
+      SAVEGARAGE_SHELL: `${process.platform === 'win32' ? 'windows' : process.platform}/gta6unlocks-${app.getVersion()}`,
     },
     // No stdin pipe: the engine's helper processes (PS5 search, transfer) inherit the engine's stdin, and an open
     // pipe there made them hang on Windows until the engine's 30 s timeout. Without it the engine ends itself

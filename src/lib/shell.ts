@@ -1,10 +1,12 @@
 /**
  * What the desktop shell (electron/preload.cjs) offers the page, as window.sidesave. Missing in a plain browser (dev
- * and demo), so every use checks first.
+ * and demo), so every use checks first. The browser version for macOS and Linux (scripts/package-browser.py) gets a
+ * smaller one from lib/browserShell.ts: version, updates and network guidance, no window or log functions.
  */
 import type { UpdateStatus } from './updates';
 
-export type NetVerdict = { id: string; status: 'fine' | 'fixed' | 'warn' | 'bad'; title: string; detail: string; fix?: boolean };
+/** info: something only the player can check (the browser version can't look at the firewall), with how. */
+export type NetVerdict = { id: string; status: 'fine' | 'fixed' | 'warn' | 'bad' | 'info'; title: string; detail: string; fix?: boolean };
 export type NetCheck = {
   at: string;
   ms: number;

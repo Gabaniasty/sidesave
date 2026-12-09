@@ -23,7 +23,10 @@ your Mac's chip. Not sure which? Apple menu (top left) › **About This Mac**: i
 | Apple Silicon (M1, M2, M3, M4…) | **`GTA6Unlocks-mac-arm64.dmg`** |
 | Intel | **`GTA6Unlocks-mac-x64.dmg`** |
 
-(The `.zip` files on the release page are what the app uses to update itself. You don't need them.)
+(The `-arm64.zip` / `-x64.zip` files on the release page are for the app's update check. You don't need them.)
+
+**No `.dmg` on the release page?** Use the browser version, **`GTA6Unlocks-mac-browser.zip`**, which works on both
+kinds of Mac: see [The browser version](#the-browser-version-zip) below.
 
 ## 2. Install
 
@@ -37,11 +40,9 @@ Always run the app from **Applications**. Run from the disk image or from Downlo
 
 Open **Applications** and double-click **GTA 6 Unlocks**.
 
-**If macOS just asks** "GTA 6 Unlocks is an app downloaded from the Internet. Are you sure you want to open it?",
-click **Open**. That's a release signed and checked by Apple. You're done with this step.
-
-**If macOS says it can't open the app** ("Apple could not verify GTA 6 Unlocks is free of malware", or "GTA 6 Unlocks
-Not Opened"), the release isn't signed with an Apple developer certificate yet. That's expected. Allow it once:
+macOS says it can't open the app ("Apple could not verify GTA 6 Unlocks is free of malware", or "GTA 6 Unlocks Not
+Opened"). That's expected: GTA 6 Unlocks isn't signed through Apple's paid developer program, so macOS asks you to
+allow it once yourself:
 
 - **macOS 15 Sequoia and newer**
   1. Click **Done** in the message.
@@ -128,14 +129,50 @@ Keep the Mac awake during a transfer (don't close the lid of a MacBook).
 
 ## 7. Updates
 
-The app checks for new versions while it's open.
+The app checks for new versions while it's open, but on a Mac it doesn't install them by itself: macOS only lets an
+app replace itself with a version signed through Apple's developer program, and GTA 6 Unlocks isn't. When a new
+version is out the app shows **Version … is out** with a **Download it myself** button:
 
-- **Signed releases** download the update in the background and show **Restart now**. Click it: the app closes,
-  updates and opens again. Your saves and picks are kept.
-- **Unsigned releases** (the ones that needed *Open Anyway* in step 3) can't update themselves: macOS only lets an app
-  replace itself with a version signed by the same developer. The app shows **Update … needs a hand** instead. Click
-  **Download it myself**, open the new `.dmg`, drag **GTA 6 Unlocks** onto **Applications** and choose **Replace**.
-  Your saves and picks are kept. You may need *Open Anyway* again for the new version.
+1. Click it. The new `.dmg` for your Mac downloads.
+2. Quit GTA 6 Unlocks, open the `.dmg`, drag **GTA 6 Unlocks** onto **Applications** and choose **Replace**.
+3. Open it. macOS may want **Open Anyway** again for the new version (step 3).
+
+Your saves, backups and picks are kept: they live outside the app (see *Where your files are*).
+
+## The browser version (zip)
+
+The same app, running in your web browser instead of its own window: **`GTA6Unlocks-mac-browser.zip`** on the release
+page. It's there for when a release has no `.dmg` (the Mac apps are built on GitHub's servers), and for Macs where the
+app won't open. It runs the save engine with your Mac's Python, so it needs:
+
+- **Python 3.9 or newer** from **[python.org](https://www.python.org/downloads/macos/)** (the macOS installer; the
+  first start tells you if it's missing and opens that page);
+- an internet connection the first time (it installs two Python packages, psutil and cryptography, into its own
+  folder; nothing system-wide).
+
+1. Double-click the downloaded zip. Move the **GTA6Unlocks** folder where you want to keep it (Documents, say).
+2. Double-click **Start GTA 6 Unlocks** in it. macOS blocks it the first time, like the app in step 3: click **Done**,
+   then **System Settings** › **Privacy & Security** › **Open Anyway** next to *"Start GTA 6 Unlocks" was blocked*,
+   enter your password and click **Open Anyway** again (macOS 14 and older: Control-click it › **Open** › **Open**).
+3. A Terminal window opens and sets things up (first start only, about a minute), then your browser opens the app at
+   `http://127.0.0.1:7290`. **Keep the Terminal window open** while you use it. Closing the browser tab stops it a little
+   later; so does closing the Terminal window.
+
+So the PS5 can reach the Mac (the same ports as step 4):
+
+- If macOS asks whether **Python** may accept incoming network connections, click **Allow**. With the firewall on,
+  *System Settings › Network › Firewall › Options…* should list Python as **Allow incoming connections**.
+- macOS 15 and newer: if it asks whether **Terminal** may find devices on your local network, click **Allow**. (The
+  browser version runs in Terminal, so the permission is Terminal's.) Clicked *Don't Allow*? *System Settings ›
+  Privacy & Security › Local Network*: turn **Terminal** on, close the Terminal window and start again.
+
+The browser version's connection check tests GarlicSaves and lists these as **Check by hand**: a page in a browser
+can't look at the firewall. It has no window buttons, logs or support report of its own (the log is what the Terminal
+window shows).
+
+**Updates:** it checks for new versions while it runs and shows **Version … is out** with **Download it**. Download the
+new zip and put its **GTA6Unlocks** folder in place of the old one. Your saves, backups, PS5 pairing and sign-in stay:
+they're in the same folders as the app's (see below), so you can also switch between the two.
 
 ## Troubleshooting
 
@@ -178,9 +215,16 @@ npm ci
 npm run build
 bash scripts/build-engine.sh                      # engine for this Mac's chip: build/engine-arm64 or build/engine-x64
 ENGINE_ARCH=x64 bash scripts/build-engine.sh      # on Apple Silicon: also the Intel engine (Rosetta 2)
-npx electron-builder --mac --arm64                # or --x64, or both; output in release/
-npx electron-builder --mac -c.mac.identity=-      # without a Developer ID certificate: ad-hoc sign
+npx electron-builder --mac --arm64                # or --x64, or both; output in release/ (ad-hoc signed)
+```
+
+The browser versions for macOS and Linux need no Mac at all: on any computer with Python 3.9+ (Windows included), with
+the `vendor/save-garage` submodule checked out,
+
+```sh
+npm run build
+python scripts/package-browser.py      # release/GTA6Unlocks-mac-browser.zip and GTA6Unlocks-linux-browser.tar.gz
 ```
 
 `npm run app` opens the app from the project folder with the engine in `build/engine-<arch>`. Releases are built by
-`.github/workflows/release.yml`; set the `CSC_LINK` / `APPLE_*` secrets there to sign and notarize.
+`.github/workflows/release.yml`. The apps are ad-hoc signed (`mac.identity: "-"` in package.json), never notarized.

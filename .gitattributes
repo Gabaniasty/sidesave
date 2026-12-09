@@ -4,3 +4,5 @@
 *.sh text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+*.command text eol=lf
+packaging/browser/** text eol=lf

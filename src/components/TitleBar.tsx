@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
  * buttons over its right end (electron/main.cjs, titleBarOverlay), which therefore stays empty.
  */
 export function TitleBar({ icon: Icon, section, page, right }: { icon: LucideIcon; section: string; page?: string; right?: ReactNode }) {
-  const desktop = !!window.sidesave;
+  const desktop = !!window.sidesave?.win; // the desktop window's own buttons (not the browser version)
   return (
     <div className="drag flex h-[68px] shrink-0 items-center gap-4 pr-3 pl-2 select-none">
       <AnimatePresence mode="wait" initial={false}>

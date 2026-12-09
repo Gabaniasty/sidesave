@@ -13,11 +13,10 @@ name: Release (Windows, macOS, Linux)
 # Runs on a v* tag push (the tag must match package.json's version), or by hand from the Actions tab: then it builds
 # and keeps everything as workflow artifacts, and makes the draft only when "draft_release" is ticked.
 #
-# macOS signing is optional and comes from repository secrets. Without them the Mac app is ad-hoc signed: it opens after
-# System Settings › Privacy & Security › Open Anyway, and it can't update itself (the app offers the download instead).
-#   CSC_LINK, CSC_KEY_PASSWORD                       Developer ID Application certificate (.p12, base64) and password
-#   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID   notarization (or APPLE_API_KEY, APPLE_API_KEY_ID,
-#                                                    APPLE_API_ISSUER for an App Store Connect API key)
+# macOS: there is no Apple Developer account, so the Mac apps are always ad-hoc signed (package.json mac.identity "-",
+# required for Apple Silicon to run them at all) and never notarized. They open after System Settings › Privacy &
+# Security › Open Anyway (docs/SETUP-MACOS.md), and they don't update themselves: the app says when a new version is
+# out and offers the download (electron/updater.cjs). latest-mac.yml is still published: that's how they find out.
 # Windows signing (optional): WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD.
 on:
   push:
@@ -177,33 +176,10 @@ jobs:
           lipo -archs build/engine-x64/SidesaveEngine/SidesaveEngine | grep -qx x86_64
           echo "engines: arm64 and x86_64"
 
-      - name: Package the apps (dmg + zip, both CPUs)
+      - name: Package the apps (dmg + zip, both CPUs; ad-hoc signed)
         env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-        run: |
-          # Empty secrets must be unset: electron-builder treats a set-but-empty variable as configured.
-          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER; do
-            if [ -z "${!v}" ]; then unset "$v"; fi
-          done
-          # An App Store Connect API key arrives as text; notarytool wants a file.
-          if [ -n "${APPLE_API_KEY:-}" ] && [ ! -f "$APPLE_API_KEY" ]; then
-            printf '%s' "$APPLE_API_KEY" > "$RUNNER_TEMP/apple-api-key.p8"
-            export APPLE_API_KEY="$RUNNER_TEMP/apple-api-key.p8"
-          fi
-          extra=()
-          if [ -z "${CSC_LINK:-}" ]; then
-            echo "::warning::No Developer ID certificate (CSC_LINK): the Mac apps are ad-hoc signed and won't update themselves."
-            export CSC_IDENTITY_AUTO_DISCOVERY=false
-            extra+=(-c.mac.identity=-)
-          fi
-          npx electron-builder --mac --publish never "${extra[@]}"
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac --publish never
 
       - name: Check the output
         run: |

@@ -18,7 +18,8 @@
     "app": "electron .",
     "installer": "npm run build && npm run engine && electron-builder --win nsis --publish never",
     "installer:mac": "npm run build && npm run engine:posix && electron-builder --mac --publish never",
-    "installer:linux": "npm run build && npm run engine:posix && electron-builder --linux --publish never"
+    "installer:linux": "npm run build && npm run engine:posix && electron-builder --linux --publish never",
+    "package:browser": "npm run build && python scripts/package-browser.py"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -137,6 +138,7 @@
       "darkModeSupport": true,
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
+      "identity": "-",
       "entitlements": "build-resources/entitlements.mac.plist",
       "entitlementsInherit": "build-resources/entitlements.mac.plist",
       "extendInfo": {

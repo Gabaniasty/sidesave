@@ -26,6 +26,7 @@ export function UpdateNotice() {
 
   const open = (u.state === 'downloading' || u.state === 'ready' || u.state === 'failed' || u.state === 'installing') && hidden !== key;
   const failed = u.state === 'failed';
+  const manual = failed && u.kind === 'manual'; // a copy that never updates itself: "is out", with the download
   const installing = u.state === 'installing';
   const ready = u.state === 'ready';
   const transfer = state?.job?.status === 'running';
@@ -51,18 +52,20 @@ export function UpdateNotice() {
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-[14.5px] font-semibold">
-                {failed ? `Update ${u.version} needs a hand` : installing ? `Installing ${u.version}…` : ready ? `Update ${u.version} is ready` : `Update ${u.version} found`}
+                {manual ? `Version ${u.version} is out` : failed ? `Update ${u.version} needs a hand` : installing ? `Installing ${u.version}…` : ready ? `Update ${u.version} is ready` : `Update ${u.version} found`}
               </span>
               <span className="text-[13px] leading-snug text-muted-foreground">
-                {failed
-                  ? 'It couldn’t get through by itself. One click below fixes it.'
-                  : installing
-                    ? installWords(u).installing
-                    : ready
-                      ? u.retry
-                        ? installWords(u).retry
-                        : installWords(u).ready
-                      : 'Downloading in the background. Keep going, nothing stops.'}
+                {manual
+                  ? 'Download it to update this copy. Your saves and picks are kept.'
+                  : failed
+                    ? 'It couldn’t get through by itself. One click below fixes it.'
+                    : installing
+                      ? installWords(u).installing
+                      : ready
+                        ? u.retry
+                          ? installWords(u).retry
+                          : installWords(u).ready
+                        : 'Downloading in the background. Keep going, nothing stops.'}
               </span>
             </div>
             <button

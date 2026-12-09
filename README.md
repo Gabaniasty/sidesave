@@ -22,9 +22,12 @@ for it is edited, so your real progress is never touched, and a backup of every 
 | Mac with an Intel processor | `GTA6Unlocks-mac-x64.dmg` | **[docs/SETUP-MACOS.md](docs/SETUP-MACOS.md)** |
 | Linux: Ubuntu, Debian, Mint… | `GTA6Unlocks-linux-amd64.deb` | **[docs/SETUP-LINUX.md](docs/SETUP-LINUX.md)** |
 | Linux: Fedora, Arch, Steam Deck, others | `GTA6Unlocks-linux-x86_64.AppImage` | **[docs/SETUP-LINUX.md](docs/SETUP-LINUX.md)** |
+| Mac, browser version (needs Python 3.9+) | `GTA6Unlocks-mac-browser.zip` | [docs/SETUP-MACOS.md](docs/SETUP-MACOS.md#the-browser-version-zip) |
+| Linux, browser version (needs Python 3.9+) | `GTA6Unlocks-linux-browser.tar.gz` | [docs/SETUP-LINUX.md](docs/SETUP-LINUX.md#the-browser-version-targz) |
 
-Mac and Linux each need a one-time step or two the first time (opening an app that isn't from the App Store; letting
-the PS5 reach the computer on its network ports). Their guides walk through it, and the app's connection check offers a
+Mac and Linux each need a one-time step or two the first time (opening an app that isn't from Apple's developer
+program, with *Open Anyway*; letting the PS5 reach the computer on its network ports). The browser versions are the
+same app in your web browser, started by a script; use them when a release has no `.dmg`, `.deb` or AppImage. Their guides walk through it, and the app's connection check offers a
 one-click fix that asks for your password first.
 
 ### Windows
@@ -106,7 +109,8 @@ On a Mac or Linux, `bash scripts/build-engine.sh` packs the engine and `npx elec
 the app: see the developer sections of [docs/SETUP-MACOS.md](docs/SETUP-MACOS.md) and
 [docs/SETUP-LINUX.md](docs/SETUP-LINUX.md). Releases for all three systems are built by
 [`.github/workflows/release.yml`](.github/workflows/release.yml) into a draft GitHub release (with `latest.yml`,
-`latest-mac.yml` and `latest-linux.yml`, which the installed apps read to update themselves).
+`latest-mac.yml` and `latest-linux.yml`, which the installed apps read to update themselves). The browser versions for
+macOS and Linux need no CI and no Mac: `npm run build` then `python scripts/package-browser.py`, on any computer.
 
 For working on the interface with live reload:
 

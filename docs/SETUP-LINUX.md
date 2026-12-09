@@ -26,6 +26,9 @@ Open the **[latest release](https://github.com/Gabaniasty/sidesave/releases/late
 | Ubuntu, Debian, Linux Mint, Pop!_OS, Zorin, elementary | **`GTA6Unlocks-linux-amd64.deb`** (recommended) | Installs like any app, with a menu entry, and updates itself. |
 | Fedora, Arch, Manjaro, openSUSE, Steam Deck, anything else | **`GTA6Unlocks-linux-x86_64.AppImage`** | One file that runs anywhere, and updates itself. |
 
+**No `.deb` or AppImage on the release page?** Use the browser version, **`GTA6Unlocks-linux-browser.tar.gz`**: see
+[The browser version](#the-browser-version-targz) below.
+
 ## 2. Install and open
 
 ### The .deb (Ubuntu, Debian, Mint…)
@@ -169,6 +172,41 @@ The app checks for new versions while it's open, downloads them in the backgroun
 Your saves and picks are kept. If an update can't get through, the app shows **Update … needs a hand** with
 **Download it myself**: download the new file from the release page and install it the same way as the first time.
 
+## The browser version (tar.gz)
+
+The same app, running in your web browser instead of its own window: **`GTA6Unlocks-linux-browser.tar.gz`** on the
+release page. It's there for when a release has no `.deb` or AppImage (those are built on GitHub's servers), and it
+also runs on systems they don't (it uses your own Python, so ARM computers work too). It needs Python 3.9 or newer
+with `venv`, and curl:
+
+```sh
+sudo apt install python3 python3-venv curl       # Debian, Ubuntu, Mint (Fedora and Arch have venv built in)
+```
+
+1. Unpack it where you want to keep it, and start it from a terminal:
+
+   ```sh
+   tar -xzf GTA6Unlocks-linux-browser.tar.gz
+   cd GTA6Unlocks
+   ./start-gta6unlocks.sh
+   ```
+
+2. The first start sets things up (about a minute; it installs two Python packages, psutil and cryptography, into
+   `~/.local/share/Sidesave/browser-venv`, nothing system-wide), then your browser opens the app at
+   `http://127.0.0.1:7290`. **Keep the terminal open** while you use it; **Ctrl+C** stops it.
+3. Ports for the PS5: the start script checks whether Linux lets apps use ports 1004-1006. If not, it offers to run
+   **`./fix-network-linux.sh`**, which makes the same changes as the app's **Fix it** button (step 3): it lists them
+   first and asks, and `sudo` asks for your password. `./fix-network-linux.sh --undo` takes them back. Or use the
+   commands in [Or do it yourself in a terminal](#or-do-it-yourself-in-a-terminal).
+
+The browser version's connection check tests GarlicSaves and lists the rest as **Check by hand**: a page in a browser
+can't look at the firewall. It has no window buttons, logs or support report of its own (the log is what the terminal
+shows).
+
+**Updates:** it checks for new versions while it runs and shows **Version … is out** with **Download it**. Unpack the
+new one in place of the old **GTA6Unlocks** folder. Your saves, backups, PS5 pairing and sign-in stay in
+`~/.local/share/SaveGarage`, shared with the desktop app.
+
 ## Troubleshooting
 
 | Problem | What to do |
@@ -220,6 +258,9 @@ npm run build
 bash scripts/build-engine.sh           # engine in build/engine/SidesaveEngine, then a quick start-up test
 npx electron-builder --linux           # release/GTA6Unlocks-linux-x86_64.AppImage and GTA6Unlocks-linux-amd64.deb
 ```
+
+`python scripts/package-browser.py` (after `npm run build`) makes the browser versions,
+`release/GTA6Unlocks-linux-browser.tar.gz` and `GTA6Unlocks-mac-browser.zip`, on any computer with Python 3.9+.
 
 `npm run app` opens the app from the project folder with the engine in `build/engine`. The engine only runs on Linux
 versions with the same or a newer glibc than the machine that built it, so releases are built on Ubuntu 22.04 by

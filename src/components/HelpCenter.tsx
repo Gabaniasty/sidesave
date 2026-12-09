@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Download, FileText, FolderOpen, RefreshCw, ShieldCheck, Terminal, Wrench, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileText, FolderOpen, Info, RefreshCw, ShieldCheck, Terminal, Wrench, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
@@ -15,8 +15,8 @@ export function onOpenHelp(f: () => void) {
   return () => void openers.delete(f);
 }
 
-const TONE: Record<NetVerdict['status'], Tone> = { fine: 'ok', fixed: 'ok', warn: 'warn', bad: 'bad' };
-const WORD: Record<NetVerdict['status'], string> = { fine: 'Fine', fixed: 'Fixed for you', warn: 'Needs a fix', bad: 'Blocked' };
+const TONE: Record<NetVerdict['status'], Tone> = { fine: 'ok', fixed: 'ok', warn: 'warn', bad: 'bad', info: 'neutral' };
+const WORD: Record<NetVerdict['status'], string> = { fine: 'Fine', fixed: 'Fixed for you', warn: 'Needs a fix', bad: 'Blocked', info: 'Check by hand' };
 
 /** What the demo shows (no desktop shell in a browser). */
 const DEMO: NetCheck = {
@@ -89,7 +89,8 @@ export function NetChecklist({ net }: { net: ReturnType<typeof useNetCheck> }) {
   const { check, running, run, fix, fixing, fixNote } = net;
   const fixes = check?.verdict.filter((v) => v.fix) ?? [];
   // Problems first, each with its why; then the fix; then what's fine, one line each (the why is in the tooltip).
-  const problems = check?.verdict.filter((v) => v.status === 'bad' || v.status === 'warn') ?? [];
+  // info: what the browser version can't check itself, with how to check it by hand.
+  const problems = check?.verdict.filter((v) => v.status === 'bad' || v.status === 'warn' || v.status === 'info') ?? [];
   const fine = check?.verdict.filter((v) => v.status === 'fine' || v.status === 'fixed') ?? [];
   return (
     <div className="flex flex-col gap-2.5">
@@ -116,8 +117,8 @@ export function NetChecklist({ net }: { net: ReturnType<typeof useNetCheck> }) {
                 transition={{ delay: i * 0.07, duration: 0.3 }}
                 className="flex items-start gap-3 rounded-2xl bg-tint/[0.045] px-4 py-[clamp(8px,1.4vh,12px)]"
               >
-                <span className={cn('mt-0.5 grid size-8 shrink-0 place-items-center rounded-full', v.status === 'bad' ? 'bg-bad-soft text-bad' : 'bg-warn-soft text-warn')}>
-                  <AlertTriangle className="size-4" />
+                <span className={cn('mt-0.5 grid size-8 shrink-0 place-items-center rounded-full', v.status === 'bad' ? 'bg-bad-soft text-bad' : v.status === 'info' ? 'bg-tint/[0.07] text-muted-foreground' : 'bg-warn-soft text-warn')}>
+                  {v.status === 'info' ? <Info className="size-4" /> : <AlertTriangle className="size-4" />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -321,6 +322,23 @@ export function UpdateFixes() {
       </div>
     );
   if (u.state !== 'failed') return null;
+  const download = () => (api?.manualUpdate ? api.manualUpdate() : window.open(u.manualUrl ?? 'https://github.com/Gabaniasty/sidesave/releases/latest', '_blank', 'noopener'));
+  // manual: this copy never updates itself (a Mac app outside Apple's developer program, the browser version): just
+  // the download.
+  if (u.kind === 'manual')
+    return (
+      <div className="flex flex-col gap-3 rounded-2xl bg-select-soft p-4">
+        <p className="text-[13.5px] leading-relaxed">
+          <span className="font-semibold">Version {u.version} is out.</span> {u.reason}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={download}>
+            <Download />
+            Download it
+          </Button>
+        </div>
+      </div>
+    );
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-warn-soft p-4">
       <p className="text-[13.5px] leading-relaxed">
@@ -338,7 +356,7 @@ export function UpdateFixes() {
             Try again
           </Button>
         )}
-        <Button variant="secondary" onClick={() => (api?.manualUpdate ? api.manualUpdate() : window.open(u.manualUrl ?? 'https://github.com/Gabaniasty/sidesave/releases/latest'))}>
+        <Button variant="secondary" onClick={download}>
           <Download />
           Download it myself
         </Button>

@@ -1,5 +1,6 @@
 import { Check, Copy, FolderOpen, RotateCw, Save, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { packageInfo } from '../lib/browserShell';
 import { useEngine } from '../lib/engine';
 import { errorText } from '../lib/sg';
 import { APP_NAME } from './layout';
@@ -160,7 +161,9 @@ export function LogConsole({ open, onClose }: { open: boolean; onClose: () => vo
           className="mx-6 mb-3 min-h-[240px] flex-1 overflow-auto rounded-xl border border-line bg-black/30 p-4 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-foreground/90"
         >
           {!api?.readLog
-            ? 'The log is read by the desktop app. Open GTA 6 Unlocks itself to see it (this is the browser preview).'
+            ? packageInfo()
+              ? 'In the browser version the save engine writes its log in the Terminal window that runs GTA 6 Unlocks. Copy it from there.'
+              : 'The log is read by the desktop app. Open GTA 6 Unlocks itself to see it (this is the browser preview).'
             : text || 'No log yet for this run.'}
         </pre>
 

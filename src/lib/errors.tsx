@@ -45,7 +45,7 @@ export function useJobErrorReports() {
     const safe = WRITES_BACK.has(String(job.kind))
       ? ' Your saves are safe: the originals are backed up on this PC and nothing on the PS5 was deleted. You can undo with “Put the original back”.'
       : '';
-    const action = typeof window !== 'undefined' && window.sidesave ? { label: 'View logs', onClick: () => openLogs() } : undefined;
+    const action = typeof window !== 'undefined' && window.sidesave?.readLog ? { label: 'View logs', onClick: () => openLogs() } : undefined;
     const show = (tail: string) => toast.error(titleFor(job), { description: cause + safe + tail, duration: Infinity, action });
 
     const saver = typeof window !== 'undefined' ? window.sidesave?.saveErrorLog : undefined;

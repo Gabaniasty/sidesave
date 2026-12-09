@@ -13,7 +13,7 @@ type Phase = 'pick' | 'loading' | 'applying' | 'done' | 'error';
 
 /**
  * Ready-made saves: pick one, and it replaces the save chosen on the Choose screen. The engine keeps that save's own file
- * on this PC first (Put the original back undoes it) and locks the new one to the player's account with GarlicSaves.
+ * on this PC first (Put the original back undoes it) and the engine locks the new one to the player's account with GarlicSaves when it is sent back (engine 1.56.0).
  * Then the editor opens on it, so the player can still change anything before sending.
  */
 export function PresetDialog({ open, target, onClose, onApplied }: { open: boolean; target: Slot | null; onClose: () => void; onApplied: (file: string, preset: SavePreset) => void }) {
@@ -226,8 +226,8 @@ function Progress({ preset, phase, job, target }: { preset: SavePreset; phase: P
           </span>
           <span className="text-[13px] text-muted-foreground">
             {phase === 'done'
-              ? 'It’s locked to your account and ready to send. Change anything you like in the editor first, or go straight to Review and send.'
-              : 'GarlicSaves locks it to your PS5 account. This can take a few minutes when they’re busy; keep this window open.'}
+              ? 'It’s in place and ready to send (it’s locked to your account as it goes back). Change anything you like in the editor first, or go straight to Review and send.'
+              : 'Checking the save and putting it in place. Keep this window open.'}
           </span>
         </div>
       </div>

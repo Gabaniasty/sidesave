@@ -261,7 +261,10 @@ export function hintText(code: string | undefined) {
 export const STAGES = {
   pair: ['pair_waiting_console', 'pair_reading', 'paired'],
   download: ['connecting', 'need_power', 'reading_list', 'downloading', 'decrypting', 'ready'],
-  patch: ['patching', 'encrypting', 'importing', 'ready_to_upload'],
-  recover: ['recover_check', 'encrypting', 'importing', 'ready_to_upload'],
-  upload: ['preparing', 'waiting_console', 'console_connected', 'transferring', 'uploaded'],
+  // Engine 1.56.0 keeps an edited save on this computer and encrypts it once, when it is sent back: saving edits (and
+  // putting in a ready-made save) no longer waits on GarlicSaves, and the send-back starts by encrypting. A send-back
+  // with nothing to encrypt starts at preparing, so the first two stops show as passed.
+  patch: ['patching', 'ready_to_upload'],
+  recover: ['recover_check', 'ready_to_upload'],
+  upload: ['encrypting', 'importing', 'preparing', 'waiting_console', 'console_connected', 'transferring', 'uploaded'],
 };

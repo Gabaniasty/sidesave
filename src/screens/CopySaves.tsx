@@ -10,6 +10,9 @@ import { droppedEarly, ps5LeftWaiting, type GarlicHealth } from '../lib/sg';
 const AUTO_TRIES = 2;
 const AUTO_WAIT = 20;
 
+/** The store region of a GTA VI copy, as the engine reads it from the PS5's catalogue (state.titleCopy, job.accounts). */
+const REGION: Record<string, string> = { americas: 'Americas copy', europe: 'Europe copy', japan: 'Japan copy', asia: 'Asia copy', korea: 'Korea copy' };
+
 export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
   const { state, act } = useEngine();
   const [error, setError] = useState<string | null>(null);
@@ -78,9 +81,20 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
             <div className="flex flex-col gap-3">
               <span className="text-[15px] font-medium">Which PS5 account?</span>
               {(job.accounts ?? []).map((a) => (
-                <Button key={a.id} variant="secondary" className="justify-between" onClick={async () => setError(await act('/api/choose-account', { owner: a.id }))}>
+                // Engine 1.56.0 lists one entry per account and GTA VI title ID (a copy from two store regions shows
+                // twice) and takes the pair back; older engines listed accounts with a save count.
+                <Button
+                  key={`${a.id}:${a.title ?? ''}`}
+                  variant="secondary"
+                  className="justify-between"
+                  onClick={async () => setError(await act('/api/choose-account', a.title ? { owner: a.id, title: a.title } : { owner: a.id }))}
+                >
                   {a.name}
-                  <span className="text-muted-foreground">{a.saves} saves</span>
+                  <span className="text-muted-foreground">
+                    {[a.region ? REGION[a.region] ?? a.region : null, a.savedAt ? `saved ${new Date(a.savedAt).toLocaleDateString()}` : null, a.saves != null ? `${a.saves} saves` : null]
+                      .filter(Boolean)
+                      .join(' · ') || a.title}
+                  </span>
                 </Button>
               ))}
             </div>

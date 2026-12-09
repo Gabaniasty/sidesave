@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '../../lib/cn';
 import { money } from '../../lib/draft';
-import type { MoneyItem } from '../../lib/sg';
+import { slotItems, type MoneyItem } from '../../lib/sg';
 import { ExperimentalTag, Section, Unavailable, Why, type TabProps } from './common';
 
 const NAME = (x: MoneyItem) =>
@@ -25,7 +25,7 @@ function parse(s: string): number | undefined {
 }
 
 export function Money({ slot, draft, setDraft, safe }: TabProps) {
-  const all = slot.items.filter((x) => ['bank', 'savings', 'cash', 'stash', 'pending'].includes(x.kind));
+  const all = slotItems(slot).filter((x) => ['bank', 'savings', 'cash', 'stash', 'pending'].includes(x.kind));
   const items = all.filter((x) => !safe || !x.experimental);
   const hidden = all.filter((x) => safe && x.experimental).map(NAME);
   if (!items.length)

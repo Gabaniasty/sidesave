@@ -6,7 +6,7 @@ import { CountUp, Meter, Ring } from '../../components/stats';
 import { cn } from '../../lib/cn';
 import { lines, money, whoName, WHO, type Draft, type Who } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
-import { q, type MoneyItem, type Slot } from '../../lib/sg';
+import { q, slotItems, type MoneyItem, type Slot } from '../../lib/sg';
 
 /*
  * The Overview: what this save holds right now, read from the engine with the same calls the tabs use. Each card reads
@@ -188,7 +188,7 @@ function CompletionBody({ data, error, loading }: Loaded<Comp>) {
 // ---------------------------------------------------------------- Money
 
 function MoneyBody({ slot, draft }: { slot: Slot; draft: Draft }) {
-  const items = slot.items.filter((x) => ['bank', 'savings', 'cash', 'stash', 'pending'].includes(x.kind) && !x.empty);
+  const items = slotItems(slot).filter((x) => ['bank', 'savings', 'cash', 'stash', 'pending'].includes(x.kind) && !x.empty);
   if (!items.length) return <Couldnt why="This save has no money accounts the engine can read." />;
   const after = (x: MoneyItem) => draft.money[`${x.inv}:${x.idx}`]?.newValue;
   const total = items.reduce((s, x) => s + x.value, 0);

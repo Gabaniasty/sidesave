@@ -500,3 +500,9 @@ dialog *,
     animation: none;
   }
 }
+
+/* Garment pictures (Save Garage's catalogue renders, transparent): a soft studio backdrop so black and white clothes
+   both read, in the night and the day theme alike. */
+.thumb-bg {
+  background: radial-gradient(120% 100% at 50% 30%, #a7a3b6 0%, #8a8699 65%, #767286 100%);
+}

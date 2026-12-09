@@ -1,11 +1,13 @@
 import { Check, Eraser, Plus, Replace, Shirt, Undo2 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
+import { Thumb } from '../../components/Thumb';
 import { Button, Tag } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import type { Who } from '../../lib/draft';
 import { whoName } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
+import { outfitArtFor, useOutfitArt, useThumbs, type OutfitArt, type Thumbs } from '../../lib/thumbs';
 import { Chips, Explain, Loading, SearchBox, Section, Unavailable, Why, WhoSwitch, type TabProps } from './common';
 
 type CatItem = { id: string; k: string; c?: string; cat?: string; s?: string; tg?: string[]; n?: string; t?: string };
@@ -113,6 +115,8 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
   const [group, setGroup] = useState('All');
   const [find, setFind] = useState('');
   const [limit, setLimit] = useState(PAGE);
+  const thumbs = useThumbs();
+  const art = useOutfitArt();
 
   const ch = mine.data?.characters.find((c) => c.key === who);
   const letter = who === 'lucia' ? 'L' : 'J';
@@ -189,6 +193,8 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
     const n = nameOf(i);
     const tg = i.tg ?? [];
     const flag = tg.includes('edited') ? TAG_WHY.edited : tg.includes('story') ? TAG_WHY.story : null;
+    // Clothing has Save Garage's catalogue pictures; the other looks (make-up, tattoos, phone mods) don't.
+    const pic = !!thumbs && i.k === 'clothing';
     return (
       <li key={i.id} className="flex">
         <Explain why={!on && room <= 0 ? fullWhy : undefined} className="w-full">
@@ -199,10 +205,16 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
             disabled={!on && room <= 0}
             title={flag ?? undefined}
             className={cn(
-              'flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+              'flex min-h-14 w-full items-center gap-3 rounded-xl border py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+              pic ? 'pr-4 pl-2.5' : 'px-4',
               on ? 'border-select bg-select-soft' : 'border-line bg-surface hover:border-line-strong',
             )}
           >
+            {pic && (
+              <span className="thumb-bg grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg">
+                <Thumb src={thumbs!.url(who, i.id)} alt="" className="size-16" fallback={<Shirt className="size-5 text-white/60" strokeWidth={1.5} />} />
+              </span>
+            )}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className={cn('truncate text-[14px]', n.anon && 'text-foreground/80')}>{n.name}</span>
               {(n.sub || flag) && (
@@ -245,7 +257,7 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
       ) : (
         <>
           <ShopFix who={who} rem={stuckRem} draft={draft} setDraft={setDraft} />
-          <Outfits who={who} oc={oc} error={mine.data.errors?.outfits} draft={draft} setDraft={setDraft} />
+          <Outfits who={who} oc={oc} error={mine.data.errors?.outfits} draft={draft} setDraft={setDraft} thumbs={thumbs} art={art} />
 
           <Section
             title="Clothes and looks"
@@ -344,7 +356,10 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
             )}
             <p className="text-[12px] leading-relaxed text-muted-foreground">
               Names are the game’s where it has one. Others are the garment type with its style and colour numbers, as the game files them. A few items only
-              have an ID.
+              have an ID.{' '}
+              {thumbs
+                ? 'Pictures are Save Garage’s renders of each garment’s 3D model, so colours can look a little different in the game.'
+                : 'Garment pictures load from Save Garage’s site when this computer is online.'}
             </p>
           </Section>
         </>
@@ -418,12 +433,16 @@ function Outfits({
   error,
   draft,
   setDraft,
+  thumbs,
+  art,
 }: {
   who: Who;
   oc: OutfitChar | undefined;
   error?: string;
   draft: TabProps['draft'];
   setDraft: TabProps['setDraft'];
+  thumbs: Thumbs | null;
+  art: OutfitArt;
 }) {
   const cur = draft.outfits[who];
   const picked = new Set(cur?.ids ?? []);
@@ -588,22 +607,26 @@ function Outfits({
               const sn = slots.find((s) => s.slot === o.slot)?.n;
               const where = sn ? `Its slot (${sn})` : 'Its slot';
               const inUse = holder ? `${where} holds ${title(holder)}, copied in earlier.` : `${where} holds one of your own outfits.`;
+              const look = {
+                art: outfitArtFor(art, { id: o.id, who, slot: o.slot, slotNum: sn, name: o.name }),
+                pics: thumbs ? (o.garments ?? []).map((g) => thumbs.url(who, g.id)).filter((u): u is string => !!u) : [],
+              };
 
               if (blocked)
                 return (
-                  <OutfitCard key={o.id} name={title(o)} state="off" status="Can’t be added here">
+                  <OutfitCard key={o.id} look={look} name={title(o)} state="off" status="Can’t be added here">
                     <Why>Its clothes go into the wardrobe first, and this character’s inventory can’t be read in this save.</Why>
                   </OutfitCard>
                 );
 
               if (o.state === 'add')
-                return <OutfitCard key={o.id} name={title(o)} state={on ? 'on' : 'add'} status={on ? 'Added' : 'Empty slot, ready to add'} onClick={() => set(o, !on)} />;
+                return <OutfitCard key={o.id} look={look} name={title(o)} state={on ? 'on' : 'add'} status={on ? 'Added' : 'Empty slot, ready to add'} onClick={() => set(o, !on)} />;
 
               // its slot is being emptied: it can go in like any other
               if (emptied)
                 return (
                   <OutfitCard
-                    key={o.id}
+                    key={o.id} look={look}
                     name={title(o)}
                     state={on ? 'replace' : 'add'}
                     status={
@@ -621,14 +644,14 @@ function Outfits({
 
               if (o.state === 'has')
                 return (
-                  <OutfitCard key={o.id} name={title(o)} state="has" status="Already yours">
+                  <OutfitCard key={o.id} look={look} name={title(o)} state="has" status="Already yours">
                     <Why>This save already has this exact outfit in its slot, so there’s nothing to add. Wear it from the wardrobe in the game.</Why>
                   </OutfitCard>
                 );
 
               // slot_in_use (or an unknown state): offer the replace
               return (
-                <OutfitCard key={o.id} name={title(o)} state="off" status="Slot in use">
+                <OutfitCard key={o.id} look={look} name={title(o)} state="off" status="Slot in use">
                   <Why>{inUse} Replace it, or keep yours.</Why>
                   <Button variant="secondary" size="sm" className="self-start" onClick={() => set(o, true, true)}>
                     <Replace className="size-3.5" />
@@ -650,30 +673,47 @@ function Outfits({
   );
 }
 
+/** Pieces of an outfit shown as pictures under its name, at most this many (then "+n"). */
+const STRIP = 6;
+
 function OutfitCard({
   name,
   status,
   state,
+  look,
   onClick,
   children,
 }: {
   name: string;
   status: string;
   state: 'add' | 'on' | 'has' | 'off' | 'replace';
+  /** art: the player's own picture of the outfit; pics: its garments' catalogue pictures. */
+  look?: { art: string | null; pics: string[] };
   onClick?: () => void;
   children?: ReactNode;
 }) {
   const picked = state === 'on' || state === 'replace';
+  const pics = look?.pics ?? [];
+  const icon = (
+    <span
+      className={cn(
+        'grid size-9 shrink-0 place-items-center rounded-full',
+          state === 'on' ? 'bg-primary/20 text-primary' : state === 'replace' ? 'bg-warn-soft text-warn' : state === 'has' ? 'bg-ok-soft text-ok' : 'bg-tint/[0.06] text-muted-foreground',
+      )}
+    >
+      {state === 'has' || state === 'on' ? <Check className="size-4" strokeWidth={2.5} /> : state === 'replace' ? <Replace className="size-4" /> : <Shirt className="size-4" strokeWidth={1.75} />}
+    </span>
+  );
   const head = (
     <>
-      <span
-        className={cn(
-          'grid size-9 shrink-0 place-items-center rounded-full',
-          state === 'on' ? 'bg-primary/20 text-primary' : state === 'replace' ? 'bg-warn-soft text-warn' : state === 'has' ? 'bg-ok-soft text-ok' : 'bg-tint/[0.06] text-muted-foreground',
-        )}
-      >
-        {state === 'has' || state === 'on' ? <Check className="size-4" strokeWidth={2.5} /> : state === 'replace' ? <Replace className="size-4" /> : <Shirt className="size-4" strokeWidth={1.75} />}
-      </span>
+      {look?.art ? (
+        <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-tint/[0.05]">
+          <Thumb src={look.art} alt="" className="size-16 object-cover" fallback={<span className="grid size-16 place-items-center">{icon}</span>} />
+          {(state === 'has' || state === 'on' || state === 'replace') && <span className="absolute right-1 bottom-1 scale-75">{icon}</span>}
+        </span>
+      ) : (
+        icon
+      )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[14px] font-medium">{name}</span>
         <span className={cn('text-[12px]', state === 'replace' ? 'text-warn' : state === 'has' ? 'text-ok' : 'text-muted-foreground')}>{status}</span>
@@ -691,14 +731,33 @@ function OutfitCard({
         )}
       >
         {onClick ? (
-          <button type="button" aria-pressed={picked} onClick={onClick} className="-m-3 flex items-center gap-3 rounded-xl p-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
-            {head}
+          <button type="button" aria-pressed={picked} onClick={onClick} className="-m-3 flex flex-col gap-3 rounded-xl p-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
+            <span className="flex w-full items-center gap-3">{head}</span>
+            {pics.length > 0 && <PieceStrip pics={pics} />}
           </button>
         ) : (
-          <span className="flex w-full items-center gap-3">{head}</span>
+          <>
+            <span className="flex w-full items-center gap-3">{head}</span>
+            {pics.length > 0 && <PieceStrip pics={pics} />}
+          </>
         )}
         {children}
       </div>
     </li>
+  );
+}
+
+/** An outfit's pieces as small pictures (Save Garage's catalogue renders), the first few and a count of the rest. */
+function PieceStrip({ pics }: { pics: string[] }) {
+  const more = pics.length - STRIP;
+  return (
+    <span className="flex items-center gap-1" aria-hidden="true">
+      {pics.slice(0, STRIP).map((u) => (
+        <span key={u} className="thumb-bg grid size-11 shrink-0 place-items-center overflow-hidden rounded-md">
+          <Thumb src={u} alt="" className="size-11" />
+        </span>
+      ))}
+      {more > 0 && <span className="tabular grid h-11 shrink-0 place-items-center px-1.5 text-[12px] text-muted-foreground">+{more}</span>}
+    </span>
   );
 }

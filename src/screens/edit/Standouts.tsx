@@ -94,7 +94,7 @@ export function Standouts({
   const picks = draft.garageStandouts ?? [];
 
   const owned = new Set(properties.filter((p) => p.owned && p.kind === 'garage').map((p) => p.id));
-  const used = new Set(picks.map((p) => p.spot));
+  const used = new Set([...picks.map((p) => p.spot), ...(draft.garageShared ?? []).flatMap((x) => (x.spot ? [x.spot] : []))]);
   const open = spots.filter((s) => s.free && !s.ambient && owned.has(s.property) && !used.has(s.id));
   const spot = open.find((s) => s.id === spotPick) ?? open[0];
   const spotText = (s: Spot) => `${s.label} · Spot ${s.index + 1}`;

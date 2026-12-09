@@ -217,6 +217,19 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
     case '/api/equip':
       // Wearing now's Take off lookup: the engine's preview of clearing one worn mark (equip.py, nothing written)
       return { item: { name: 'demo' }, preview: [{ what: 'equip', from: 'worn', to: 'off' }] };
+    case '/api/garage/share': {
+      // the engine's share of the story-complete preset's '72 Tulip (vehicleshare.py, 1.56.0), for every demo car
+      const vs = (await import('./fakeVehicleShare.json')).default;
+      return vs.share;
+    }
+    case '/api/garage/import': {
+      const vs = (await import('./fakeVehicleShare.json')).default;
+      const b = (body ?? {}) as { code?: string; text?: string; car?: unknown; target?: { spot?: string; replace?: string; plate?: string } };
+      if (b.code != null && !/SGV\s*1\s*-/i.test(b.code)) return { refused: /SG\s*1\s*-[LJ]/i.test(b.code) ? 'share_outfit_code' : 'share_not_code', detail: null };
+      const t = b.target;
+      const trial = t ? { log: [{ what: 'garage', step: 'shared', label: `Shared car added: ${vs.import.check.label}${t.plate ? `, plate ${t.plate}` : ''}` }] } : null;
+      return { cars: [{ ...vs.import, trial, sent: {}, experimental: true, tested: true }] };
+    }
     case '/api/garage/mods':
       return { experimental: true, tested: false, note: '', slots: [], models: {}, names: {}, groups: {} };
     case '/api/items/catalog':

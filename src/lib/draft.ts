@@ -74,6 +74,9 @@ export type Draft = {
   /** Standout vehicles (engine garage.py STANDOUT VEHICLES, experimental): a whole car from its recipe, into an indoor
    *  spot of a standard garage the save already owns. */
   garageStandouts?: { model: string; preset: string; spot: string; label: string; spotLabel: string; base: string }[];
+  /** Cars from vehicle share codes or files (engine vehicleshare.py, experimental): the code, else the car as
+   *  /api/garage/import read it from a file, into a free spot or in place of a car (by record id), with an optional plate. */
+  garageShared?: { id: string; code?: string; car?: unknown; spot?: string; replace?: string; plate?: string; label: string; where: string }[];
   /** Unlock tracker removal at mod shops before Randy's Mamba mission (experimental, tested on a PS5). */
   garageTracker?: boolean;
   /** Clear the red tag on cars an editor added (experimental). */
@@ -184,7 +187,8 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   const mods = Object.values(d.garageMods ?? {}).filter((m) => Object.keys(m.set).length);
   const untrack = d.garageUntrack ?? [];
   const standouts = d.garageStandouts ?? [];
-  if (standouts.length || d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || untrack.length || d.garageTracker) {
+  const shared = d.garageShared ?? [];
+  if (shared.length || standouts.length || d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || untrack.length || d.garageTracker) {
     body.garage = {
       // the standouts first: each names its spot, and an add without one takes the first free spot, so it never takes theirs
       add: [
@@ -197,9 +201,12 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
       ...(mods.length ? { mods: mods.map(({ key, set }) => ({ key, set })) } : {}),
       ...(untrack.length ? { untrack: untrack.map((u) => u.key) } : {}),
       ...(d.garageTracker ? { tracker: true } : {}),
+      ...(shared.length
+        ? { shared: shared.map((x) => ({ ...(x.code ? { code: x.code } : { car: x.car }), ...(x.replace ? { replace: x.replace } : { spot: x.spot }), ...(x.plate ? { plate: x.plate } : {}) })) }
+        : {}),
       ...(d.garageGive.length ? { properties: { give: d.garageGive.map((g) => g.id), ledger: true } } : {}),
       ...(Object.keys(d.plates).length ? { plates: Object.values(d.plates).map(({ key, from, to }) => ({ key, from, to })) } : {}),
-      experimental: standouts.length > 0 || d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
+      experimental: shared.length > 0 || standouts.length > 0 || d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
       ...(isAutosave(slot) ? { autosave: true } : {}),
     };
   }
@@ -328,6 +335,8 @@ export function lines(d: Draft): Line[] {
   for (const [k, u] of Object.entries(d.garageUpgrades ?? {}))
     if (u.add.length)
       out.push({ group: 'Garage', label: `Upgrades · ${u.label}`, value: u.add.join(', '), remove: (x) => ({ ...x, garageUpgrades: omit(x.garageUpgrades ?? {}, k) }) });
+  for (const x of d.garageShared ?? [])
+    out.push({ group: 'Garage', label: 'Add shared car (experimental)', value: `${x.label} → ${x.where}${x.plate ? `, plate ${x.plate}` : ''}`, remove: (y) => ({ ...y, garageShared: (y.garageShared ?? []).filter((z) => z.id !== x.id) }) });
   for (const s of d.garageStandouts ?? [])
     out.push({ group: 'Garage', label: 'Add standout (experimental)', value: `${s.label} → ${s.spotLabel}`, remove: (x) => ({ ...x, garageStandouts: (x.garageStandouts ?? []).filter((y) => y.spot !== s.spot) }) });
   for (const u of d.garageUntrack ?? [])

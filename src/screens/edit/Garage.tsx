@@ -8,10 +8,11 @@ import { vehiclePic } from '../../lib/art';
 import { cn } from '../../lib/cn';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
+import { ModShop, type ModCar, type ModsCatalogue } from './ModShop';
 import { Chips, ExperimentalTag, Explain, Loading, PickRow, SearchBox, Section, Unavailable, type TabProps } from './common';
 
 type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string; special?: boolean; policeLook?: boolean };
-type Vehicle = {
+type Vehicle = ModCar & {
   model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean; plateWhy?: string | null;
   guid?: string; tracked?: boolean; storage?: string | null; tagged?: boolean; untagEdit?: boolean; upgradeEdit?: boolean; upgrades?: { installed: string[]; canAdd: string[]; blocked: string[] } | null;
 };
@@ -24,6 +25,7 @@ type GarageData = {
   maxVehicles: number;
   problem: string | null;
   untag?: { count: number } | null;
+  mods?: ModsCatalogue;
 };
 
 /** Classes that can't leave a car garage: no story-mode hangar or dock, and trains and trailers aren't driven on their own. */
@@ -269,6 +271,19 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
           />
         )}
       </Section>
+
+      <ModShop
+        cars={data.vehicles}
+        catalogue={data.mods}
+        draft={draft}
+        setDraft={setDraft}
+        safe={safe}
+        thumb={(c) => <VehicleArt src={picOf(c as Vehicle, modelOf(c as Vehicle))} label={c.label} cls={modelOf(c as Vehicle)?.class} />}
+        whereText={(c) => {
+          const p = c.property ? data.properties.find((x) => x.id === c.property) : null;
+          return p ? `${p.label}${c.spot != null ? ` · Spot ${c.spot + 1}` : ''}` : (WHERE[c.where] ?? c.where);
+        }}
+      />
 
       {buyable.length > 0 && (
         <Section

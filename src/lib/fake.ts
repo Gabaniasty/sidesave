@@ -199,6 +199,8 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return fakeSlot();
     case '/api/garage':
       return fakeGarage(file);
+    case '/api/garage/mods':
+      return { experimental: true, tested: false, note: '', slots: [], models: {}, names: {}, groups: {} };
     case '/api/items/catalog':
       return FAKE_CATALOG;
     case '/api/items':
@@ -327,11 +329,18 @@ async function fakeGarage(file: string) {
     catalogue.push({ model, name, label, class: cls, tag: seen ? 'garage_seen' : 'garage_unseen', seen: false, edition: false, owned: false, donor: null });
   }
   const owned = catalogue.slice(0, 3);
+  // real cars of the story-complete preset with their mods, and the engine's mod slots for their models (1.56.0)
+  const real = (await import('./fakeGarageMods.json')).default as { vehicles: Record<string, unknown>[]; mods: unknown };
+  let spot = 3;
   return {
-    vehicles: owned.map((c, i) => ({ model: c.model, label: c.label, where: 'garage', property: 'g1', spot: i, spotId: `g1:${i}`, record: 'game', key: `k${i}`, plate: i === 0 ? 'EN4  76T' : null, plateEdit: i === 0, plateWhy: i === 0 ? null : 'not_parked', guid: (0x1000 + i).toString(16).padStart(16, '0'), tagged: i === 1, untagEdit: i === 1, upgradeEdit: i === 0, upgrades: i === 0 ? { installed: [], canAdd: ['turbo', 'transmission', 'nitrous'], blocked: [] } : null })),
+    vehicles: [
+      ...owned.map((c, i) => ({ model: c.model, label: c.label, where: 'garage', property: 'g1', spot: i, spotId: `g1:${i}`, record: 'game', key: `k${i}`, plate: i === 0 ? 'EN4  76T' : null, plateEdit: i === 0, plateWhy: i === 0 ? null : 'not_parked', guid: (0x1000 + i).toString(16).padStart(16, '0'), tagged: i === 1, untagEdit: i === 1, upgradeEdit: i === 0, upgrades: i === 0 ? { installed: [], canAdd: ['turbo', 'transmission', 'nitrous'], blocked: [] } : null, modEdit: false, modWhy: 'no_slots' })),
+      ...real.vehicles.map((v) => (v.where === 'garage' ? { ...v, property: 'g1', spot: spot++, plate: null, plateEdit: false, plateWhy: 'layout' } : { ...v, plate: null, plateEdit: false })),
+    ],
+    mods: real.mods,
     untag: { count: 1, experimental: true, tested: false },
-    spots: Array.from({ length: 10 }, (_, i) => ({ id: `g1:${i}`, property: 'g1', label: 'Little Havana garage', garage: 'garage_10', ambient: false, index: i, free: i >= 3, experimental: false })),
-    freeSpots: 7,
+    spots: Array.from({ length: 10 }, (_, i) => ({ id: `g1:${i}`, property: 'g1', label: 'Little Havana garage', garage: 'garage_10', ambient: false, index: i, free: i >= 7, experimental: false })),
+    freeSpots: 3,
     properties: [
       { id: 'g1', kind: 'garage', label: 'Little Havana garage', name: 'garage_10', owned: true, experimental: false, garages: 1 },
       { id: 'g2', kind: 'garage', label: 'Downtown garage', name: 'garage_06', owned: false, experimental: false, garages: 1 },

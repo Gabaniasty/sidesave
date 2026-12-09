@@ -6,12 +6,17 @@ import { cn } from '../../lib/cn';
 import { whoName, WHO, type Who } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
-import { Loading, PickRow, Section, Unavailable, WhoSwitch, Why, type TabProps } from './common';
+import { ExperimentalTag, Loading, PickRow, Section, Unavailable, WhoSwitch, Why, type TabProps } from './common';
 import { GunParts, type GunCatalog, type GunInv } from './GunParts';
 
 type Gun = { id: string; name: string; label: string; kind: string; fromName?: string };
+/** A standout weapon (engine guns.py STANDOUT WEAPONS): a reward or ex-con finish of a gun, written as picking it up does. */
+type StandoutGun = { id: string; label: string; gun: string; gunLabel: string; name: string; state: 'ready' | 'needs_gun' | 'layout'; ps5Tested?: boolean; story?: boolean; needs: Who[] };
 type SlotDetail = {
-  guns: { characters: { key: Who; name: string; problem: string | null; offered: Gun[]; owned: Gun[]; experimental?: Gun[]; copyable?: Gun[] }[] } | null;
+  guns: {
+    characters: { key: Who; name: string; problem: string | null; offered: Gun[]; owned: Gun[]; experimental?: Gun[]; copyable?: Gun[] }[];
+    standout?: { active: Who | null; problem: string | null; owned: number; weapons: StandoutGun[] } | null;
+  } | null;
   missingAmmo?: { characters: { key: Who; problem: string | null; missing: { id: string; label: string; full: number }[] }[] } | null;
   consumables: { characters: { key: Who; problem: string | null; consumables: { id: string; label: string; value: number; max: number; state: string }[] }[] } | null;
   ammo: { inv: number; idx: number; label: string; value: number; full: number | null; max: number }[];
@@ -182,6 +187,8 @@ export function Weapons({ slot, draft, setDraft, art, safe }: TabProps) {
         )}
       </Section>
 
+      {data.guns?.standout && <StandoutWeapons so={data.guns.standout} draft={draft} setDraft={setDraft} safe={safe} art={art} />}
+
       {inv.data && catalog.data && !safe && (
         <GunParts
           who={who}
@@ -230,5 +237,104 @@ function GunGrid({ guns, picked, art, onToggle }: { guns: Gun[]; picked: Set<str
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * Standout weapons (Save Garage 1.53.1+, engine guns.py STANDOUT WEAPONS; vyriith, #156; 1.56.0 adds Gil's Kalinga .50):
+ * the reward and ex-con finishes of the game's award catalogue, each written the way picking it up in the world writes
+ * it: the kit under its gun for each character that lacks it (equipped on the character the save was made as) and its
+ * award id. The guns edit's `standout`. Experimental.
+ */
+function StandoutWeapons({ so, draft, setDraft, safe, art }: { so: NonNullable<NonNullable<SlotDetail['guns']>['standout']>; draft: TabProps['draft']; setDraft: TabProps['setDraft']; safe: boolean; art: TabProps['art'] }) {
+  const ready = so.weapons.filter((w) => w.state === 'ready');
+  const needs = so.weapons.filter((w) => w.state === 'needs_gun');
+  const odd = so.weapons.filter((w) => w.state === 'layout');
+  const picked = new Set((draft.standoutWeapons?.ids ?? []).filter((id) => ready.some((w) => w.id === id)));
+  const set = (ids: string[]) =>
+    setDraft((d) => ({ ...d, standoutWeapons: ids.length ? { ids, labels: Object.fromEntries(ids.map((id) => [id, so.weapons.find((w) => w.id === id)?.label ?? id])) } : undefined }));
+  const other = so.active === 'lucia' ? 'jason' : 'lucia';
+  return (
+    <Section
+      title="Standout weapons"
+      note={
+        so.problem
+          ? undefined
+          : `${ready.length === 1 ? '1 standout weapon can be added' : `${ready.length} standout weapons can be added`}${so.owned ? `. ${so.owned} already found` : ''}. Each one is written the way picking it up in the world writes it, for both characters.`
+      }
+      action={<ExperimentalTag />}
+    >
+      {so.problem ? (
+        <Unavailable
+          why={
+            so.problem === 'standout_character'
+              ? 'This save doesn’t say which character it was made as, so standout weapons can’t be added to it. Try a save the game wrote itself.'
+              : 'This save’s guns aren’t laid out the way the editor expects, so no standout weapons are added.'
+          }
+        />
+      ) : safe ? (
+        <Why>Standout weapons are experimental. Turn on Experimental features at the top to add them.</Why>
+      ) : (
+        <>
+          <Why>
+            Each finish goes under its gun, equipped for {so.active ? whoName(so.active) : 'the character the save was made as'} and in the locker for {so.active ? whoName(other) : 'the other one'}. The ones tagged Tested on a PS5 have shown up there this way; the rest aren’t tested on a PS5 yet. Keep a backup of the save.
+          </Why>
+          {ready.length > 0 ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" disabled={picked.size === ready.length} onClick={() => set(ready.map((w) => w.id))}>
+                  Pick all {ready.length}
+                </Button>
+                <Button variant="ghost" size="sm" disabled={!picked.size} onClick={() => set([])}>
+                  Clear
+                </Button>
+                <span className="self-center text-[13px] text-muted-foreground">{picked.size ? `${picked.size} picked` : 'None picked yet.'}</span>
+              </div>
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                {ready.map((w) => {
+                  const on = picked.has(w.id);
+                  const pic = weaponPic(art, w.name, w.gunLabel);
+                  return (
+                    <li key={w.id}>
+                      <button
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => set(on ? [...picked].filter((x) => x !== w.id) : [...picked, w.id])}
+                        className={cn('flex w-full flex-col gap-2 rounded-xl border p-3 text-left transition-colors', on ? 'border-select bg-select-soft' : 'border-line bg-surface hover:border-line-strong')}
+                      >
+                        <span className="grid h-16 place-items-center">
+                          {pic ? <img src={pic} alt="" className="max-h-16 w-auto" loading="lazy" /> : <Crosshair className="size-6 text-muted-foreground" strokeWidth={1.5} />}
+                        </span>
+                        <span className="flex items-center gap-2">
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate text-[14px] font-medium">{w.label}</span>
+                            <span className="truncate text-[12px] text-muted-foreground">{w.gunLabel}</span>
+                          </span>
+                          {on ? <Check className="size-4 shrink-0 text-select" strokeWidth={2.5} /> : <Plus className="size-4 shrink-0 text-muted-foreground" />}
+                        </span>
+                        {(w.ps5Tested || w.story) && (
+                          <span className="flex flex-wrap gap-1">
+                            {w.ps5Tested && <ExperimentalTag label="Tested on a PS5" />}
+                            {w.story && <ExperimentalTag label="Story weapon" />}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : (
+            <Why>{so.owned ? 'Lucia and Jason already have every standout weapon that can be added here.' : 'No standout weapons can be added to this save.'}</Why>
+          )}
+          {needs.length > 0 && (
+            <Why>
+              These need their gun first, for {needs.some((w) => w.needs.length > 1) ? 'Lucia, Jason or both' : 'one of them'}: {needs.map((w) => `${w.label} (the ${w.gunLabel}${w.needs.length ? `, for ${w.needs.map(whoName).join(' and ')}` : ''})`).join(', ')}. Add the gun above, save, then open the save here again.
+            </Why>
+          )}
+          {odd.length > 0 && <Why>These can’t be added, because the gun they go under isn’t laid out the way the game writes it: {odd.map((w) => w.label).join(', ')}.</Why>}
+        </>
+      )}
+    </Section>
   );
 }

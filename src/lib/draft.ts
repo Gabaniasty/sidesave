@@ -37,6 +37,9 @@ export type Draft = {
   ammo: Record<string, ValueEdit>;
   /** Guns to add. ids are all picks; exp marks the experimental recipes among them and copy the guns copied from the other character. */
   guns: Partial<Record<Who, { ids: string[]; labels: string[]; exp?: string[]; copy?: string[] }>>;
+  /** Standout weapons (engine guns.py STANDOUT WEAPONS, 1.53.1+, experimental): reward and ex-con finishes, for both
+   *  characters, by kit id. `labels`: what Changes shows. */
+  standoutWeapons?: { ids: string[]; labels: Record<string, string> };
   /** Ordinary ammo types a character doesn't carry yet, added at a full load (experimental). */
   missingAmmo?: Partial<Record<Who, boolean>>;
   consumables: Partial<Record<Who, boolean>>;
@@ -146,6 +149,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   }
   if (Object.keys(exp).length) guns.experimental = exp;
   if (Object.keys(copy).length) guns.copy = copy;
+  if (d.standoutWeapons?.ids.length) guns.standout = [...d.standoutWeapons.ids].sort();
   body.guns = guns;
   const miss = Object.fromEntries(Object.entries(d.missingAmmo ?? {}).filter(([, v]) => v).map(([k]) => [k, 'all']));
   if (Object.keys(miss).length) body.missingAmmo = miss;
@@ -306,6 +310,13 @@ export function lines(d: Draft): Line[] {
           return { ...x, takeOff: { ...x.takeOff, [w]: ids.length ? { ...cur, ids } : undefined } };
         },
       });
+  if (d.standoutWeapons?.ids.length)
+    out.push({
+      group: 'Weapons',
+      label: 'Standout weapons (experimental)',
+      value: d.standoutWeapons.ids.map((id) => d.standoutWeapons!.labels[id] ?? id).join(', '),
+      remove: (x) => ({ ...x, standoutWeapons: undefined }),
+    });
   if (d.fixVariants) out.push({ group: 'Weapons', label: 'Weapon variants', value: 'Make equippable', remove: (x) => ({ ...x, fixVariants: undefined }) });
   d.garageAdd.forEach((a) =>
     out.push({ group: 'Garage', label: a.unseen || a.police ? 'Add car (experimental)' : 'Add car', value: a.police ? `${a.label}, police look` : a.label, remove: (x) => ({ ...x, garageAdd: x.garageAdd.filter((y) => y.model !== a.model) }) }),

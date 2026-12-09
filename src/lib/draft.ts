@@ -389,7 +389,7 @@ export function lines(d: Draft): Line[] {
     out.push({
       group: 'Completion',
       label: d.completionLabels[k] ?? (k === 'stuntDiscovery' ? 'Stunt jumps discovered' : k),
-      value: 'Complete',
+      value: k === 'missedEvents' ? 'Re-offer' : k === 'storyFixes' ? 'Fix' : k === 'heistPrep' ? 'Add' : 'Complete',
       remove: (x) => ({ ...x, completion: omit(x.completion, k) }),
     });
   if (d.stats && Object.keys(d.stats).length)

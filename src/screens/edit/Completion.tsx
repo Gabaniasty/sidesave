@@ -4,6 +4,7 @@ import { Button, Spinner, Tag } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import type { Draft } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
+import { CompletionStory, type StoryParts } from './CompletionStory';
 import { api, errorText, q } from '../../lib/sg';
 import { Explain, Loading, PickRow, Section, Unavailable, Why, type TabProps } from './common';
 
@@ -120,6 +121,7 @@ export const COVER: Record<string, { part: string; exp?: boolean; coll?: string 
   pool: { part: 'activities2' }, minigolf: { part: 'activities2' }, drones: { part: 'activities2' }, bret: { part: 'activities2', exp: true },
   optionaltasks: { part: 'tasks', exp: true }, gangs: { part: 'gangs', exp: true },
 };
+const NO_LINE = new Set(['cheats', 'awards', 'missedEvents', 'storyFixes', 'heistPrep']);
 const PLAY_WHY: Record<string, string> = {
   story: 'Play the story missions: a save editor can’t finish them safely.',
 };
@@ -131,7 +133,8 @@ export function Completion({ slot, draft, setDraft, safe }: TabProps) {
   const [err, setErr] = useState<string | null>(null);
   const exp = !safe;
 
-  const picks = useMemo(() => Object.fromEntries(Object.entries(draft.completion).filter(([k]) => k !== 'cheats' && k !== 'awards')), [draft.completion]);
+  // the 100% preview's picks: the keys that change no 100% line stay out (upstream checklistPicks)
+  const picks = useMemo(() => Object.fromEntries(Object.entries(draft.completion).filter(([k]) => !NO_LINE.has(k))), [draft.completion]);
   const stats = useMemo(() => Object.values(draft.stats ?? {}), [draft.stats]);
   const key = JSON.stringify([picks, stats]);
   useEffect(() => {
@@ -314,6 +317,8 @@ export function Completion({ slot, draft, setDraft, safe }: TabProps) {
           />
         </Section>
       )}
+
+      <CompletionStory data={C as StoryParts} picks={draft.completion} set={set} safe={safe} />
 
       {lines.length > 0 && (
         <Section

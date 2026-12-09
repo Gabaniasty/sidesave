@@ -42,8 +42,12 @@ export type Draft = {
   consumables: Partial<Record<Who, boolean>>;
   /** Items to add. gun: for an attachment, camo, finish or kit, the owned gun it goes on. */
   items: Record<string, { owner: Who; item: string; label: string; gun?: string }>;
-  /** Saved outfits to copy in; `clear` lists the outfit slots (8 hex) emptied first, so an outfit picked for a slot in use replaces what's there. */
-  outfits: Partial<Record<Who, { ids: string[]; labels: string[]; clear?: string[] }>>;
+  /**
+   * Saved outfits to copy in (engine outfits.py, 1.56.0): `ids` go into the first free listed outfit slots, up to the
+   * game's 10; `clear` lists the outfit slots (8 hex) emptied first; `place` puts an added outfit into one of those
+   * cleared slots (a replace).
+   */
+  outfits: Partial<Record<Who, { ids: string[]; labels: string[]; clear?: string[]; place?: Record<string, string> }>>;
   /** Shop cosmetics (hair, make-up, nails, grillz, tattoos) to take out so a stuck barber / salon / tattoo shop works
    *  again (engine removeItems → items.remove). `items` are the 8-hex ids removable_status listed for that character. */
   removeCosmetics?: Partial<Record<Who, { items: string[]; count: number; byKind?: Record<string, number> }>>;
@@ -127,7 +131,10 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   const outfits = Object.fromEntries(
     Object.entries(d.outfits)
       .filter(([, v]) => v && (v.ids.length || v.clear?.length))
-      .map(([k, v]) => [k, v!.clear?.length ? { add: v!.ids, clear: v!.clear } : v!.ids]),
+      .map(([k, v]) => {
+        const place = Object.fromEntries(Object.entries(v!.place ?? {}).filter(([id, sl]) => v!.ids.includes(id) && v!.clear?.includes(sl)));
+        return [k, v!.clear?.length ? { add: v!.ids, clear: v!.clear, ...(Object.keys(place).length ? { place } : {}) } : v!.ids];
+      }),
   );
   if (Object.keys(outfits).length) body.outfits = outfits;
   const rc = Object.entries(d.removeCosmetics ?? {}).filter(([, v]) => v && v.items.length);

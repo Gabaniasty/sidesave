@@ -1,5 +1,5 @@
-import { Check, Eraser, Plus, Replace, Shirt, Undo2 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Check, Eraser, Plus, Shirt, Undo2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Thumb } from '../../components/Thumb';
 import { Button, Tag } from '../../components/ui';
 import { cn } from '../../lib/cn';
@@ -7,35 +7,17 @@ import type { Who } from '../../lib/draft';
 import { whoName } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
-import { outfitArtFor, useOutfitArt, useThumbs, type OutfitArt, type Thumbs } from '../../lib/thumbs';
+import { useOutfitArt, useThumbs } from '../../lib/thumbs';
+import { SavedOutfits, type OChar } from './SavedOutfits';
 import { Chips, Explain, Loading, SearchBox, Section, Unavailable, Why, WhoSwitch, type TabProps } from './common';
 
 type CatItem = { id: string; k: string; c?: string; cat?: string; s?: string; tg?: string[]; n?: string; t?: string };
 type Catalog = { items: CatItem[]; itemMax: number; types?: Record<string, string> };
-type Garment = { id: string; catalog?: boolean; owned?: boolean | null; n?: string | null };
-type Outfit = {
-  id: string;
-  name: string | null;
-  number: number;
-  slot?: string;
-  src?: string;
-  state: 'add' | 'has' | 'slot_in_use' | null;
-  garments?: Garment[];
-};
-type OutfitChar = {
-  key: Who;
-  name: string;
-  problem: string | null;
-  itemsProblem?: string | null;
-  free?: number | null;
-  outfits: Outfit[];
-  outfitSlots?: { slot: string; empty: boolean; has: string | null }[] | null;
-};
 /** Shop cosmetics (hair/make-up/nail/grillz/tattoo) the engine can take out of one character to unstick the shops. */
 type Removable = { items: string[]; count: number; byKind: Record<string, number>; unlisted: number };
 type ItemsData = {
   characters: { key: Who; name: string; problem: string | null; items: number; have: string[] }[];
-  outfits: { characters: OutfitChar[] } | null;
+  outfits: { characters: OChar[]; limit?: number } | null;
   /** Per character: what remove() can take out, or {problem} when the inventory can't be read. */
   removable?: Partial<Record<Who, Removable | { problem: string }>>;
   errors?: Record<string, string>;
@@ -257,7 +239,17 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
       ) : (
         <>
           <ShopFix who={who} rem={stuckRem} draft={draft} setDraft={setDraft} />
-          <Outfits who={who} oc={oc} error={mine.data.errors?.outfits} draft={draft} setDraft={setDraft} thumbs={thumbs} art={art} />
+          <SavedOutfits
+            who={who}
+            oc={oc}
+            limit={mine.data.outfits?.limit ?? 10}
+            error={mine.data.errors?.outfits}
+            draft={draft}
+            setDraft={setDraft}
+            thumbs={thumbs}
+            art={art}
+            safe={safe}
+          />
 
           <Section
             title="Clothes and looks"
@@ -417,347 +409,5 @@ function ShopFix({
         </p>
       </div>
     </Section>
-  );
-}
-
-/**
- * Saved outfits: complete outfits copied into a character's outfit slots. Each outfit belongs in one slot. An empty
- * slot is simply filled. A slot already in use can be emptied first and then filled ("Replace"), or every used slot can
- * be emptied at once ("Clear all"), after which any outfit can be picked. The engine does this itself: the outfits edit
- * is {add: [ids], clear: [slots]}, and it empties the slots before writing the outfits. The outfits that were in those
- * slots are gone from the edited save; the backup still has them.
- */
-function Outfits({
-  who,
-  oc,
-  error,
-  draft,
-  setDraft,
-  thumbs,
-  art,
-}: {
-  who: Who;
-  oc: OutfitChar | undefined;
-  error?: string;
-  draft: TabProps['draft'];
-  setDraft: TabProps['setDraft'];
-  thumbs: Thumbs | null;
-  art: OutfitArt;
-}) {
-  const cur = draft.outfits[who];
-  const picked = new Set(cur?.ids ?? []);
-  const clears = new Set(cur?.clear ?? []);
-  const title = (o: Outfit) => o.name ?? `Outfit ${o.number}`;
-  const itemsBlocked = (o: Outfit) => !!oc?.itemsProblem && (o.garments ?? []).some((g) => g.catalog);
-  const holderOf = (slot?: string) => {
-    const h = slot ? oc?.outfitSlots?.find((s) => s.slot === slot)?.has : null;
-    return h ? oc?.outfits.find((o) => o.id === h) : undefined;
-  };
-  // the outfit slots in use: the engine lists them; older engines only say so per outfit
-  const occupied = [
-    ...new Set(
-      oc?.outfitSlots
-        ? oc.outfitSlots.filter((s) => !s.empty).map((s) => s.slot)
-        : (oc?.outfits ?? []).filter((o) => o.slot && (o.state === 'has' || o.state === 'slot_in_use')).map((o) => o.slot!),
-    ),
-  ];
-  const allCleared = occupied.length > 0 && occupied.every((s) => clears.has(s));
-  const name = whoName(who);
-
-  const write = (ids: string[], clear: string[]) =>
-    setDraft((d) => {
-      const labels = ids.map((id) => oc?.outfits.find((x) => x.id === id)?.name ?? 'Outfit');
-      return { ...d, outfits: { ...d.outfits, [who]: ids.length || clear.length ? { ids, labels, clear } : undefined } };
-    });
-
-  /** Pick or drop an outfit (one per slot). `replace` empties its slot first; dropping undoes that unless every slot is being cleared. */
-  const set = (o: Outfit, on: boolean, replace = false) => {
-    const sameSlot = (x: string) => !!o.slot && oc?.outfits.find((y) => y.id === x)?.slot === o.slot;
-    let ids = [...picked].filter((x) => x !== o.id && !sameSlot(x));
-    let clear = [...clears];
-    if (on) {
-      ids = [...ids, o.id];
-      if (replace && o.slot && !clear.includes(o.slot)) clear = [...clear, o.slot];
-    } else if (!allCleared) clear = clear.filter((s) => s !== o.slot);
-    write(ids, clear);
-  };
-
-  /** Empty every used slot, or put them all back (and drop picks that then have nowhere to go). */
-  const clearAll = () => {
-    if (allCleared) {
-      const keep = [...picked].filter((id) => oc?.outfits.find((o) => o.id === id)?.state === 'add');
-      write(keep, []);
-    } else write([...picked], [...new Set([...clears, ...occupied])]);
-  };
-
-  /** Empty one used slot, or undo that (and drop a pick for it that then has nowhere to go). */
-  const toggleSlot = (slot: string) => {
-    if (clears.has(slot)) {
-      const keep = [...picked].filter((id) => {
-        const o = oc?.outfits.find((x) => x.id === id);
-        return o?.slot !== slot || o.state === 'add';
-      });
-      write(keep, [...clears].filter((s) => s !== slot));
-    } else write([...picked], [...clears, slot]);
-  };
-
-  // The 11 outfit slots as the edited save will have them: what's there now, what's emptied, what's added.
-  const slots = (oc?.outfitSlots ?? []).map((s, i) => {
-    const holder = s.has ? oc?.outfits.find((o) => o.id === s.has) : undefined;
-    const adding = oc?.outfits.find((o) => o.slot === s.slot && picked.has(o.id) && (o.state === 'add' || clears.has(s.slot)) && !itemsBlocked(o));
-    return { ...s, n: i + 1, now: s.empty ? null : holder ? title(holder) : 'Your own outfit', cleared: !s.empty && clears.has(s.slot), adding };
-  });
-  const usedNow = slots.filter((s) => !s.empty).length;
-  const usedAfter = slots.filter((s) => s.adding || (!s.empty && !s.cleared)).length;
-
-  return (
-    <Section
-      title="Saved outfits"
-      note="Complete outfits from two finished saves, each dropped into its own outfit slot and ready to wear from the wardrobe. Tested on a PS5."
-      action={
-        oc && !oc.problem && occupied.length > 0 ? (
-          <Button variant={allCleared ? 'ghost' : 'secondary'} size="sm" onClick={clearAll}>
-            {allCleared ? <Undo2 className="size-3.5" /> : <Eraser className="size-3.5" />}
-            {allCleared ? `Keep ${name}’s outfits` : `Clear all ${name}’s saved outfits (${occupied.length})`}
-          </Button>
-        ) : undefined
-      }
-    >
-      {!oc || oc.problem ? (
-        <Unavailable
-          why={
-            error || oc?.problem
-              ? 'This save keeps its saved outfits in a way the editor doesn’t recognise, so they’re left alone. Everything else here still works.'
-              : null
-          }
-        />
-      ) : (
-        <>
-          {slots.length > 0 && (
-            <div className="flex flex-col gap-3 rounded-xl border border-line bg-tint/[0.02] p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-[14px] font-medium">
-                  {name}’s outfit slots{' '}
-                  <span className="tabular font-normal text-muted-foreground">
-                    · {usedNow} of {slots.length} used
-                    {usedAfter !== usedNow && <span className="text-primary"> → {usedAfter} after your changes</span>}
-                  </span>
-                </span>
-              </div>
-              <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                {slots.map((s) => (
-                  <li
-                    key={s.slot}
-                    className={cn(
-                      'flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12.5px]',
-                      s.adding ? 'border-select/60 bg-select-soft' : s.cleared ? 'border-warn/40 bg-warn-soft' : s.empty ? 'border-dashed border-line' : 'border-line bg-surface',
-                    )}
-                  >
-                    <span className="tabular w-4 shrink-0 text-[11px] text-muted-foreground">{s.n}</span>
-                    <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                      {s.adding ? (
-                        <>
-                          <span className="truncate font-medium text-select">Adding: {title(s.adding)}</span>
-                          {s.now && <span className="truncate text-[11px] text-muted-foreground line-through">{s.now}</span>}
-                        </>
-                      ) : s.cleared ? (
-                        <>
-                          <span className="truncate text-muted-foreground line-through">{s.now}</span>
-                          <span className="text-[11px] text-warn">Emptied</span>
-                        </>
-                      ) : (
-                        <span className={cn('truncate', s.empty && 'text-muted-foreground')}>{s.now ?? 'Empty'}</span>
-                      )}
-                    </span>
-                    {!s.empty && (
-                      <button
-                        type="button"
-                        onClick={() => toggleSlot(s.slot)}
-                        aria-label={s.cleared ? `Keep ${s.now} in slot ${s.n}` : `Remove ${s.now} from slot ${s.n}`}
-                        className="shrink-0 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-tint/[0.07] hover:text-foreground"
-                      >
-                        {s.cleared ? 'Undo' : 'Remove'}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ol>
-              <p className="text-[12px] leading-relaxed text-muted-foreground">
-                Your car’s trunk and the wardrobe show these same {slots.length} saved outfits; empty slots show as blank there. The outfits below fill them.
-              </p>
-            </div>
-          )}
-          {clears.size > 0 && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <Why tone="warn">
-                {clears.size === 1 ? `1 of ${name}’s outfit slots is` : `${clears.size} of ${name}’s outfit slots are`} emptied in the edited save, removing
-                the outfit{clears.size === 1 ? '' : 's'} saved there. The originals stay in your backup.
-              </Why>
-              <Explain why="Filling an empty slot is tested on a PS5. Emptying a used slot writes the game’s own empty record, but hasn’t been tried on a console yet.">
-                <Tag tone="warn">Not tested on a PS5 yet</Tag>
-              </Explain>
-            </div>
-          )}
-          <ul className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {oc.outfits.map((o) => {
-              const on = picked.has(o.id);
-              const blocked = itemsBlocked(o);
-              const emptied = !!o.slot && clears.has(o.slot);
-              const holder = holderOf(o.slot);
-              const sn = slots.find((s) => s.slot === o.slot)?.n;
-              const where = sn ? `Its slot (${sn})` : 'Its slot';
-              const inUse = holder ? `${where} holds ${title(holder)}, copied in earlier.` : `${where} holds one of your own outfits.`;
-              const look = {
-                art: outfitArtFor(art, { id: o.id, who, slot: o.slot, slotNum: sn, name: o.name }),
-                pics: thumbs ? (o.garments ?? []).map((g) => thumbs.url(who, g.id)).filter((u): u is string => !!u) : [],
-              };
-
-              if (blocked)
-                return (
-                  <OutfitCard key={o.id} look={look} name={title(o)} state="off" status="Can’t be added here">
-                    <Why>Its clothes go into the wardrobe first, and this character’s inventory can’t be read in this save.</Why>
-                  </OutfitCard>
-                );
-
-              if (o.state === 'add')
-                return <OutfitCard key={o.id} look={look} name={title(o)} state={on ? 'on' : 'add'} status={on ? 'Added' : 'Empty slot, ready to add'} onClick={() => set(o, !on)} />;
-
-              // its slot is being emptied: it can go in like any other
-              if (emptied)
-                return (
-                  <OutfitCard
-                    key={o.id} look={look}
-                    name={title(o)}
-                    state={on ? 'replace' : 'add'}
-                    status={
-                      on
-                        ? o.state === 'has'
-                          ? 'Kept (written again)'
-                          : `Replaces ${holder ? title(holder) : 'your outfit'}`
-                        : o.state === 'has'
-                          ? 'Removed when its slot is emptied'
-                          : 'Slot emptied, ready to add'
-                    }
-                    onClick={() => set(o, !on, true)}
-                  />
-                );
-
-              if (o.state === 'has')
-                return (
-                  <OutfitCard key={o.id} look={look} name={title(o)} state="has" status="Already yours">
-                    <Why>This save already has this exact outfit in its slot, so there’s nothing to add. Wear it from the wardrobe in the game.</Why>
-                  </OutfitCard>
-                );
-
-              // slot_in_use (or an unknown state): offer the replace
-              return (
-                <OutfitCard key={o.id} look={look} name={title(o)} state="off" status="Slot in use">
-                  <Why>{inUse} Replace it, or keep yours.</Why>
-                  <Button variant="secondary" size="sm" className="self-start" onClick={() => set(o, true, true)}>
-                    <Replace className="size-3.5" />
-                    Replace my outfit in this slot
-                  </Button>
-                </OutfitCard>
-              );
-            })}
-          </ul>
-          {oc.outfits.some((o) => o.state === 'has' || o.state === 'slot_in_use') && (
-            <p className="text-[12px] leading-relaxed text-muted-foreground">
-              Every outfit belongs in one particular slot. “Already yours”: that slot already holds this outfit. “Slot in use”: it holds a different outfit,
-              which you can keep, or replace (the one there is removed from the edited save; your backup keeps it).
-            </p>
-          )}
-        </>
-      )}
-    </Section>
-  );
-}
-
-/** Pieces of an outfit shown as pictures under its name, at most this many (then "+n"). */
-const STRIP = 6;
-
-function OutfitCard({
-  name,
-  status,
-  state,
-  look,
-  onClick,
-  children,
-}: {
-  name: string;
-  status: string;
-  state: 'add' | 'on' | 'has' | 'off' | 'replace';
-  /** art: the player's own picture of the outfit; pics: its garments' catalogue pictures. */
-  look?: { art: string | null; pics: string[] };
-  onClick?: () => void;
-  children?: ReactNode;
-}) {
-  const picked = state === 'on' || state === 'replace';
-  const pics = look?.pics ?? [];
-  const icon = (
-    <span
-      className={cn(
-        'grid size-9 shrink-0 place-items-center rounded-full',
-          state === 'on' ? 'bg-primary/20 text-primary' : state === 'replace' ? 'bg-warn-soft text-warn' : state === 'has' ? 'bg-ok-soft text-ok' : 'bg-tint/[0.06] text-muted-foreground',
-      )}
-    >
-      {state === 'has' || state === 'on' ? <Check className="size-4" strokeWidth={2.5} /> : state === 'replace' ? <Replace className="size-4" /> : <Shirt className="size-4" strokeWidth={1.75} />}
-    </span>
-  );
-  const head = (
-    <>
-      {look?.art ? (
-        <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-tint/[0.05]">
-          <Thumb src={look.art} alt="" className="size-16 object-cover" fallback={<span className="grid size-16 place-items-center">{icon}</span>} />
-          {(state === 'has' || state === 'on' || state === 'replace') && <span className="absolute right-1 bottom-1 scale-75">{icon}</span>}
-        </span>
-      ) : (
-        icon
-      )}
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[14px] font-medium">{name}</span>
-        <span className={cn('text-[12px]', state === 'replace' ? 'text-warn' : state === 'has' ? 'text-ok' : 'text-muted-foreground')}>{status}</span>
-      </span>
-      {onClick && (picked ? <Check className={cn('size-4', state === 'replace' ? 'text-warn' : 'text-select')} strokeWidth={2.5} /> : <Plus className="size-4 text-muted-foreground" />)}
-    </>
-  );
-  return (
-    <li className="flex">
-      <div
-        className={cn(
-          'flex w-full flex-col gap-3 rounded-xl border p-3 transition-colors',
-          state === 'on' ? 'border-select bg-select-soft' : state === 'replace' ? 'border-warn/50 bg-warn-soft' : 'border-line bg-surface',
-          onClick && !picked && 'hover:border-line-strong',
-        )}
-      >
-        {onClick ? (
-          <button type="button" aria-pressed={picked} onClick={onClick} className="-m-3 flex flex-col gap-3 rounded-xl p-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
-            <span className="flex w-full items-center gap-3">{head}</span>
-            {pics.length > 0 && <PieceStrip pics={pics} />}
-          </button>
-        ) : (
-          <>
-            <span className="flex w-full items-center gap-3">{head}</span>
-            {pics.length > 0 && <PieceStrip pics={pics} />}
-          </>
-        )}
-        {children}
-      </div>
-    </li>
-  );
-}
-
-/** An outfit's pieces as small pictures (Save Garage's catalogue renders), the first few and a count of the rest. */
-function PieceStrip({ pics }: { pics: string[] }) {
-  const more = pics.length - STRIP;
-  return (
-    <span className="flex items-center gap-1" aria-hidden="true">
-      {pics.slice(0, STRIP).map((u) => (
-        <span key={u} className="thumb-bg grid size-11 shrink-0 place-items-center overflow-hidden rounded-md">
-          <Thumb src={u} alt="" className="size-11" />
-        </span>
-      ))}
-      {more > 0 && <span className="tabular grid h-11 shrink-0 place-items-center px-1.5 text-[12px] text-muted-foreground">+{more}</span>}
-    </span>
   );
 }

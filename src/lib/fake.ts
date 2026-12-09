@@ -2,6 +2,7 @@
  * Demo mode: answers the engine's API from made-up data, so the app can be tried and
  * filmed without a PS5. Nothing here talks to a console or to GarlicSaves.
  */
+import FAKE_OUTFITS from './fakeOutfits.json';
 import { loadArt } from './art';
 import type { Job, SgState, Slot } from './sg';
 
@@ -345,7 +346,6 @@ async function fakeGarage(file: string) {
 
 // Real catalogue garments and outfits (engine itemcatalog.py / outfitdata.py, 1.56.0), each with a picture in Save
 // Garage's thumbnails, so demo mode shows the real garment pictures. [id, category, game text, internal name]
-const DEMO_OUTFITS = {"jason":[["Dirt Bike","563e915a",["62c270c5","9845448e","8c81e84d","7a223a03","ec51037d","53a416ea","49cb59be","870b4320"]],["Football","6d89bedc",["c392add1","844e9513","8b7b1911","37936b80","0308edf7","b5ab595b"]],["Jumpsuit","880274e1",["fe635241","1ad5fdea","44dec54b","f9ea65e1"]],["Officer XXX","9c0b9d3b",["7714ce5e","e49462f2","c8d69f59","d2933533"]],["Mascot","9dc7a0b3",["b6f2da7a","ecd49679","6df7e091","37d14207","918a3c27"]],["Soldier","a1205245",["6b6e1203","404d9e19","89174c8c","82c4094b","975df912","54c397b0","a66d06e4","960ac1f8"]],["SWAT","b8a05664",["5599fb5b","f6343f87","7824ca27","4efa7dce","fffc9516","c3cfb786"]],["Diver","ca6379ea",["d28a15ab","8459f6c8","ad72fb7e","04fe4273","f8b8a182","3ca5f7b6","0211d64c"]],["Nudist","e251a9c6",["5de8bb60"]],["Police","fd375f91",["c8d69f59","03b49e0f","cf058940","e928138c","24323a74","7714ce5e"]],["Costume Party","fefd631d",["72909e34","fc317d49","bdfb6b05","b01fda7c","bb95c020","8175868d","e8b80b13"]]],"lucia":[["Dirt Bike","563e915a",["dbde4a3f","83cab552","1b3f8f56","57083a58","18b2f3a2","d047460f","7e7b7381","ea8316ae"]],["Lingerie","6d89bedc",["3efa68a5","270b4a67"]],["Stripper","880274e1",["5fbc5b9f","f00d49e6","5981b546","fe941ccf","11a1bdcf","8f0f8625"]],["Diver","9c0b9d3b",["74c5e395","115b0a2f","1f0413a1","f7016e22","6a1347bd","f6d46238"]],["Jumpsuit","9dc7a0b3",["4f4a1246","245e8b26","06acd848","f402de5f","db6ffe03"]],["Coming Home","a1205245",["f0ded209","e99aead9","024729fc","e6c064f9","def65190"]],["Colossus","b8a05664",["8175868d","bdfb6b05","bb95c020","b01fda7c","72909e34","5fbc5b9f","e91b96f1"]],["Operation Savage Glory","ca6379ea",["ee156d7e","07bac6e5","aa9decef","bad36614","b9691420","86094201","572496a3","46c38801"]],["Nudist","e251a9c6",["c0c41438","cea5ad51"]],["Nudist","fd375f91",["c0c41438","de83cfed"]],["Police","fefd631d",["72e81543","a1f3e038","24fa27f3","bc6fec64","013863ac","bc3515b9","ccffceef"]]]};
 const DEMO_GARMENTS = {"jason":[["0100faef","bottoms","","garment_s01_pantstrack_mr1_005_006"],["01b8f8cf","bottoms","","garment_s01_pantstrack_mr1_014_003"],["0211d64c","bottoms","","garment_s01_shortsboard_mr1_003_002"],["02202800","bottoms","","garment_s01_shortsswim_mr1_010_007"],["020ebcbf","glasses","","garment_s01_shadessquare_mr1_004_042"],["0225c215","glasses","","garment_s01_shadeswrap_mr1_000_009"],["054d9666","glasses","","garment_s01_shadesaviators_mr1_002_002"],["063f058e","glasses","","garment_s01_shadesaviators_mr1_006_002"],["02b7f402","hats","","garment_s01_hatbucket_mr1_005_008"],["03800c02","hats","","garment_s01_hatcapcasual_mr1_001_037"],["06df1abc","hats","","garment_s01_hatcapcasual_mr1_001_047"],["0ca46b36","hats","","garment_s01_hatcapcasual_mr1_009_010"],["1f1e3ca3","jewellery","","garment_s01_necklacechain_mr1_008_003"],["24b8a213","jewellery","","garment_s01_braceletbangle_mr1_002_003"],["36f94694","jewellery","","garment_s01_braceletbangle_mr1_002_004"],["3ca00518","jewellery","","garment_s01_watchcrowex_mr1_002_001"],["00663c84","shoes","","garment_s01_sockssports_mr1_000_003"],["00a7773d","shoes","","garment_s01_shoessneakers_mr1_050_006"],["0119a2f3","shoes","","garment_s01_bootslogger_mr1_000_007"],["0284d4c7","shoes","","garment_s01_bootstactical_mr1_000_002"],["00233eb5","tops","","garment_s01_tshirtcrewneck_mr1_012_099"],["00cf3d69","tops","","garment_s01_sweatshirtcrewneck_mr1_004_033"],["01054c8c","tops","","garment_s01_shirtcasual_mr1_017_016"],["01400238","tops","","garment_s01_sweatshirtcrewneck_mr1_003_017"],["64d617b9","underwear","","garment_s01_undiesswimming_mr1_000_003"],["71a6b15a","underwear","","garment_s01_undiesswimming_mr1_000_002"],["8211522f","underwear","","garment_s01_undiesswimming_mr1_000_001"]],"lucia":[["00897030","bottoms","","garment_s01_basebottomssports_fr1_005_008"],["00aa9854","bottoms","","garment_s01_skirttube_fr1_000_001"],["0161ca1e","bottoms","","garment_s01_pantsjeans_fr1_047_003"],["01c54f24","bottoms","","garment_s01_pantstrack_fr1_005_008"],["01392584","glasses","","garment_s01_shadessquare_fr1_007_001"],["06b222e8","glasses","","garment_s01_shadeswrap_fr1_000_011"],["09917ffc","glasses","","garment_s01_shadesrectangle_fr1_000_004"],["0ba6b013","glasses","","garment_s01_specsrectangle_fr1_006_002"],["00da247c","hats","","garment_s01_hatbucket_fr1_005_009"],["01e19206","hats","","garment_s01_hatcapcasual_fr1_001_050"],["02329f04","hats","","garment_s01_hatcapcasual_fr1_001_044"],["06ce9b27","hats","","garment_s01_hatbucket_fr1_007_003"],["02693b83","jewellery","","garment_s01_braceletbangle_fr1_009_002"],["058d22f6","jewellery","","garment_s01_necklacechain_fr1_015_002"],["0767b679","jewellery","","garment_s01_necklacechain_fr1_012_001"],["0f864f0d","jewellery","","garment_s01_watchcrowex_fr1_000_003"],["0099f1ef","shoes","","garment_s01_shoessneakers_fr1_057_020"],["00a7efcf","shoes","","garment_s01_shoessneakers_fr1_057_008"],["01627bee","shoes","","garment_s01_shoessandals_fr1_012_005"],["01732501","shoes","","garment_s01_shoesflipflops_fr1_002_003"],["004a0f51","tops","","garment_s01_tanktopsports_fr1_001_011"],["006fcbca","tops","","garment_s01_jacketbomber_fr1_003_009"],["00eb36e5","tops","","garment_s01_hoodiepullover_fr1_011_010"],["011ebbef","tops","","garment_s01_hoodiezip_fr1_004_008"],["008ef27d","underwear","","garment_s01_brasports_fr1_006_007"],["01338471","underwear","","garment_s01_brabikini_fr1_016_001"],["018d43c4","underwear","","garment_s01_swimsuitsport_fr1_004_002"],["01e2019e","underwear","","garment_s01_brasports_fr1_000_003"]]};
 const DEMO_TYPES = {"basebottomssports":"Base bottoms sports","bootslogger":"Boots logger","bootstactical":"Boots tactical","brabikini":"Bra bikini","braceletbangle":"Bracelet bangle","brasports":"Bra sports","hatbucket":"Hat bucket","hatcapcasual":"Hat cap casual","hoodiepullover":"Hoodie pullover","hoodiezip":"Hoodie zip","jacketbomber":"Jacket bomber","necklacechain":"Necklace chain","pantsjeans":"Pants jeans","pantstrack":"Pants track","shadesaviators":"Shades aviators","shadesrectangle":"Shades rectangle","shadessquare":"Shades square","shadeswrap":"Shades wrap","shirtcasual":"Shirt casual","shoesflipflops":"Shoes flip-flops","shoessandals":"Shoes sandals","shoessneakers":"Shoes sneakers","shortsboard":"Shorts board","shortsswim":"Shorts swim","skirttube":"Skirt tube","sockssports":"Socks sports","specsrectangle":"Specs rectangle","sweatshirtcrewneck":"Sweatshirt crew neck","swimsuitsport":"Swimsuit sport","tanktopsports":"Tank top sports","tshirtcrewneck":"T-shirt crew neck","undiesswimming":"Undies swimming","watchcrowex":"Watch Crowex"};
 const DEMO_TAGS = (i: number) => (i % 9 === 4 ? ['edited'] : i % 11 === 7 ? ['game', 'edition'] : ['game']);
@@ -373,14 +373,8 @@ const FAKE_CATALOG = {
   itemLimit: 4095,
   itemMax: 4422,
 };
-// The engine's 11 outfit slots and each character's offered outfits in them (engine/outfitdata.py, real garments).
-const OUTFIT_SLOTS = ['563e915a', '6d89bedc', '880274e1', '9c0b9d3b', '9dc7a0b3', 'a1205245', 'b8a05664', 'ca6379ea', 'e251a9c6', 'fd375f91', 'fefd631d'];
-const OUTFITS = {
-  lucia: OUTFIT_SLOTS.map((s) => DEMO_OUTFITS.lucia.find((o) => o[1] === s)),
-  jason: OUTFIT_SLOTS.map((s) => DEMO_OUTFITS.jason.find((o) => o[1] === s)),
-};
-// Lucia: 5 slots in use (Dirt Bike copied in before, and 4 of her own, one in Nudist's slot); Jason: only Dirt Bike.
-const USED: Record<'lucia' | 'jason', number[]> = { lucia: [0, 1, 4, 5, 8], jason: [0] };
+// Saved outfits as engine 1.56.0 reads them from the repo's story-complete preset (outfits.read): every ready-made
+// outfit and the first 20 story looks a character, made by scratch tooling from GET /api/items.
 function fakeItems() {
   const ch = (key: 'lucia' | 'jason', name: string) => ({
     key, name, problem: null, items: 247, have: [DEMO_GARMENTS[key][0][0]],
@@ -388,18 +382,9 @@ function fakeItems() {
       ? { '5ea6e528': { base: true, kitInUse: true, kits: [], parts: ['b0000002'] } }
       : { '5ea6e529': { base: true, kitInUse: true, kits: [], parts: [] } },
   });
-  const oc = (key: 'lucia' | 'jason', name: string) => ({
-    key, name, problem: null, itemsProblem: null, free: 11 - USED[key].length, inUse: USED[key].length,
-    outfits: OUTFITS[key].map((o, i) => ({
-      id: `${key[0]}-${OUTFIT_SLOTS[i]}`, name: (o?.[0] as string) ?? null, number: i + 1, slot: OUTFIT_SLOTS[i], src: 'both',
-      state: i === 0 ? 'has' : USED[key].includes(i) ? 'slot_in_use' : 'add',
-      garments: ((o?.[2] ?? []) as string[]).map((id) => ({ id, state: '44e21c90', catalog: false, owned: false, n: null })),
-    })),
-    outfitSlots: OUTFIT_SLOTS.map((slot, i) => ({ slot, empty: !USED[key].includes(i), has: i === 0 ? `${key[0]}-${slot}` : null })),
-  });
   return {
     characters: [ch('lucia', 'Lucia'), ch('jason', 'Jason')],
-    outfits: { characters: [oc('lucia', 'Lucia'), oc('jason', 'Jason')] },
+    outfits: FAKE_OUTFITS,
     // Lucia's barber/salon is stuck in the demo (extra shop cosmetics); Jason's is clean.
     removable: {
       lucia: { items: ['c3a10002', 'c3a10003', 'c3a1c7d1', 'c3a1e6c0'], count: 4, byKind: { hair: 2, makeup: 1, tattoo: 1 }, unlisted: 1 },

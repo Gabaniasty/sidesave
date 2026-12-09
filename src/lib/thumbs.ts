@@ -23,14 +23,14 @@ export type Thumbs = {
 
 const HEX8 = /^[0-9a-f]{8}$/;
 /** An https address, or the engine's own testing form (a local server on 127.0.0.1 or localhost). */
-const ASSETS = /^(https:\/\/[^/\s]+\/|http:\/\/(127\.0\.0\.1|localhost):\d{1,5}\/)[^\s]*$/;
+export const ASSETS = /^(https:\/\/[^/\s]+\/|http:\/\/(127\.0\.0\.1|localhost):\d{1,5}\/)[^\s]*$/;
 
 let pending: Promise<Thumbs | null> | null = null;
 let failedAt = 0;
 /** After a failed load (offline, the site down), how long before a screen that opens asks again. */
 const RETRY_MS = 60_000;
 
-async function assetsBase(): Promise<string | null> {
+export async function assetsBase(): Promise<string | null> {
   try {
     const m = await api<{ assets?: { base?: unknown } }>('/api/models3d');
     const b = m?.assets?.base;

@@ -65,6 +65,9 @@ export type Draft = {
   /** Take the tracker out of parked cars, by record id (engine garage.py TRACKERS, tested on a PS5). `exp`: a car in a
    *  safehouse's parking, written only with experimental: true (not tested there). */
   garageUntrack?: { key: string; label: string; exp?: boolean }[];
+  /** Standout vehicles (engine garage.py STANDOUT VEHICLES, experimental): a whole car from its recipe, into an indoor
+   *  spot of a standard garage the save already owns. */
+  garageStandouts?: { model: string; preset: string; spot: string; label: string; spotLabel: string; base: string }[];
   /** Unlock tracker removal at mod shops before Randy's Mamba mission (experimental, tested on a PS5). */
   garageTracker?: boolean;
   /** Clear the red tag on cars an editor added (experimental). */
@@ -169,9 +172,14 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   const upgrades = Object.values(d.garageUpgrades ?? {}).filter((u) => u.add.length);
   const mods = Object.values(d.garageMods ?? {}).filter((m) => Object.keys(m.set).length);
   const untrack = d.garageUntrack ?? [];
-  if (d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || untrack.length || d.garageTracker) {
+  const standouts = d.garageStandouts ?? [];
+  if (standouts.length || d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || untrack.length || d.garageTracker) {
     body.garage = {
-      add: d.garageAdd.map((a) => ({ model: a.model, ...(a.police ? { police: true } : {}) })),
+      // the standouts first: each names its spot, and an add without one takes the first free spot, so it never takes theirs
+      add: [
+        ...standouts.map((s) => ({ model: s.model, standout: s.preset, spot: s.spot, record: 'donor' })),
+        ...d.garageAdd.map((a) => ({ model: a.model, ...(a.police ? { police: true } : {}) })),
+      ],
       ...(removes.length ? { remove: removes.map((r) => r.id) } : {}),
       ...(d.garageUntag ? { untag: 'all' } : {}),
       ...(upgrades.length ? { upgrades: upgrades.map(({ key, add }) => ({ key, add })) } : {}),
@@ -180,7 +188,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
       ...(d.garageTracker ? { tracker: true } : {}),
       ...(d.garageGive.length ? { properties: { give: d.garageGive.map((g) => g.id), ledger: true } } : {}),
       ...(Object.keys(d.plates).length ? { plates: Object.values(d.plates).map(({ key, from, to }) => ({ key, from, to })) } : {}),
-      experimental: d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
+      experimental: standouts.length > 0 || d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
       ...(isAutosave(slot) ? { autosave: true } : {}),
     };
   }
@@ -289,6 +297,8 @@ export function lines(d: Draft): Line[] {
   for (const [k, u] of Object.entries(d.garageUpgrades ?? {}))
     if (u.add.length)
       out.push({ group: 'Garage', label: `Upgrades · ${u.label}`, value: u.add.join(', '), remove: (x) => ({ ...x, garageUpgrades: omit(x.garageUpgrades ?? {}, k) }) });
+  for (const s of d.garageStandouts ?? [])
+    out.push({ group: 'Garage', label: 'Add standout (experimental)', value: `${s.label} → ${s.spotLabel}`, remove: (x) => ({ ...x, garageStandouts: (x.garageStandouts ?? []).filter((y) => y.spot !== s.spot) }) });
   for (const u of d.garageUntrack ?? [])
     out.push({ group: 'Garage', label: u.exp ? 'Remove tracker (experimental)' : 'Remove tracker', value: u.label, remove: (x) => ({ ...x, garageUntrack: (x.garageUntrack ?? []).filter((y) => y.key !== u.key) }) });
   if (d.garageTracker) out.push({ group: 'Garage', label: 'Tracker removal (experimental)', value: 'Unlock at mod shops', remove: (x) => ({ ...x, garageTracker: undefined }) });

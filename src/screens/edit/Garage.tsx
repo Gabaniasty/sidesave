@@ -9,6 +9,7 @@ import { cn } from '../../lib/cn';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
 import { ModShop, type ModCar, type ModsCatalogue } from './ModShop';
+import { Standouts, type Spot, type Standout } from './Standouts';
 import { Chips, ExperimentalTag, Explain, Loading, PickRow, SearchBox, Section, Unavailable, type TabProps } from './common';
 
 type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string; special?: boolean; policeLook?: boolean };
@@ -27,6 +28,9 @@ type GarageData = {
   problem: string | null;
   untag?: { count: number } | null;
   mods?: ModsCatalogue;
+  /** Standout vehicles and the save's garage spots (1.51.0+) */
+  standouts?: Standout[];
+  spots?: Spot[];
   /** Randy's mission that unlocks tracker removal at mod shops: whether it can be unlocked here (engine read()). */
   tracker?: { state: 'available' | 'unlocked' | 'done' | 'too_early' | 'layout'; experimental?: boolean; tested?: boolean } | null;
 };
@@ -129,8 +133,9 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
 
   const added = new Set(draft.garageAdd.map((a) => a.model));
   const extraSpots = draft.garageGive.reduce((n, g) => n + spotsOf(data.properties.find((p) => p.id === g.id)), 0);
-  const free = data.freeSpots + extraSpots - draft.garageAdd.length;
-  const vehicleRoom = data.maxVehicles - data.vehicles.length - draft.garageAdd.length;
+  const standoutPicks = draft.garageStandouts?.length ?? 0;
+  const free = data.freeSpots + extraSpots - draft.garageAdd.length - standoutPicks;
+  const vehicleRoom = data.maxVehicles - data.vehicles.length - draft.garageAdd.length - standoutPicks;
   const canAdd = free > 0 && vehicleRoom > 0;
   const shown = models.filter((m) => (cls === 'All' || m.class === cls || (cls === TESTED && !!m.special && PS5_TESTED.has(m.model))) && (!find || m.label.toLowerCase().includes(find.toLowerCase())));
 
@@ -437,6 +442,20 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
         </ul>
         {shown.length === 0 && <p className="text-[13px] text-muted-foreground">No vehicle matches that search.</p>}
       </Section>
+
+      {!!data.standouts?.length && (
+        <Standouts
+          list={data.standouts}
+          spots={data.spots ?? []}
+          properties={data.properties}
+          catalogue={data.catalogue}
+          draft={draft}
+          setDraft={setDraft}
+          safe={safe}
+          art={art}
+          room={vehicleRoom}
+        />
+      )}
     </div>
   );
 }

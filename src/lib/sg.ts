@@ -266,6 +266,11 @@ const ERR: Record<string, string> = {
   save_autosave_too_big: 'That’s too much for the Autosave. Edit a manual save instead.',
   save_item_limit: 'That’s more than this character’s inventory can hold. Pick fewer items.',
   save_vehicle_limit: 'The garages are full: 40 vehicles at most.',
+  no_change: 'Everything you picked is in the save already, so there was nothing to write.',
+  save_bad_spot: 'A standout goes only inside a standard garage you already own, and that spot isn’t one, so nothing was written. Pick another spot under Standout vehicles.',
+  save_unknown_standout: 'That standout vehicle isn’t in the engine’s catalogue, so nothing was written. Remove it under Changes.',
+  save_invalid_standout: 'That standout vehicle’s recipe failed its checks, so nothing was written. Remove it under Changes.',
+  save_spot_taken: 'Another car is in the spot picked for a new car, so nothing was written. Copy your saves again and pick a free spot.',
   // the Outfit editor (outfiteditor.py) and the Garage's 3D editor (garage.py MODS), 1.56.0: nothing is written when refused
   save_unknown_state: 'An outfit made in the Outfit editor has a piece worn in a way the game hasn’t used for it, so nothing was written. Open Wardrobe › Outfit editor, then pick another way of wearing it or tick Allow it.',
   save_unknown_label: 'An outfit made in the Outfit editor has a name no game outfit uses, so nothing was written. Pick another name in Wardrobe › Outfit editor, or tick Allow it.',

@@ -354,7 +354,9 @@ async function fakeGarage(file: string) {
   }
   const owned = catalogue.slice(0, 3);
   // real cars of the story-complete preset with their mods, and the engine's mod slots for their models (1.56.0)
-  const real = (await import('./fakeGarageMods.json')).default as { vehicles: Record<string, unknown>[]; mods: unknown };
+  const real = (await import('./fakeGarageMods.json')).default as { vehicles: Record<string, unknown>[]; mods: unknown; standouts: unknown[]; standoutModels: { model: string; name: string; label: string; class: string; tag: string }[] };
+  const have = new Set(catalogue.map((c) => c.model));
+  for (const m of real.standoutModels) if (!have.has(m.model)) catalogue.push({ ...m, seen: false, edition: false, owned: false, donor: null });
   let spot = 3;
   return {
     vehicles: [
@@ -362,6 +364,7 @@ async function fakeGarage(file: string) {
       ...real.vehicles.map((v) => (v.where === 'garage' ? { ...v, property: 'g1', spot: spot++, plate: null, plateEdit: false, plateWhy: 'layout' } : { ...v, plate: null, plateEdit: false })),
     ],
     mods: real.mods,
+    standouts: real.standouts,
     untag: { count: 1, experimental: true, tested: false },
     spots: Array.from({ length: 10 }, (_, i) => ({ id: `g1:${i}`, property: 'g1', label: 'Little Havana garage', garage: 'garage_10', ambient: false, index: i, free: i >= 7, experimental: false })),
     freeSpots: 3,

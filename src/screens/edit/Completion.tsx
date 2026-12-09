@@ -5,6 +5,7 @@ import { cn } from '../../lib/cn';
 import type { Draft } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { CompletionStory, type StoryParts } from './CompletionStory';
+import { CompletionRepairs, type RepairData } from './CompletionRepairs';
 import { api, errorText, q } from '../../lib/sg';
 import { Explain, Loading, PickRow, Section, Unavailable, Why, type TabProps } from './common';
 
@@ -121,7 +122,14 @@ export const COVER: Record<string, { part: string; exp?: boolean; coll?: string 
   pool: { part: 'activities2' }, minigolf: { part: 'activities2' }, drones: { part: 'activities2' }, bret: { part: 'activities2', exp: true },
   optionaltasks: { part: 'tasks', exp: true }, gangs: { part: 'gangs', exp: true },
 };
-const NO_LINE = new Set(['cheats', 'awards', 'missedEvents', 'storyFixes', 'heistPrep']);
+const NO_LINE = new Set(['cheats', 'awards', 'missedEvents', 'storyFixes', 'heistPrep', 'hideoutWatches']);
+/** Marking every card found and putting cards back are opposite edits (the engine refuses both together). */
+const noCardsBack = (d: Draft, coll: unknown): Draft['collRepair'] => {
+  const r = d.collRepair;
+  if (!r || !(coll as { categories?: string[] } | undefined)?.categories?.includes('cards')) return r;
+  const repair = r.repair.filter((x) => x !== 'cards_back');
+  return repair.length ? { repair, card_sets: [] } : undefined;
+};
 const PLAY_WHY: Record<string, string> = {
   story: 'Play the story missions: a save editor can’t finish them safely.',
 };
@@ -171,7 +179,7 @@ export function Completion({ slot, draft, setDraft, safe }: TabProps) {
         completion[k] = v;
         completionLabels[k] = label;
       }
-      return { ...d, completion, completionLabels };
+      return { ...d, completion, completionLabels, collRepair: k === 'collectibles' ? noCardsBack(d, v) : d.collRepair };
     });
 
   /** Everything that can be completed: every part, every open stunt group, and with Experimental features on, the counters and the experimental collectibles too. */
@@ -195,7 +203,7 @@ export function Completion({ slot, draft, setDraft, safe }: TabProps) {
         const st = { ...(d.stats ?? {}) };
         for (const e of stunt.edits) st[`${e.group}:${e.row}`] = e as never;
         if (openStunts.length) completion.stuntDiscovery = openStunts;
-        return { ...d, completion, completionLabels, stats: st, statsLabel: openStunts.length ? 'All stunt jumps' : d.statsLabel };
+        return { ...d, completion, completionLabels, stats: st, statsLabel: openStunts.length ? 'All stunt jumps' : d.statsLabel, collRepair: noCardsBack(d, completion.collectibles) };
       });
     } catch (e: any) {
       setErr(errorText(e?.code, e?.detail));
@@ -204,7 +212,7 @@ export function Completion({ slot, draft, setDraft, safe }: TabProps) {
   };
   const clearAll = () =>
     setDraft((d) => {
-      const keep = Object.fromEntries(Object.entries(d.completion).filter(([k]) => k === 'cheats' || k === 'awards'));
+      const keep = Object.fromEntries(Object.entries(d.completion).filter(([k]) => k === 'cheats' || k === 'awards' || k === 'hideoutWatches'));
       const stats = Object.fromEntries(Object.entries(d.stats ?? {}).filter(([k]) => !/^(jumps|base|bridges|stunt)/.test(k)));
       return { ...d, completion: keep, stats, statsLabel: undefined };
     });
@@ -319,6 +327,8 @@ export function Completion({ slot, draft, setDraft, safe }: TabProps) {
       )}
 
       <CompletionStory data={C as StoryParts} picks={draft.completion} set={set} safe={safe} />
+
+      <CompletionRepairs data={C as RepairData} draft={draft} setDraft={setDraft} safe={safe} />
 
       {lines.length > 0 && (
         <Section

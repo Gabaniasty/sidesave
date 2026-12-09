@@ -108,6 +108,10 @@ export type Draft = {
   fixVariants?: boolean;
   completion: Record<string, unknown>;
   completionLabels: Record<string, string>;
+  /** Repairs for saves an older bulk edit marked collectibles found in (engine collectibles2 REPAIRS, all experimental):
+   *  cards_back with card_sets (CARDS BACK, 1.56.0), hideout_watches (HIDEOUT WATCHES, 1.55.0), wyman_shells (1.55.0).
+   *  Sent in the collectibles choice, next to any categories picked. */
+  collRepair?: { repair: ('cards_back' | 'hideout_watches' | 'wyman_shells')[]; card_sets: string[] };
   /** Single save values (the engine's Save data edits), keyed by section + path. */
   raw?: Record<string, RawEdit>;
   /** Stat edits from the engine (e.g. /api/stunt-edits), keyed "group:row", with a label for the change list. */
@@ -149,7 +153,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   body.stats = Object.values(d.stats ?? {});
   body.raw = Object.values(d.raw ?? {}).map(({ section, path, value, newValue, label }) => ({ section, path, value, newValue, label }));
   body.world = d.world;
-  body.completion = withPermissions(d.completion);
+  body.completion = withRepairs(withPermissions(d.completion), d.collRepair);
   const guns: Record<string, unknown> = {};
   const exp: Record<string, string[]> = {};
   const copy: Record<string, string[]> = {};
@@ -242,6 +246,23 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
 /** activities2.py refuses (save_unverified) Bret's decks, the VC line, and 'full' on an inferred line unless unverified_ok
  *  is set. Picks kept from older versions lack the flag, so it is worked out again here from what the pick asks for. */
 const VERIFIED_LINES = new Set(['videogames', 'shootingranges']);
+const REPAIR_EXP = { cards_back: 'cardsback', hideout_watches: 'hideoutwatches', wyman_shells: 'wymanshells' } as const;
+/** The repairs go in the collectibles choice: alone ({categories: []}) or next to the categories picked. */
+function withRepairs(c: Record<string, unknown>, r: Draft['collRepair']) {
+  const repair = (r?.repair ?? []).filter((x) => x !== 'cards_back' || r!.card_sets.length);
+  if (!repair.length) return c;
+  const cur = (c.collectibles ?? { categories: [] }) as { categories?: string[]; experimental?: string[] };
+  return {
+    ...c,
+    collectibles: {
+      ...cur,
+      repair,
+      experimental: [...new Set([...(cur.experimental ?? []), ...repair.map((x) => REPAIR_EXP[x])])],
+      ...(repair.includes('cards_back') ? { card_sets: r!.card_sets } : {}),
+    },
+  };
+}
+
 function withPermissions(c: Record<string, unknown>) {
   const a = c.activities2 as { lines?: unknown; level?: Record<string, string>; unverified_ok?: boolean } | undefined;
   if (!a || !Array.isArray(a.lines)) return c;
@@ -460,9 +481,25 @@ export function lines(d: Draft): Line[] {
     out.push({
       group: 'Completion',
       label: d.completionLabels[k] ?? (k === 'stuntDiscovery' ? 'Stunt jumps discovered' : k),
-      value: k === 'missedEvents' ? 'Re-offer' : k === 'storyFixes' ? 'Fix' : k === 'heistPrep' ? 'Add' : 'Complete',
+      value: k === 'missedEvents' ? 'Re-offer' : k === 'storyFixes' ? 'Fix' : k === 'heistPrep' ? 'Add' : k === 'hideoutWatches' ? 'Take the watches out' : 'Complete',
       remove: (x) => ({ ...x, completion: omit(x.completion, k) }),
     });
+  const REPAIR_LINE = {
+    cards_back: (n: number) => `Collectible cards put back on the map: ${n} ${n === 1 ? 'set' : 'sets'}`,
+    hideout_watches: () => 'Hideout watches marked found by a bulk edit, back to not found',
+    wyman_shells: () => 'Wyman’s shells marked found by a bulk edit, back to not found',
+  };
+  for (const r of d.collRepair?.repair ?? [])
+    if (r !== 'cards_back' || d.collRepair!.card_sets.length)
+      out.push({
+        group: 'Completion',
+        label: 'Repair (experimental)',
+        value: REPAIR_LINE[r](d.collRepair!.card_sets.length),
+        remove: (x) => {
+          const rest = (x.collRepair?.repair ?? []).filter((y) => y !== r);
+          return { ...x, collRepair: rest.length ? { repair: rest, card_sets: r === 'cards_back' ? [] : (x.collRepair?.card_sets ?? []) } : undefined };
+        },
+      });
   if (d.stats && Object.keys(d.stats).length)
     out.push({
       group: 'Completion',

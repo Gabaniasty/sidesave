@@ -3,6 +3,7 @@
  * filmed without a PS5. Nothing here talks to a console or to GarlicSaves.
  */
 import FAKE_OUTFITS from './fakeOutfits.json';
+import FAKE_REPAIRS from './fakeRepairs.json';
 import { outfitShare, shareCode } from './outfitShare';
 import { loadArt } from './art';
 import type { Job, SgState, Slot } from './sg';
@@ -523,7 +524,24 @@ const FAKE_COMPLETION = {
   },
   robberies: { lines: [] },
   activities2: { lines: [{ key: 'shootingranges', confidence: 'verified' }, { key: 'races', confidence: 'inferred' }, { key: 'bret', confidence: 'inferred' }] },
-  collectibles: { categories: [{ key: 'cards' }, { key: 'magazines' }] },
+  // the repairs as the engine reads them on the story-complete preset, a bulk-edited save (collectibles2 REPAIRS, 1.56.0)
+  collectibles: { categories: [FAKE_REPAIRS.cards, { key: 'magazines' }], repairs: FAKE_REPAIRS.repairs },
+  // two stuck hideouts in hideoutwatches.py read()'s shape: one whose watch is known, one that lists the bulk-added watches
+  hideoutWatches: {
+    feature: 'hideoutWatches',
+    risk: 'experimental',
+    offered: true,
+    locations: [
+      { owner: 'compoundguardiabrothersdistrib', label: 'Casa Guardia', item: 'Crowex Watch', brand: 'crowex', basis: 'known', canRepair: true, why: null, garments: [{ who: 'lucia', name: 'garment_s01_watchcrowex_fr1_000_001', id: 'd3e0a001', label: 'Crowex Oyster, gold' }] },
+      {
+        owner: 'compoundwatsonbaysafehouse', label: 'Watson Bay Safehouse', item: 'Blanc & Giroux Watch', brand: 'blancgiroux', basis: 'bulk', canRepair: true, why: null,
+        garments: [
+          { who: 'lucia', name: 'garment_s01_watchblancgiroux_fr1_001_001', id: 'd3e0a002', label: 'Blanc & Giroux Classique, steel' },
+          { who: 'lucia', name: 'garment_s01_watchblancgiroux_fr1_001_002', id: 'd3e0a003', label: 'Blanc & Giroux Classique, rose gold' },
+        ],
+      },
+    ],
+  },
   compendium: { counters: {} },
   gangs: { allGangs: {} },
   tasks: { counter: 74 },

@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -13,6 +15,26 @@ const ENGINE = process.env.ENGINE_URL ?? 'http://127.0.0.1:7283';
 // import 'three' and 'three/addons/...' through an import map upstream; here these aliases do the same.
 const SG_UI = fileURLToPath(new URL('./vendor/save-garage/ui', import.meta.url));
 
+// The Teleport tab's map (ui/teleport-map.js) fetches its data from map/ (leonida.json, ground.bin.gz and so on,
+// derived from the game's files), and the engine's teleport.py reads its ground grid from <ui>/map/ground.bin.gz, where
+// <ui> is this built app in the packaged engine. So the vendored engine's ui/map/ is served as map/ here and copied into
+// the build, and stays in step with each engine update.
+const MAP_DIR = `${SG_UI}/map`;
+const sgMap = (): Plugin => ({
+  name: 'sg-map',
+  configureServer(server) {
+    server.middlewares.use('/map/', (req, res, next) => {
+      const name = decodeURIComponent((req.url ?? '').split('?')[0].replace(/^\//, ''));
+      if (!/^[\w.-]+$/.test(name) || !readdirSync(MAP_DIR).includes(name)) return next();
+      res.setHeader('Content-Type', name.endsWith('.json') ? 'application/json' : name.endsWith('.webp') ? 'image/webp' : 'application/octet-stream');
+      res.end(readFileSync(join(MAP_DIR, name)));
+    });
+  },
+  generateBundle() {
+    for (const name of readdirSync(MAP_DIR)) this.emitFile({ type: 'asset', fileName: `map/${name}`, source: readFileSync(join(MAP_DIR, name)) });
+  },
+});
+
 export default defineConfig({
   base: './',
   resolve: {
@@ -23,7 +45,7 @@ export default defineConfig({
       { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
     ],
   },
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), sgMap()],
   server: {
     port: 5183,
     proxy: {

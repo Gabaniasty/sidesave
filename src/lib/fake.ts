@@ -4,6 +4,7 @@
  */
 import FAKE_OUTFITS from './fakeOutfits.json';
 import FAKE_REPAIRS from './fakeRepairs.json';
+import FAKE_TELEPORT from './fakeTeleport.json';
 import { outfitShare, shareCode } from './outfitShare';
 import { loadArt } from './art';
 import type { Job, SgState, Slot } from './sg';
@@ -487,6 +488,8 @@ function fakeItems() {
 }
 
 const FAKE_WORLD = {
+  // the engine's teleport read of the story-complete preset (teleport.py: where it loads in, the named spots)
+  teleport: FAKE_TELEPORT,
   clock: { hour: 14, minute: 20 },
   health: 180,
   healthMax: 250,

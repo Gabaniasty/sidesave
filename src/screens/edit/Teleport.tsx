@@ -3,13 +3,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, Tag } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { rawKey, withRaw, type RawEdit } from '../../lib/draft';
-import { useEngine } from '../../lib/engine';
+import { useEngine, useLoad } from '../../lib/engine';
 import { PRESETS, type PresetKind } from '../../lib/presets';
 import { POSITION, readPosition, type Position } from '../../lib/savedata';
-import { missionName, slotTitle, type Slot } from '../../lib/sg';
+import { missionName, q, slotTitle, type Slot } from '../../lib/sg';
 import { loadSpots, mergeSpots, saveSpots, type Spot } from '../../lib/spots';
 import { Loading, SearchBox, Section, Unavailable, Why, type TabProps } from './common';
 import { LeonidaMap, type MapPin } from './SpotMap';
+import { withPick } from '../../lib/teleport';
+import { TeleportMap, type TeleportRead } from './TeleportMap';
 
 const AXES = ['x', 'y', 'z'] as const;
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -32,6 +34,9 @@ type Place = { id: string; name: string; area: string; x: number; y: number; z: 
  */
 export function Teleport({ slot, draft, setDraft }: TabProps) {
   const { state } = useEngine();
+  // the engine's teleport (GET /api/world): the marker map, when the engine can read the save's load-in position
+  const world = useLoad<{ teleport?: TeleportRead | null }>('/api/world' + q(slot.file));
+  const tp = world.data?.teleport && !world.data.teleport.problem ? world.data.teleport : null;
   const [here, setHere] = useState<Position | null | undefined>(undefined);
   const [others, setOthers] = useState<{ slot: Slot; pos: Position }[]>([]);
   const [spots, setSpots] = useState<Spot[]>(loadSpots);
@@ -84,15 +89,20 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
     );
 
   const picked = AXES.map((a) => draft.raw?.[rawKey(POSITION.section, [...POSITION.path, '$' + a])]);
-  const target = picked.some(Boolean) ? { x: Number(picked[0]?.newValue ?? here.x), y: Number(picked[1]?.newValue ?? here.y), z: Number(picked[2]?.newValue ?? here.z) } : null;
+  const mapPick = draft.world.teleport ? draft.teleportPick : undefined;
+  const target = mapPick
+    ? { x: mapPick.x, y: mapPick.y, z: mapPick.z }
+    : picked.some(Boolean)
+      ? { x: Number(picked[0]?.newValue ?? here.x), y: Number(picked[1]?.newValue ?? here.y), z: Number(picked[2]?.newValue ?? here.z) }
+      : null;
   const same = (a: { x: number; y: number }, b: { x: number; y: number } | null) => !!b && Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
   const targetPlace = target ? places.find((p) => same(p, target)) : undefined;
-  const targetName = targetPlace?.name ?? draft.raw?.[rawKey(POSITION.section, [...POSITION.path, '$x'])]?.label?.split(' · ').slice(1).join(' · ') ?? 'Your pick';
+  const targetName = mapPick?.label ?? targetPlace?.name ?? draft.raw?.[rawKey(POSITION.section, [...POSITION.path, '$x'])]?.label?.split(' · ').slice(1).join(' · ') ?? 'Your pick';
 
   const go = (p: { x: number; y: number; z: number }, label: string) =>
     setDraft((d) =>
       withRaw(
-        d,
+        withPick(d, undefined),
         AXES.map(
           (a): RawEdit => ({
             section: POSITION.section,
@@ -106,7 +116,7 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
       ),
     );
   const pick = (p: Place) => go(p, p.name);
-  const reset = () => go(here, 'back to where you saved');
+  const reset = () => (mapPick ? setDraft((d) => withPick(d, undefined)) : go(here, 'back to where you saved'));
 
   return (
     <div className="flex flex-col gap-10">
@@ -116,6 +126,8 @@ export function Teleport({ slot, draft, setDraft }: TabProps) {
           <PosCard title={target ? `After your change: ${targetName}` : 'No change yet'} pos={target} highlight={!!target} onClear={target ? reset : undefined} />
         </div>
       </Section>
+
+      {tp && <TeleportMap tp={tp} draft={draft} setDraft={setDraft} />}
 
       <Section
         title="Pick a place"

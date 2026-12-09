@@ -30,6 +30,8 @@ export type WorldEdit = {
   growth?: Partial<Record<Who, Partial<Record<GrowthKey, number>>>>;
   lucia?: CharEdit;
   jason?: CharEdit;
+  /** Where the save loads the player in (engine teleport.py, experimental): a marker on the map, or a named spot. */
+  teleport?: { marker: { x: number; y: number; level: 'street' | 'lowest' | 'upper' } } | { spot: string };
 };
 
 export type Draft = {
@@ -108,6 +110,8 @@ export type Draft = {
   fixVariants?: boolean;
   completion: Record<string, unknown>;
   completionLabels: Record<string, string>;
+  /** What world.teleport is, for the page and Changes: the place's name and where it puts the player. */
+  teleportPick?: { kind: 'marker' | 'spot'; id?: string; x: number; y: number; z: number; level: 'street' | 'lowest' | 'upper'; label: string };
   /** Repairs for saves an older bulk edit marked collectibles found in (engine collectibles2 REPAIRS, all experimental):
    *  cards_back with card_sets (CARDS BACK, 1.56.0), hideout_watches (HIDEOUT WATCHES, 1.55.0), wyman_shells (1.55.0).
    *  Sent in the collectibles choice, next to any categories picked. */
@@ -477,6 +481,15 @@ export function lines(d: Draft): Line[] {
   if (w.relationship != null) out.push({ group: 'Character', label: 'Jason and Lucia · relationship', value: `${w.relationship}`, remove: (x) => setW(x, 'relationship') });
   if (w.relationshipForce) out.push({ group: 'Character', label: 'Jason and Lucia · relationship (experimental)', value: 'Unlock and max out', remove: (x) => setW(x, 'relationshipForce') });
   if (w.fog) out.push({ group: 'World', label: 'Map', value: 'Reveal all', remove: (x) => setW(x, 'fog') });
+  if (w.teleport) {
+    const t = d.teleportPick;
+    out.push({
+      group: 'Teleport',
+      label: 'Load-in position (experimental)',
+      value: t ? `${t.label} (${[t.x, t.y, t.z].map((v) => v.toFixed(1)).join(', ')})` : 'A place on the map',
+      remove: (x) => ({ ...setW(x, 'teleport'), teleportPick: undefined }),
+    });
+  }
   for (const k of Object.keys(d.completion))
     out.push({
       group: 'Completion',

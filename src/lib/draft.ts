@@ -62,6 +62,11 @@ export type Draft = {
   garageAdd: { model: string; label: string; unseen?: boolean; police?: boolean }[];
   /** Cars to take out of the save, by their row GUID ("guid:<16 hex>"). */
   garageRemove?: { id: string; label: string }[];
+  /** Take the tracker out of parked cars, by record id (engine garage.py TRACKERS, tested on a PS5). `exp`: a car in a
+   *  safehouse's parking, written only with experimental: true (not tested there). */
+  garageUntrack?: { key: string; label: string; exp?: boolean }[];
+  /** Unlock tracker removal at mod shops before Randy's Mamba mission (experimental, tested on a PS5). */
+  garageTracker?: boolean;
   /** Clear the red tag on cars an editor added (experimental). */
   garageUntag?: boolean;
   /** Upgrades to fit on parked cars, by record id (experimental). */
@@ -163,16 +168,19 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   const removes = d.garageRemove ?? [];
   const upgrades = Object.values(d.garageUpgrades ?? {}).filter((u) => u.add.length);
   const mods = Object.values(d.garageMods ?? {}).filter((m) => Object.keys(m.set).length);
-  if (d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length) {
+  const untrack = d.garageUntrack ?? [];
+  if (d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || untrack.length || d.garageTracker) {
     body.garage = {
       add: d.garageAdd.map((a) => ({ model: a.model, ...(a.police ? { police: true } : {}) })),
       ...(removes.length ? { remove: removes.map((r) => r.id) } : {}),
       ...(d.garageUntag ? { untag: 'all' } : {}),
       ...(upgrades.length ? { upgrades: upgrades.map(({ key, add }) => ({ key, add })) } : {}),
       ...(mods.length ? { mods: mods.map(({ key, set }) => ({ key, set })) } : {}),
+      ...(untrack.length ? { untrack: untrack.map((u) => u.key) } : {}),
+      ...(d.garageTracker ? { tracker: true } : {}),
       ...(d.garageGive.length ? { properties: { give: d.garageGive.map((g) => g.id), ledger: true } } : {}),
       ...(Object.keys(d.plates).length ? { plates: Object.values(d.plates).map(({ key, from, to }) => ({ key, from, to })) } : {}),
-      experimental: d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0,
+      experimental: d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
       ...(isAutosave(slot) ? { autosave: true } : {}),
     };
   }
@@ -281,6 +289,9 @@ export function lines(d: Draft): Line[] {
   for (const [k, u] of Object.entries(d.garageUpgrades ?? {}))
     if (u.add.length)
       out.push({ group: 'Garage', label: `Upgrades · ${u.label}`, value: u.add.join(', '), remove: (x) => ({ ...x, garageUpgrades: omit(x.garageUpgrades ?? {}, k) }) });
+  for (const u of d.garageUntrack ?? [])
+    out.push({ group: 'Garage', label: u.exp ? 'Remove tracker (experimental)' : 'Remove tracker', value: u.label, remove: (x) => ({ ...x, garageUntrack: (x.garageUntrack ?? []).filter((y) => y.key !== u.key) }) });
+  if (d.garageTracker) out.push({ group: 'Garage', label: 'Tracker removal (experimental)', value: 'Unlock at mod shops', remove: (x) => ({ ...x, garageTracker: undefined }) });
   for (const [k, m] of Object.entries(d.garageMods ?? {}))
     if (Object.keys(m.set).length)
       out.push({

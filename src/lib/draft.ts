@@ -92,7 +92,10 @@ export type Draft = {
    * tested on a PS5): `set` is {slot suffix: part hex, or null for the model's stock}; `names` is what the Changes list
    * shows for each slot ("Livery: Option 3").
    */
-  garageMods?: Record<string, { key: string; label: string; set: Record<string, string | null>; names: Record<string, string> }>;
+  /** A parked car's mods (engine garage.py MODS): set, the shop's parts per slot (null: stock); swap, parts of other
+   *  models (PARTS FROM OTHER CARS, 1.55.0); force, the FORCE override (1.56.0): write the parts even where this model's
+   *  data lists no slot or option for them. All experimental. */
+  garageMods?: Record<string, { key: string; label: string; set: Record<string, string | null>; names: Record<string, string>; swap?: Record<string, string>; force?: boolean }>;
   garageGive: { id: string; label: string }[];
   plates: Record<string, { key: string; from: string; to: string; label: string }>;
   world: WorldEdit;
@@ -189,11 +192,15 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   const removes = d.garageRemove ?? [];
   const upgrades = Object.values(d.garageUpgrades ?? {}).filter((u) => u.add.length);
   const mods = Object.values(d.garageMods ?? {}).filter((m) => Object.keys(m.set).length);
+  // a slot is either the shop's pick or another car's part, never both (mod_slot_twice)
+  const swaps = Object.values(d.garageMods ?? {})
+    .map((m) => ({ key: m.key, set: Object.fromEntries(Object.entries(m.swap ?? {}).filter(([sl]) => !(sl in m.set))) }))
+    .filter((m) => Object.keys(m.set).length);
   const untrack = d.garageUntrack ?? [];
   const standouts = d.garageStandouts ?? [];
   const shared = d.garageShared ?? [];
   const calls = d.garageCalls ?? [];
-  if (calls.length || shared.length || standouts.length || d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || untrack.length || d.garageTracker) {
+  if (calls.length || shared.length || standouts.length || d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || swaps.length || untrack.length || d.garageTracker) {
     body.garage = {
       // the standouts first: each names its spot, and an add without one takes the first free spot, so it never takes theirs
       add: [
@@ -204,7 +211,8 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
       ...(removes.length ? { remove: removes.map((r) => r.id) } : {}),
       ...(d.garageUntag ? { untag: 'all' } : {}),
       ...(upgrades.length ? { upgrades: upgrades.map(({ key, add }) => ({ key, add })) } : {}),
-      ...(mods.length ? { mods: mods.map(({ key, set }) => ({ key, set })) } : {}),
+      ...(mods.length ? { mods: mods.map(({ key, set, force }) => ({ key, set, ...(force ? { force: true } : {}) })) } : {}),
+      ...(swaps.length ? { partSwaps: swaps } : {}),
       ...(untrack.length ? { untrack: untrack.map((u) => u.key) } : {}),
       ...(d.garageTracker ? { tracker: true } : {}),
       ...(shared.length
@@ -212,7 +220,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
         : {}),
       ...(d.garageGive.length ? { properties: { give: d.garageGive.map((g) => g.id), ledger: true } } : {}),
       ...(Object.keys(d.plates).length ? { plates: Object.values(d.plates).map(({ key, from, to }) => ({ key, from, to })) } : {}),
-      experimental: calls.length > 0 || shared.length > 0 || standouts.length > 0 || d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
+      experimental: calls.length > 0 || shared.length > 0 || standouts.length > 0 || d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || swaps.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
       ...(isAutosave(slot) ? { autosave: true } : {}),
     };
   }
@@ -355,14 +363,33 @@ export function lines(d: Draft): Line[] {
   for (const u of d.garageUntrack ?? [])
     out.push({ group: 'Garage', label: u.exp ? 'Remove tracker (experimental)' : 'Remove tracker', value: u.label, remove: (x) => ({ ...x, garageUntrack: (x.garageUntrack ?? []).filter((y) => y.key !== u.key) }) });
   if (d.garageTracker) out.push({ group: 'Garage', label: 'Tracker removal (experimental)', value: 'Unlock at mod shops', remove: (x) => ({ ...x, garageTracker: undefined }) });
-  for (const [k, m] of Object.entries(d.garageMods ?? {}))
+  for (const [k, m] of Object.entries(d.garageMods ?? {})) {
     if (Object.keys(m.set).length)
       out.push({
         group: 'Garage',
-        label: `Mods (experimental) · ${m.label}`,
+        label: `Mods (experimental${m.force ? ', forced' : ''}) · ${m.label}`,
         value: Object.keys(m.set).map((sl) => m.names[sl] ?? sl).join(', '),
-        remove: (x) => ({ ...x, garageMods: omit(x.garageMods ?? {}, k) }),
+        remove: (x) => {
+          const cur = x.garageMods?.[k];
+          if (!cur) return x;
+          const rest = { ...cur, set: {}, names: Object.fromEntries(Object.entries(cur.names).filter(([sl]) => sl in (cur.swap ?? {}))), force: undefined };
+          return { ...x, garageMods: Object.keys(rest.swap ?? {}).length ? { ...x.garageMods, [k]: rest } : omit(x.garageMods ?? {}, k) };
+        },
       });
+    const sw = Object.keys(m.swap ?? {}).filter((sl) => !(sl in m.set));
+    if (sw.length)
+      out.push({
+        group: 'Garage',
+        label: `Parts from other cars (experimental) · ${m.label}`,
+        value: sw.map((sl) => m.names[sl] ?? sl).join(', '),
+        remove: (x) => {
+          const cur = x.garageMods?.[k];
+          if (!cur) return x;
+          const rest = { ...cur, swap: undefined, names: Object.fromEntries(Object.entries(cur.names).filter(([sl]) => sl in cur.set)) };
+          return { ...x, garageMods: Object.keys(rest.set).length ? { ...x.garageMods, [k]: rest } : omit(x.garageMods ?? {}, k) };
+        },
+      });
+  }
   for (const g of d.garageGive)
     out.push({ group: 'Garage', label: 'Get property', value: g.label, remove: (x) => ({ ...x, garageGive: x.garageGive.filter((y) => y.id !== g.id) }) });
   for (const [k, p] of Object.entries(d.plates))

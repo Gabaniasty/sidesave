@@ -230,6 +230,14 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       const trial = t ? { log: [{ what: 'garage', step: 'shared', label: `Shared car added: ${vs.import.check.label}${t.plate ? `, plate ${t.plate}` : ''}` }] } : null;
       return { cars: [{ ...vs.import, trial, sent: {}, experimental: true, tested: true }] };
     }
+    case '/api/garage/partswap': {
+      // the engine's parts-from-other-cars lists for the '72 Tulip and its best donor, the Stanier G2 (1.56.0)
+      const ps = (await import('./fakePartSwap.json')).default;
+      const q = new URLSearchParams(qs);
+      const own = q.get('model') === ps.info.model;
+      if (q.get('donor')) return { ...ps.info, donors: own ? ps.info.donors : [], donor: q.get('donor'), parts: own && q.get('donor') === ps.donor ? ps.parts : [], unsupported: [] };
+      return own ? ps.info : { ...ps.info, model: q.get('model'), slots: [], donors: [] };
+    }
     case '/api/garage/mods':
       return { experimental: true, tested: false, note: '', slots: [], models: {}, names: {}, groups: {} };
     case '/api/items/catalog':

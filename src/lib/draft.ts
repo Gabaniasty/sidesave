@@ -37,13 +37,29 @@ export type Draft = {
   ammo: Record<string, ValueEdit>;
   /** Guns to add. ids are all picks; exp marks the experimental recipes among them and copy the guns copied from the other character. */
   guns: Partial<Record<Who, { ids: string[]; labels: string[]; exp?: string[]; copy?: string[] }>>;
+  /** Standout weapons (engine guns.py STANDOUT WEAPONS, 1.53.1+, experimental): reward and ex-con finishes, for both
+   *  characters, by kit id. `labels`: what Changes shows. */
+  standoutWeapons?: { ids: string[]; labels: Record<string, string> };
   /** Ordinary ammo types a character doesn't carry yet, added at a full load (experimental). */
   missingAmmo?: Partial<Record<Who, boolean>>;
   consumables: Partial<Record<Who, boolean>>;
   /** Items to add. gun: for an attachment, camo, finish or kit, the owned gun it goes on. */
   items: Record<string, { owner: Who; item: string; label: string; gun?: string }>;
-  /** Saved outfits to copy in; `clear` lists the outfit slots (8 hex) emptied first, so an outfit picked for a slot in use replaces what's there. */
-  outfits: Partial<Record<Who, { ids: string[]; labels: string[]; clear?: string[] }>>;
+  /**
+   * Saved outfits to copy in (engine outfits.py, 1.56.0): `ids` go into the first free listed outfit slots, up to the
+   * game's 10; `clear` lists the outfit slots (8 hex) emptied first; `place` puts an added outfit into one of those
+   * cleared slots (a replace).
+   */
+  outfits: Partial<Record<Who, { ids: string[]; labels: string[]; clear?: string[]; place?: Record<string, string> }>>;
+  /**
+   * The Outfit editor (engine outfiteditor.py, experimental): per character, outfit slots (8 hex) set to a record of
+   * garments ([garment, StateName]) with a label and flag, or null to empty them. `ack` lets through what the engine
+   * only warns about (unknown_state, unknown_label); `names` is what the Changes list shows per slot.
+   */
+  outfitEditor?: Partial<Record<Who, { slots: Record<string, OETarget | null>; ack?: boolean; names?: Record<string, string> }>>;
+  /** Wearing now's Take off (engine equip.py with takeOffKept, tested on a PS5 for glasses): pieces the game keeps worn
+   *  outside the outfit (a hat, glasses), whose worn mark is cleared. At most 8 per character. `names`: what Changes shows. */
+  takeOff?: Partial<Record<Who, { ids: string[]; names: Record<string, string> }>>;
   /** Shop cosmetics (hair, make-up, nails, grillz, tattoos) to take out so a stuck barber / salon / tattoo shop works
    *  again (engine removeItems → items.remove). `items` are the 8-hex ids removable_status listed for that character. */
   removeCosmetics?: Partial<Record<Who, { items: string[]; count: number; byKind?: Record<string, number> }>>;
@@ -52,10 +68,24 @@ export type Draft = {
   garageAdd: { model: string; label: string; unseen?: boolean; police?: boolean }[];
   /** Cars to take out of the save, by their row GUID ("guid:<16 hex>"). */
   garageRemove?: { id: string; label: string }[];
+  /** Take the tracker out of parked cars, by record id (engine garage.py TRACKERS, tested on a PS5). `exp`: a car in a
+   *  safehouse's parking, written only with experimental: true (not tested there). */
+  garageUntrack?: { key: string; label: string; exp?: boolean }[];
+  /** Standout vehicles (engine garage.py STANDOUT VEHICLES, experimental): a whole car from its recipe, into an indoor
+   *  spot of a standard garage the save already owns. */
+  garageStandouts?: { model: string; preset: string; spot: string; label: string; spotLabel: string; base: string }[];
+  /** Unlock tracker removal at mod shops before Randy's Mamba mission (experimental, tested on a PS5). */
+  garageTracker?: boolean;
   /** Clear the red tag on cars an editor added (experimental). */
   garageUntag?: boolean;
   /** Upgrades to fit on parked cars, by record id (experimental). */
   garageUpgrades?: Record<string, { key: string; label: string; add: string[] }>;
+  /**
+   * Visible mods and liveries for parked cars, by record id (engine garage.py MODS, 1.51.0 / 1.55.0; experimental, not
+   * tested on a PS5): `set` is {slot suffix: part hex, or null for the model's stock}; `names` is what the Changes list
+   * shows for each slot ("Livery: Option 3").
+   */
+  garageMods?: Record<string, { key: string; label: string; set: Record<string, string | null>; names: Record<string, string> }>;
   garageGive: { id: string; label: string }[];
   plates: Record<string, { key: string; from: string; to: string; label: string }>;
   world: WorldEdit;
@@ -69,6 +99,9 @@ export type Draft = {
   stats?: Record<string, StatEdit>;
   statsLabel?: string;
 };
+
+/** An outfit record the Outfit editor writes: its garments with how each is worn, the outfit's name hash and flag. */
+export type OETarget = { kits: [string, string][]; label: string; flag: number };
 
 export type StatEdit = { group: string; row: number; base: unknown; qual: unknown; owner: unknown; value: unknown; newValue: unknown; label?: string };
 
@@ -116,6 +149,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   }
   if (Object.keys(exp).length) guns.experimental = exp;
   if (Object.keys(copy).length) guns.copy = copy;
+  if (d.standoutWeapons?.ids.length) guns.standout = [...d.standoutWeapons.ids].sort();
   body.guns = guns;
   const miss = Object.fromEntries(Object.entries(d.missingAmmo ?? {}).filter(([, v]) => v).map(([k]) => [k, 'all']));
   if (Object.keys(miss).length) body.missingAmmo = miss;
@@ -127,22 +161,44 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   const outfits = Object.fromEntries(
     Object.entries(d.outfits)
       .filter(([, v]) => v && (v.ids.length || v.clear?.length))
-      .map(([k, v]) => [k, v!.clear?.length ? { add: v!.ids, clear: v!.clear } : v!.ids]),
+      .map(([k, v]) => {
+        const place = Object.fromEntries(Object.entries(v!.place ?? {}).filter(([id, sl]) => v!.ids.includes(id) && v!.clear?.includes(sl)));
+        return [k, v!.clear?.length ? { add: v!.ids, clear: v!.clear, ...(Object.keys(place).length ? { place } : {}) } : v!.ids];
+      }),
   );
   if (Object.keys(outfits).length) body.outfits = outfits;
+  const oe = Object.fromEntries(
+    Object.entries(d.outfitEditor ?? {})
+      .filter(([, v]) => v && Object.keys(v.slots).length)
+      .map(([k, v]) => [k, { slots: v!.slots, acknowledgeUnverified: !!v!.ack }]),
+  );
+  if (Object.keys(oe).length) body.outfitEditor = oe;
+  const off = Object.entries(d.takeOff ?? {}).filter(([, v]) => v && v.ids.length);
+  if (off.length)
+    body.equip = Object.fromEntries(off.map(([w, v]) => [w, { equip: [], unequip: v!.ids.map((h) => `0x${h.toUpperCase()}`), addIfMissing: false, acknowledgeUnverified: false, takeOffKept: true }]));
   const rc = Object.entries(d.removeCosmetics ?? {}).filter(([, v]) => v && v.items.length);
   if (rc.length) body.removeItems = { remove: rc.flatMap(([w, v]) => v!.items.map((item) => ({ owner: w, item }))) };
   const removes = d.garageRemove ?? [];
   const upgrades = Object.values(d.garageUpgrades ?? {}).filter((u) => u.add.length);
-  if (d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length) {
+  const mods = Object.values(d.garageMods ?? {}).filter((m) => Object.keys(m.set).length);
+  const untrack = d.garageUntrack ?? [];
+  const standouts = d.garageStandouts ?? [];
+  if (standouts.length || d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || untrack.length || d.garageTracker) {
     body.garage = {
-      add: d.garageAdd.map((a) => ({ model: a.model, ...(a.police ? { police: true } : {}) })),
+      // the standouts first: each names its spot, and an add without one takes the first free spot, so it never takes theirs
+      add: [
+        ...standouts.map((s) => ({ model: s.model, standout: s.preset, spot: s.spot, record: 'donor' })),
+        ...d.garageAdd.map((a) => ({ model: a.model, ...(a.police ? { police: true } : {}) })),
+      ],
       ...(removes.length ? { remove: removes.map((r) => r.id) } : {}),
       ...(d.garageUntag ? { untag: 'all' } : {}),
       ...(upgrades.length ? { upgrades: upgrades.map(({ key, add }) => ({ key, add })) } : {}),
+      ...(mods.length ? { mods: mods.map(({ key, set }) => ({ key, set })) } : {}),
+      ...(untrack.length ? { untrack: untrack.map((u) => u.key) } : {}),
+      ...(d.garageTracker ? { tracker: true } : {}),
       ...(d.garageGive.length ? { properties: { give: d.garageGive.map((g) => g.id), ledger: true } } : {}),
       ...(Object.keys(d.plates).length ? { plates: Object.values(d.plates).map(({ key, from, to }) => ({ key, from, to })) } : {}),
-      experimental: d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0,
+      experimental: standouts.length > 0 || d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
       ...(isAutosave(slot) ? { autosave: true } : {}),
     };
   }
@@ -227,6 +283,40 @@ export function lines(d: Draft): Line[] {
         value: `+${itemCount[w]}`,
         remove: (x) => ({ ...x, items: Object.fromEntries(Object.entries(x.items).filter(([, v]) => v.owner !== w || !!v.gun)) }),
       });
+  for (const w of WHO)
+    for (const [sl, t] of Object.entries(d.outfitEditor?.[w]?.slots ?? {}))
+      out.push({
+        group: 'Wardrobe',
+        label: `${whoName(w)} · Outfit editor (experimental)`,
+        value: d.outfitEditor?.[w]?.names?.[sl] ?? (t ? `${t.kits.length} pieces` : 'Emptied'),
+        remove: (x) => {
+          const cur = x.outfitEditor?.[w];
+          if (!cur) return x;
+          const slots = { ...cur.slots };
+          delete slots[sl];
+          return { ...x, outfitEditor: { ...x.outfitEditor, [w]: Object.keys(slots).length ? { ...cur, slots } : undefined } };
+        },
+      });
+  for (const w of WHO)
+    for (const h of d.takeOff?.[w]?.ids ?? [])
+      out.push({
+        group: 'Wardrobe',
+        label: `${whoName(w)} · Take off`,
+        value: d.takeOff?.[w]?.names[h] ?? h,
+        remove: (x) => {
+          const cur = x.takeOff?.[w];
+          if (!cur) return x;
+          const ids = cur.ids.filter((y) => y !== h);
+          return { ...x, takeOff: { ...x.takeOff, [w]: ids.length ? { ...cur, ids } : undefined } };
+        },
+      });
+  if (d.standoutWeapons?.ids.length)
+    out.push({
+      group: 'Weapons',
+      label: 'Standout weapons (experimental)',
+      value: d.standoutWeapons.ids.map((id) => d.standoutWeapons!.labels[id] ?? id).join(', '),
+      remove: (x) => ({ ...x, standoutWeapons: undefined }),
+    });
   if (d.fixVariants) out.push({ group: 'Weapons', label: 'Weapon variants', value: 'Make equippable', remove: (x) => ({ ...x, fixVariants: undefined }) });
   d.garageAdd.forEach((a) =>
     out.push({ group: 'Garage', label: a.unseen || a.police ? 'Add car (experimental)' : 'Add car', value: a.police ? `${a.label}, police look` : a.label, remove: (x) => ({ ...x, garageAdd: x.garageAdd.filter((y) => y.model !== a.model) }) }),
@@ -237,6 +327,19 @@ export function lines(d: Draft): Line[] {
   for (const [k, u] of Object.entries(d.garageUpgrades ?? {}))
     if (u.add.length)
       out.push({ group: 'Garage', label: `Upgrades · ${u.label}`, value: u.add.join(', '), remove: (x) => ({ ...x, garageUpgrades: omit(x.garageUpgrades ?? {}, k) }) });
+  for (const s of d.garageStandouts ?? [])
+    out.push({ group: 'Garage', label: 'Add standout (experimental)', value: `${s.label} → ${s.spotLabel}`, remove: (x) => ({ ...x, garageStandouts: (x.garageStandouts ?? []).filter((y) => y.spot !== s.spot) }) });
+  for (const u of d.garageUntrack ?? [])
+    out.push({ group: 'Garage', label: u.exp ? 'Remove tracker (experimental)' : 'Remove tracker', value: u.label, remove: (x) => ({ ...x, garageUntrack: (x.garageUntrack ?? []).filter((y) => y.key !== u.key) }) });
+  if (d.garageTracker) out.push({ group: 'Garage', label: 'Tracker removal (experimental)', value: 'Unlock at mod shops', remove: (x) => ({ ...x, garageTracker: undefined }) });
+  for (const [k, m] of Object.entries(d.garageMods ?? {}))
+    if (Object.keys(m.set).length)
+      out.push({
+        group: 'Garage',
+        label: `Mods (experimental) · ${m.label}`,
+        value: Object.keys(m.set).map((sl) => m.names[sl] ?? sl).join(', '),
+        remove: (x) => ({ ...x, garageMods: omit(x.garageMods ?? {}, k) }),
+      });
   for (const g of d.garageGive)
     out.push({ group: 'Garage', label: 'Get property', value: g.label, remove: (x) => ({ ...x, garageGive: x.garageGive.filter((y) => y.id !== g.id) }) });
   for (const [k, p] of Object.entries(d.plates))
@@ -286,7 +389,7 @@ export function lines(d: Draft): Line[] {
     out.push({
       group: 'Completion',
       label: d.completionLabels[k] ?? (k === 'stuntDiscovery' ? 'Stunt jumps discovered' : k),
-      value: 'Complete',
+      value: k === 'missedEvents' ? 'Re-offer' : k === 'storyFixes' ? 'Fix' : k === 'heistPrep' ? 'Add' : 'Complete',
       remove: (x) => ({ ...x, completion: omit(x.completion, k) }),
     });
   if (d.stats && Object.keys(d.stats).length)

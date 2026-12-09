@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Gamepad2, Lock, Upload, X } from 'lucide-react';
+import { Check, ChevronDown, Gamepad2, Hourglass, Lock, RotateCw, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CeTransferHelp } from '../components/CeTransferHelp';
 import { Ipv6Help } from '../components/Ipv6Help';
@@ -9,7 +9,7 @@ import { cn } from '../lib/cn';
 import { lines, toPatch, type Draft } from '../lib/draft';
 import { fixFor } from '../lib/fixes';
 import { useEngine } from '../lib/engine';
-import { errorText, slotTitle, type Slot } from '../lib/sg';
+import { api, errorText, slotTitle, type SgState, type Slot } from '../lib/sg';
 import { shellLog } from '../lib/shell';
 
 /** What to do on the PS5 before pressing Send. */
@@ -133,6 +133,29 @@ export function Send({
     }).catch(() => {});
   }, [patchJob, draft, slot, mode, state]);
 
+  // Engine 1.56.0: before the player deletes the save on the PS5, check that transfer keys can come right now. While
+  // GarlicSaves is rate limiting, paused or busy (or unreachable), the send-back would be refused at once, and a
+  // deleted PS5 save would sit waiting. state.keyService is free (nothing is sent to find out); /api/key-check also
+  // asks whether GarlicSaves answers at all. Asked when the save is ready, then every 30 s only while it says no.
+  const [keyCheck, setKeyCheck] = useState<SgState['keyService']>(null);
+  const checkKeys = useCallback(async () => {
+    try {
+      setKeyCheck(await api<NonNullable<SgState['keyService']>>('/api/key-check'));
+    } catch {
+      setKeyCheck(null); // an engine without the check: rely on the send-back's own answer
+    }
+  }, []);
+  useEffect(() => {
+    if (saved) void checkKeys();
+  }, [saved, checkKeys]);
+  const keys = state?.keyService?.ready === false ? state.keyService : keyCheck?.ready === false ? keyCheck : null;
+  useEffect(() => {
+    if (!keys || !saved) return;
+    const t = setInterval(() => void checkKeys(), 30_000);
+    return () => clearInterval(t);
+  }, [keys, saved, checkKeys]);
+  const keysBlocked = !!keys && uploadJob?.status !== 'running';
+
   const ready = BEFORE.every((s) => ticks[s.id]);
   // Non-destructive pre-send check: the engine marks readyToUpload once it has produced the re-locked save; it should
   // carry files. If it somehow reports ready with nothing to send, hold Send rather than start a transfer the PS5
@@ -207,7 +230,7 @@ export function Send({
               : 'Ready. Press Send, then pick Save Garage in Data Transfer on your PS5.'
       }
       primary={
-        <Button disabled={!saved || !ready || emptyPayload || uploadJob?.status === 'running'} onClick={() => void send()}>
+        <Button disabled={!saved || !ready || emptyPayload || keysBlocked || uploadJob?.status === 'running'} onClick={() => void send()}>
           <Upload className="size-4" />
           Send to PS5
         </Button>
@@ -309,8 +332,10 @@ export function Send({
         nowOnPs5
       ) : (
       <ol className="flex flex-col gap-[clamp(8px,1.4vh,12px)]">
+          {keysBlocked && <KeyServiceCard keys={keys!} onCheck={() => void checkKeys()} />}
           {BEFORE.map((s, i) => {
             const done = !!ticks[s.id];
+            const hold = keysBlocked && s.id === 'del' && !done;
             return (
               <li key={s.id} className={cn('glass flex items-start gap-3 rounded-2xl px-4 py-[clamp(10px,1.8vh,16px)] transition-colors', done && 'border-ok/40')}>
                 <span className={cn('tabular grid size-7 shrink-0 place-items-center rounded-full font-mono text-[13px]', done ? 'bg-ok text-background' : 'bg-tint/[0.08]')}>
@@ -324,6 +349,8 @@ export function Send({
                       size="sm"
                       className="shrink-0"
                       onClick={() => setTicks((t) => ({ ...t, [s.id]: !t[s.id] }))}
+                      disabled={hold}
+                      title={hold ? 'Wait until GarlicSaves can give transfer keys before you delete the save' : undefined}
                     >
                       {done ? 'Done · undo' : (<><Check className="size-3.5" />I did this</>)}
                     </Button>
@@ -381,5 +408,38 @@ function FileList({ files, count, restore }: { files: { key: string; title: stri
         </ul>
       )}
     </Panel>
+  );
+}
+
+/**
+ * GarlicSaves can't give transfer keys right now (engine 1.56.0 state.keyService / GET /api/key-check). Shown instead of
+ * letting the player delete the save on the PS5: the send-back would be refused at once. Nothing is lost by waiting.
+ */
+function KeyServiceCard({ keys, onCheck }: { keys: NonNullable<SgState['keyService']>; onCheck: () => void }) {
+  const secs = typeof keys.seconds === 'number' && keys.seconds > 0 ? keys.seconds : null;
+  const left = secs ? (secs >= 90 ? `about ${Math.ceil(secs / 60)} minutes` : `${secs} seconds`) : null;
+  const why =
+    keys.why === 'limited'
+      ? 'GarlicSaves asked this app to slow down for a while.'
+      : keys.why === 'paused'
+        ? 'GarlicSaves was too busy twice in a row, so the app gives it a short break.'
+        : keys.why === 'unreachable'
+          ? 'GarlicSaves isn’t answering at the moment.'
+          : 'GarlicSaves’ key service is busy right now.';
+  return (
+    <li className="flex items-start gap-3 rounded-2xl border border-warn/40 bg-warn-soft px-4 py-[clamp(10px,1.8vh,16px)]">
+      <Hourglass className="mt-0.5 size-5 shrink-0 text-warn" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="text-[15.5px] font-medium">Don’t delete the save on your PS5 yet</span>
+        <p className="text-[14px] leading-[1.5] text-muted-foreground">
+          {why} Sending needs its transfer keys{left ? `, which should be back in ${left}` : ''}. Your edits are safe on this computer; the steps below
+          unlock as soon as it’s ready.
+        </p>
+        <Button variant="secondary" size="sm" className="self-start" onClick={onCheck}>
+          <RotateCw className="size-3.5" />
+          Check again
+        </Button>
+      </div>
+    </li>
   );
 }

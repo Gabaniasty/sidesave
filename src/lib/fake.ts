@@ -2,6 +2,7 @@
  * Demo mode: answers the engine's API from made-up data, so the app can be tried and
  * filmed without a PS5. Nothing here talks to a console or to GarlicSaves.
  */
+import FAKE_OUTFITS from './fakeOutfits.json';
 import { loadArt } from './art';
 import type { Job, SgState, Slot } from './sg';
 
@@ -18,6 +19,10 @@ const SLOTS: Slot[] = [
   { file: 'sdimg_SAVEDATASARC0003', subtitle: 'Story mission 6', size: 980_000, sizeLimit: null, savedAt: ago(80), modified: false, changes: [],
     items: [{ inv: 0, idx: 384, kind: 'bank', value: 88_250, max: 100_000 }, { inv: 0, idx: 12, kind: 'cash', value: 1_210, max: 20_000 }] },
 ];
+
+/** Engine 1.56.0 decrypts the save the page opens first (and the next likely one); the rest wait until they're picked. */
+const LOCKED_AT_COPY = new Set(['sdimg_SAVEDATASARC0001', 'sdimg_SAVEDATASARC0003']);
+const waiting = (s: Slot): Slot => ({ file: s.file, size: s.size, sizeLimit: s.sizeLimit, savedAt: s.savedAt, modified: false, changes: [], decrypt: 'waiting' });
 
 const S: SgState = {
   console: null,
@@ -121,7 +126,7 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return clone(S);
     case '/api/download':
       runJob('download', [['connecting', 1000], ['need_power', 3500], ['reading_list', 800], ['downloading', 2000, true], ['decrypting', 1500], ['ready', 300]], () => {
-        S.slots = clone(SLOTS);
+        S.slots = clone(SLOTS).map((s) => (LOCKED_AT_COPY.has(s.file) ? waiting(s) : s));
         S.hasSession = true;
         S.fileCount = 11;
       });
@@ -129,7 +134,8 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
     case '/api/patch': {
       const slot = S.slots.find((s) => s.file === body.slot);
       cryptoFile = body?.slot ?? '';
-      runJob('patch', [['patching', 1200], ['encrypting', 6000], ['importing', 600], ['ready_to_upload', 200]], () => {
+      // engine 1.56.0: saving edits no longer encrypts; the send-back does, once
+      runJob('patch', [['patching', 1200], ['ready_to_upload', 200]], () => {
         if (slot) {
           slot.modified = true;
           slot.changes = summarise(body);
@@ -144,7 +150,7 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       if (!slot) throw Object.assign(new Error('bad_slot'), { code: 'bad_slot' });
       if (body.selectionId !== S.selectionId) throw Object.assign(new Error('selection_changed'), { code: 'selection_changed' });
       cryptoFile = body.file;
-      runJob('recover', [['recover_check', 900], ['encrypting', 6000], ['importing', 700], ['ready_to_upload', 200]], () => {
+      runJob('recover', [['recover_check', 900], ['ready_to_upload', 200]], () => {
         slot.modified = true;
         (slot as { recovered?: boolean }).recovered = true;
         slot.subtitle = 'The End of the Road';
@@ -155,7 +161,8 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return { job: clone(S.job) };
     }
     case '/api/upload':
-      runJob('upload', [['preparing', 900], ['waiting_console', 3500], ['console_connected', 800], ['transferring', 2000, true], ['uploaded', 200]], () => (S.readyToUpload = false));
+      cryptoFile = S.slots.find((s) => s.modified)?.file ?? '';
+      runJob('upload', [['encrypting', 6000], ['importing', 600], ['preparing', 900], ['waiting_console', 3500], ['console_connected', 800], ['transferring', 2000, true], ['uploaded', 200]], () => (S.readyToUpload = false));
       return clone(S);
     case '/api/restore':
       for (const s of S.slots) {
@@ -164,6 +171,27 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       }
       S.readyToUpload = true;
       return clone(S);
+    case '/api/decrypt-slot': {
+      const i = S.slots.findIndex((s) => s.file === body?.file);
+      if (i < 0) throw Object.assign(new Error('bad_slot'), { code: 'bad_slot' });
+      if (body.selectionId !== S.selectionId) throw Object.assign(new Error('selection_changed'), { code: 'selection_changed' });
+      if (S.slots[i].decrypt) {
+        S.slots[i].decrypt = 'queued';
+        S.slots[i].decryptError = null;
+        setTimeout(() => S.slots[i]?.decrypt && (S.slots[i].decrypt = 'running'), 700);
+        setTimeout(() => {
+          const full = SLOTS.find((s) => s.file === body.file);
+          if (full && S.slots[i]?.file === full.file) S.slots[i] = clone(full);
+        }, 3200);
+      }
+      return clone(S);
+    }
+    case '/api/key-check':
+      return { ready: true, why: null, seconds: null };
+    case '/api/models3d':
+      return { feature: 'models3d', assets: { base: 'https://savegarage.dev/assets3d/', default: 'https://savegarage.dev/assets3d/' } };
+    case '/api/outfit-art':
+      return { items: {} };
     case '/api/cancel':
       S.job = null;
       return clone(S);
@@ -171,6 +199,15 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return fakeSlot();
     case '/api/garage':
       return fakeGarage(file);
+    case '/api/outfit-editor':
+      return (await import('./fakeOutfitEditor.json')).default;
+    case '/api/outfit-editor/check':
+      return fakeOutfitCheck(body);
+    case '/api/equip':
+      // Wearing now's Take off lookup: the engine's preview of clearing one worn mark (equip.py, nothing written)
+      return { item: { name: 'demo' }, preview: [{ what: 'equip', from: 'worn', to: 'off' }] };
+    case '/api/garage/mods':
+      return { experimental: true, tested: false, note: '', slots: [], models: {}, names: {}, groups: {} };
     case '/api/items/catalog':
       return FAKE_CATALOG;
     case '/api/items':
@@ -257,7 +294,8 @@ async function fakeSlot() {
   const guns = Object.entries(art.weapons).slice(0, 30).map(([name, p], i) => ({ id: (0x5ea6e528 + i).toString(16), name, label: p[0], kind: name.split('_')[1] ?? 'weapon', rows: 3 }));
   const ch = (key: string, name: string, owned: number) => ({ key, name, problem: null, items: 1060, itemsFree: 3000, owned: guns.slice(0, owned), offered: guns.slice(owned, 24), left: [], experimental: guns.slice(24, 28), copyable: guns.slice(28, 30).map((g) => ({ ...g, experimental: true, from: 'jason', fromName: 'Jason' })) });
   return {
-    guns: { characters: [ch('lucia', 'Lucia', 5), ch('jason', 'Jason', 3)], itemMax: 4422 },
+    // standout weapons: the engine's real list for the story-complete preset (1.56.0), plus one that needs its gun
+    guns: { characters: [ch('lucia', 'Lucia', 5), ch('jason', 'Jason', 3)], itemMax: 4422, standout: {"active":"lucia","problem":null,"owned":42,"weapons":[{"id":"5a297b68","label":"Brainwasher 1922","gun":"63701876","gunLabel":"Duke 1922","name":"weaponspec_pistol_service_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"24708d4a","label":"Cargo H&L .38","gun":"b0942fb7","gunLabel":"Hawk & Little .38","name":"weaponspec_revolver_civilian_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"62dd0d81","label":"Cold War 556","gun":"298d4e30","gunLabel":"Duke 556","name":"weaponspec_autorifle_carbine_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"51d3a2e9","label":"Convict Kalinga .50","gun":"29eb8ae0","gunLabel":"Fairview Kalinga .50","name":"weaponspec_pistol_fiftycal_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"5e50e4e2","label":"Copperheads W-14","gun":"77080f3e","gunLabel":"Wortham W-14","name":"weaponspec_tacrifle_hunting_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"b8c92e0f","label":"Cursed Knife","gun":"8d6185fc","gunLabel":"Bushcraft Knife","name":"weaponspec_melee_knife_fixed","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"a8151ff9","label":"Deadringer 1922","gun":"63701876","gunLabel":"Duke 1922","name":"weaponspec_pistol_service_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"11a1b24a","label":"Dirty Drifter","gun":"3a7f4de1","gunLabel":"Shrewsbury Drifter","name":"weaponspec_shotgun_sbs_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"c40f3ec4","label":"Double Cross Vatra","gun":"5ea6e528","gunLabel":"BZI Vatra","name":"weaponspec_smg_heavy_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"73196453","label":"FIB SM-69","gun":"3db03763","gunLabel":"Shrewsbury SM-69","name":"weaponspec_sniper_hunter_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"f80bfc1e","label":"IAA SMS-01","gun":"c4e9d4ed","gunLabel":"Shrewsbury SMS-01","name":null,"state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"e96513dc","label":"Internal Affairs FF-SR","gun":"2f824957","gunLabel":"Fairview FF-SR","name":null,"state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"555e2464","label":"Little Friend W-10","gun":"241c85a2","gunLabel":"Wortham W-10","name":"weaponspec_smg_micro_default","state":"ready","ps5Tested":true,"story":false,"needs":[]},{"id":"b45b016e","label":"Lyle's H&L .38","gun":"b0942fb7","gunLabel":"Hawk & Little .38","name":"weaponspec_revolver_civilian_default","state":"ready","ps5Tested":true,"story":false,"needs":[]},{"id":"ffb3151d","label":"Marabunta Grande Type 9","gun":"817f229b","gunLabel":"Zhang Wu Type 9","name":"weaponspec_smg_machine_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"017f9fed","label":"Martha's 1922","gun":"63701876","gunLabel":"Duke 1922","name":"weaponspec_pistol_service_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"95ce7b6c","label":"Money Bag 1922","gun":"63701876","gunLabel":"Duke 1922","name":"weaponspec_pistol_service_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"dbcadd80","label":"Redneck W-22","gun":"5694b416","gunLabel":"Wortham W-22","name":"weaponspec_tacrifle_sporting_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"e60b1c1f","label":"Russo's 1922","gun":"63701876","gunLabel":"Duke 1922","name":"weaponspec_pistol_service_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"1eac0ce3","label":"San4San Gorse 425","gun":"73c0e6bd","gunLabel":"Fortune & Son Gorse 425","name":"weaponspec_shotgun_pumpaction_short","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"8d73e454","label":"Shark Knife","gun":"ec26da4a","gunLabel":"Diving Knife","name":"weaponspec_melee_knife_diver","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"6e8770ba","label":"Soldier's Combat Knife","gun":"4969611c","gunLabel":"Combat Knife","name":null,"state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"0eb9aede","label":"Stoner K17 MCD","gun":"58a6daa2","gunLabel":"Klose K17 MCD","name":null,"state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"4b76ed28","label":"Zodiac Nipper .38","gun":"a0f6d6a7","gunLabel":"Scorpio Nipper .38","name":"weaponspec_pistol_civilian_default","state":"ready","ps5Tested":false,"story":false,"needs":[]},{"id":"0f0f0f0f","label":"Demo Kalinga .50","gun":"29eb8ae0","gunLabel":"Fairview Kalinga .50","name":"weaponspec_pistol_fiftycal_default","state":"needs_gun","ps5Tested":false,"story":true,"needs":["jason"]}]} },
     missingAmmo: {
       characters: ['lucia', 'jason'].map((key) => ({ key, name: key === 'lucia' ? 'Lucia' : 'Jason', problem: null, missing: [
         { id: '0fbfda6f', type: 'sporting', label: 'Small game rifle ammo', full: 200 },
@@ -280,6 +318,26 @@ async function fakeSlot() {
   };
 }
 
+/** The Outfit editor's check, as the engine words it for what demo mode can tell: the worn slot is refused, a piece worn
+ *  in a way not seen on it is flagged unknown_state (allowed with acknowledgeUnverified). */
+async function fakeOutfitCheck(body: { edit?: Record<string, { slots: Record<string, { kits: [string, string][] } | null>; acknowledgeUnverified?: boolean }> }) {
+  const oe = (await import('./fakeOutfitEditor.json')).default as unknown as { characters: { key: string; current: { slot: string }; shown: Record<string, string[]>; modelStates: Record<string, string> }[] };
+  const problems: Record<string, Record<string, string[]>> = {};
+  const pieces: Record<string, Record<string, Record<string, string[]>>> = {};
+  for (const [who, e] of Object.entries(body?.edit ?? {})) {
+    const c = oe.characters.find((x) => x.key === who);
+    if (!c) continue;
+    for (const [slot, t] of Object.entries(e.slots)) {
+      const per: Record<string, string[]> = {};
+      for (const [g, st] of t?.kits ?? []) per[g] = (c.shown[g] ?? []).includes(st) || c.modelStates[g] === st ? [] : ['unknown_state'];
+      (pieces[who] ??= {})[slot] = per;
+      if (slot === c.current.slot) return { refused: 'slot_worn', detail: null, field: `${who}:${slot}`, pieces };
+      (problems[who] ??= {})[slot] = Object.values(per).some((x) => x.length) ? ['unknown_state'] : [];
+    }
+  }
+  return { problems, preview: [], pieces };
+}
+
 async function fakeGarage(file: string) {
   const art = await loadArt();
   const all = Object.entries(art.vehicles);
@@ -299,11 +357,21 @@ async function fakeGarage(file: string) {
     catalogue.push({ model, name, label, class: cls, tag: seen ? 'garage_seen' : 'garage_unseen', seen: false, edition: false, owned: false, donor: null });
   }
   const owned = catalogue.slice(0, 3);
+  // real cars of the story-complete preset with their mods, and the engine's mod slots for their models (1.56.0)
+  const real = (await import('./fakeGarageMods.json')).default as { vehicles: Record<string, unknown>[]; mods: unknown; standouts: unknown[]; standoutModels: { model: string; name: string; label: string; class: string; tag: string }[] };
+  const have = new Set(catalogue.map((c) => c.model));
+  for (const m of real.standoutModels) if (!have.has(m.model)) catalogue.push({ ...m, seen: false, edition: false, owned: false, donor: null });
+  let spot = 3;
   return {
-    vehicles: owned.map((c, i) => ({ model: c.model, label: c.label, where: 'garage', property: 'g1', spot: i, spotId: `g1:${i}`, record: 'game', key: `k${i}`, plate: i === 0 ? 'EN4  76T' : null, plateEdit: i === 0, plateWhy: i === 0 ? null : 'not_parked', guid: (0x1000 + i).toString(16).padStart(16, '0'), tagged: i === 1, untagEdit: i === 1, upgradeEdit: i === 0, upgrades: i === 0 ? { installed: [], canAdd: ['turbo', 'transmission', 'nitrous'], blocked: [] } : null })),
+    vehicles: [
+      ...owned.map((c, i) => ({ model: c.model, label: c.label, where: 'garage', property: 'g1', spot: i, spotId: `g1:${i}`, record: 'game', key: `k${i}`, plate: i === 0 ? 'EN4  76T' : null, plateEdit: i === 0, plateWhy: i === 0 ? null : 'not_parked', guid: (0x1000 + i).toString(16).padStart(16, '0'), tagged: i === 1, untagEdit: i === 1, upgradeEdit: i === 0, upgrades: i === 0 ? { installed: [], canAdd: ['turbo', 'transmission', 'nitrous'], blocked: [] } : null, modEdit: false, modWhy: 'no_slots' })),
+      ...real.vehicles.map((v) => (v.where === 'garage' ? { ...v, property: 'g1', spot: spot++, plate: null, plateEdit: false, plateWhy: 'layout' } : { ...v, plate: null, plateEdit: false })),
+    ],
+    mods: real.mods,
+    standouts: real.standouts,
     untag: { count: 1, experimental: true, tested: false },
-    spots: Array.from({ length: 10 }, (_, i) => ({ id: `g1:${i}`, property: 'g1', label: 'Little Havana garage', garage: 'garage_10', ambient: false, index: i, free: i >= 3, experimental: false })),
-    freeSpots: 7,
+    spots: Array.from({ length: 10 }, (_, i) => ({ id: `g1:${i}`, property: 'g1', label: 'Little Havana garage', garage: 'garage_10', ambient: false, index: i, free: i >= 7, experimental: false })),
+    freeSpots: 3,
     properties: [
       { id: 'g1', kind: 'garage', label: 'Little Havana garage', name: 'garage_10', owned: true, experimental: false, garages: 1 },
       { id: 'g2', kind: 'garage', label: 'Downtown garage', name: 'garage_06', owned: false, experimental: false, garages: 1 },
@@ -316,23 +384,14 @@ async function fakeGarage(file: string) {
   };
 }
 
-const GARMENTS: [string, string, string, 'L' | 'J' | 'LJ', string[]][] = [
-  ['a1000001', 'tops', 'Linen shirt', 'J', ['game']],
-  ['a1000002', 'tops', 'Silk blouse', 'L', ['game']],
-  ['a1000003', 'tops', 'Track jacket', 'LJ', ['game']],
-  ['a1000004', 'tops', 'Cocktail dress', 'L', ['game']],
-  ['a1000005', 'bottoms', 'Cargo shorts', 'J', ['game']],
-  ['a1000006', 'bottoms', 'Denim jeans', 'L', ['game']],
-  ['a1000007', 'shoes', 'High tops', 'LJ', ['game']],
-  ['a1000008', 'shoes', 'Boat shoes', 'J', ['edited']],
-  ['a1000009', 'hats', 'Bucket hat', 'LJ', ['game']],
-  ['a1000010', 'glasses', 'Aviators', 'LJ', ['game']],
-  ['a1000011', 'jewellery', 'Gold chain', 'LJ', ['game', 'edition']],
-  ['a1000012', 'tops', 'Story jacket', 'J', ['game', 'story']],
-];
+// Real catalogue garments and outfits (engine itemcatalog.py / outfitdata.py, 1.56.0), each with a picture in Save
+// Garage's thumbnails, so demo mode shows the real garment pictures. [id, category, game text, internal name]
+const DEMO_GARMENTS = {"jason":[["0100faef","bottoms","","garment_s01_pantstrack_mr1_005_006"],["01b8f8cf","bottoms","","garment_s01_pantstrack_mr1_014_003"],["0211d64c","bottoms","","garment_s01_shortsboard_mr1_003_002"],["02202800","bottoms","","garment_s01_shortsswim_mr1_010_007"],["020ebcbf","glasses","","garment_s01_shadessquare_mr1_004_042"],["0225c215","glasses","","garment_s01_shadeswrap_mr1_000_009"],["054d9666","glasses","","garment_s01_shadesaviators_mr1_002_002"],["063f058e","glasses","","garment_s01_shadesaviators_mr1_006_002"],["02b7f402","hats","","garment_s01_hatbucket_mr1_005_008"],["03800c02","hats","","garment_s01_hatcapcasual_mr1_001_037"],["06df1abc","hats","","garment_s01_hatcapcasual_mr1_001_047"],["0ca46b36","hats","","garment_s01_hatcapcasual_mr1_009_010"],["1f1e3ca3","jewellery","","garment_s01_necklacechain_mr1_008_003"],["24b8a213","jewellery","","garment_s01_braceletbangle_mr1_002_003"],["36f94694","jewellery","","garment_s01_braceletbangle_mr1_002_004"],["3ca00518","jewellery","","garment_s01_watchcrowex_mr1_002_001"],["00663c84","shoes","","garment_s01_sockssports_mr1_000_003"],["00a7773d","shoes","","garment_s01_shoessneakers_mr1_050_006"],["0119a2f3","shoes","","garment_s01_bootslogger_mr1_000_007"],["0284d4c7","shoes","","garment_s01_bootstactical_mr1_000_002"],["00233eb5","tops","","garment_s01_tshirtcrewneck_mr1_012_099"],["00cf3d69","tops","","garment_s01_sweatshirtcrewneck_mr1_004_033"],["01054c8c","tops","","garment_s01_shirtcasual_mr1_017_016"],["01400238","tops","","garment_s01_sweatshirtcrewneck_mr1_003_017"],["64d617b9","underwear","","garment_s01_undiesswimming_mr1_000_003"],["71a6b15a","underwear","","garment_s01_undiesswimming_mr1_000_002"],["8211522f","underwear","","garment_s01_undiesswimming_mr1_000_001"]],"lucia":[["00897030","bottoms","","garment_s01_basebottomssports_fr1_005_008"],["00aa9854","bottoms","","garment_s01_skirttube_fr1_000_001"],["0161ca1e","bottoms","","garment_s01_pantsjeans_fr1_047_003"],["01c54f24","bottoms","","garment_s01_pantstrack_fr1_005_008"],["01392584","glasses","","garment_s01_shadessquare_fr1_007_001"],["06b222e8","glasses","","garment_s01_shadeswrap_fr1_000_011"],["09917ffc","glasses","","garment_s01_shadesrectangle_fr1_000_004"],["0ba6b013","glasses","","garment_s01_specsrectangle_fr1_006_002"],["00da247c","hats","","garment_s01_hatbucket_fr1_005_009"],["01e19206","hats","","garment_s01_hatcapcasual_fr1_001_050"],["02329f04","hats","","garment_s01_hatcapcasual_fr1_001_044"],["06ce9b27","hats","","garment_s01_hatbucket_fr1_007_003"],["02693b83","jewellery","","garment_s01_braceletbangle_fr1_009_002"],["058d22f6","jewellery","","garment_s01_necklacechain_fr1_015_002"],["0767b679","jewellery","","garment_s01_necklacechain_fr1_012_001"],["0f864f0d","jewellery","","garment_s01_watchcrowex_fr1_000_003"],["0099f1ef","shoes","","garment_s01_shoessneakers_fr1_057_020"],["00a7efcf","shoes","","garment_s01_shoessneakers_fr1_057_008"],["01627bee","shoes","","garment_s01_shoessandals_fr1_012_005"],["01732501","shoes","","garment_s01_shoesflipflops_fr1_002_003"],["004a0f51","tops","","garment_s01_tanktopsports_fr1_001_011"],["006fcbca","tops","","garment_s01_jacketbomber_fr1_003_009"],["00eb36e5","tops","","garment_s01_hoodiepullover_fr1_011_010"],["011ebbef","tops","","garment_s01_hoodiezip_fr1_004_008"],["008ef27d","underwear","","garment_s01_brasports_fr1_006_007"],["01338471","underwear","","garment_s01_brabikini_fr1_016_001"],["018d43c4","underwear","","garment_s01_swimsuitsport_fr1_004_002"],["01e2019e","underwear","","garment_s01_brasports_fr1_000_003"]]};
+const DEMO_TYPES = {"basebottomssports":"Base bottoms sports","bootslogger":"Boots logger","bootstactical":"Boots tactical","brabikini":"Bra bikini","braceletbangle":"Bracelet bangle","brasports":"Bra sports","hatbucket":"Hat bucket","hatcapcasual":"Hat cap casual","hoodiepullover":"Hoodie pullover","hoodiezip":"Hoodie zip","jacketbomber":"Jacket bomber","necklacechain":"Necklace chain","pantsjeans":"Pants jeans","pantstrack":"Pants track","shadesaviators":"Shades aviators","shadesrectangle":"Shades rectangle","shadessquare":"Shades square","shadeswrap":"Shades wrap","shirtcasual":"Shirt casual","shoesflipflops":"Shoes flip-flops","shoessandals":"Shoes sandals","shoessneakers":"Shoes sneakers","shortsboard":"Shorts board","shortsswim":"Shorts swim","skirttube":"Skirt tube","sockssports":"Socks sports","specsrectangle":"Specs rectangle","sweatshirtcrewneck":"Sweatshirt crew neck","swimsuitsport":"Swimsuit sport","tanktopsports":"Tank top sports","tshirtcrewneck":"T-shirt crew neck","undiesswimming":"Undies swimming","watchcrowex":"Watch Crowex"};
+const DEMO_TAGS = (i: number) => (i % 9 === 4 ? ['edited'] : i % 11 === 7 ? ['game', 'edition'] : ['game']);
 const FAKE_CATALOG = {
   tags: { game: 'seen in a game-written save', edited: 'only seen in edited saves', edition: 'edition or bonus item', story: 'story item' },
-  types: { tshirtcrewneck: 'T-shirt crew neck', pantsjeans: 'Pants jeans', shoessneakers: 'Shoes sneakers', hatcapcasual: 'Hat cap casual', brabikini: 'Bra bikini' },
+  types: DEMO_TYPES,
   items: [
     // gear for the demo's owned guns (5ea6e528 is Lucia's first gun, 5ea6e529 Jason's)
     { id: 'b0000001', k: 'attachment', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['game'], n: 'weaponmod_pistol_heavy_supp_01', g: ['5ea6e528', '5ea6e529'] },
@@ -341,18 +400,9 @@ const FAKE_CATALOG = {
     { id: 'b0000004', k: 'camo', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['game'], t: 'Leonida Tiger', g: ['5ea6e528', '5ea6e529'] },
     { id: 'b0000005', k: 'weapon_kit', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['edited', 'edition'], n: 'weaponkit_pistol_heavy_shop_featured_01', t: 'Gold Leaf Edition', g: ['5ea6e528'] },
     { id: 'b0000006', k: 'finish', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['game'], t: 'Brushed Steel', g: ['5ea6e529'] },
-    ...GARMENTS.map(([id, cat, t, c, tg]) => ({ id, k: 'clothing', l: 4, c, s: 'x', cat, tg, n: 'garment_' + t.toLowerCase().replace(/\W+/g, '_'), t })),
-    // like most of the real catalogue: an internal garment name without the game's text, or no name at all
-    ...(
-      [
-        ['tshirtcrewneck', 'tops', 'fr1', 4, 27], ['tshirtcrewneck', 'tops', 'mr1', 12, 99], ['tshirtcrewneck', 'tops', 'fr1', 28, 7], ['pantsjeans', 'bottoms', 'fr1', 47, 3],
-        ['pantsjeans', 'bottoms', 'mr1', 7, 1], ['shoessneakers', 'shoes', 'fr1', 57, 8], ['shoessneakers', 'shoes', 'mr1', 50, 6], ['hatcapcasual', 'hats', 'mr1', 1, 37],
-        ['hatcapcasual', 'hats', 'fr1', 4, 1], ['brabikini', 'underwear', 'fr1', 16, 1],
-      ] as [string, string, string, number, number][]
-    ).map(([type, cat, r, a, b], i) => ({
-      id: (0xb2000000 + i).toString(16), k: 'clothing', l: 4, c: r === 'fr1' ? 'L' : 'J', s: 'x', cat, tg: i % 4 === 3 ? ['edited'] : ['game'],
-      n: `garment_s01_${type}_${r}_${String(a).padStart(3, '0')}_${String(b).padStart(3, '0')}`,
-    })),
+    ...(['lucia', 'jason'] as const).flatMap((who) =>
+      DEMO_GARMENTS[who].map(([id, cat, t, n], i) => ({ id, k: 'clothing', l: 4, c: who === 'lucia' ? 'L' : 'J', s: cat, cat, tg: DEMO_TAGS(i), n, ...(t ? { t } : {}) })),
+    ),
     ...[['clothing', 'tops'], ['clothing', 'hats'], ['makeup', 'cosmetics'], ['nail_polish', 'cosmetics'], ['tattoo', 'tattoos'], ['piercing', 'piercings']].map(([k, cat], i) => ({
       id: (0xc3a10000 + i * 7919).toString(16), k, l: 1, c: 'LJ', s: 'x', cat, tg: ['game'],
     })),
@@ -363,32 +413,18 @@ const FAKE_CATALOG = {
   itemLimit: 4095,
   itemMax: 4422,
 };
-// The engine's 11 outfit slots and each character's offered outfits in them (engine/outfitdata.py).
-const OUTFIT_SLOTS = ['563e915a', '6d89bedc', '880274e1', '9c0b9d3b', '9dc7a0b3', 'a1205245', 'b8a05664', 'ca6379ea', 'e251a9c6', 'fd375f91', 'fefd631d'];
-const OUTFITS = {
-  lucia: ['Dirt Bike', 'Lingerie', 'Stripper', 'Diver', 'Jumpsuit', 'Waitress', 'Colossus', 'Officer XXX', 'Nudist', 'Nudist', 'Police'],
-  jason: ['Dirt Bike', 'Football', 'Jumpsuit', 'Officer XXX', 'Mascot', 'Soldier', 'SWAT', 'Diver', 'Nudist', 'Police', 'Costume Party'],
-};
-// Lucia: 5 slots in use (Dirt Bike copied in before, and 4 of her own, one in Nudist's slot); Jason: only Dirt Bike.
-const USED: Record<'lucia' | 'jason', number[]> = { lucia: [0, 1, 4, 5, 8], jason: [0] };
+// Saved outfits as engine 1.56.0 reads them from the repo's story-complete preset (outfits.read): every ready-made
+// outfit and the first 20 story looks a character, made by scratch tooling from GET /api/items.
 function fakeItems() {
   const ch = (key: 'lucia' | 'jason', name: string) => ({
-    key, name, problem: null, items: 247, have: key === 'lucia' ? ['a1000002'] : ['a1000001'],
+    key, name, problem: null, items: 247, have: [DEMO_GARMENTS[key][0][0]],
     guns: key === 'lucia'
       ? { '5ea6e528': { base: true, kitInUse: true, kits: [], parts: ['b0000002'] } }
       : { '5ea6e529': { base: true, kitInUse: true, kits: [], parts: [] } },
   });
-  const oc = (key: 'lucia' | 'jason', name: string) => ({
-    key, name, problem: null, itemsProblem: null, free: 11 - USED[key].length, inUse: USED[key].length,
-    outfits: OUTFITS[key].map((n, i) => ({
-      id: `${key[0]}-${OUTFIT_SLOTS[i]}`, name: n, number: i + 1, slot: OUTFIT_SLOTS[i], src: 'both',
-      state: i === 0 ? 'has' : USED[key].includes(i) ? 'slot_in_use' : 'add', garments: [],
-    })),
-    outfitSlots: OUTFIT_SLOTS.map((slot, i) => ({ slot, empty: !USED[key].includes(i), has: i === 0 ? `${key[0]}-${slot}` : null })),
-  });
   return {
     characters: [ch('lucia', 'Lucia'), ch('jason', 'Jason')],
-    outfits: { characters: [oc('lucia', 'Lucia'), oc('jason', 'Jason')] },
+    outfits: FAKE_OUTFITS,
     // Lucia's barber/salon is stuck in the demo (extra shop cosmetics); Jason's is clean.
     removable: {
       lucia: { items: ['c3a10002', 'c3a10003', 'c3a1c7d1', 'c3a1e6c0'], count: 4, byKind: { hair: 2, makeup: 1, tattoo: 1 }, unlisted: 1 },
@@ -421,6 +457,8 @@ const FAKE_WORLD = {
 };
 
 const FAKE_COMPLETION = {
+  // missed events and story fixes as the engine reads the story-complete preset, heist prep as it reads story-halfway (1.56.0)
+  ...{"missedEvents":{"events":[{"key":"collab1010","name":"1010 x Grotti Collab","kind":"post","state":"missed","present":true,"alreadyOn":false,"canReoffer":true,"status":"tested"},{"key":"noPawsClause","name":"No Paws Clause","kind":"encounter","state":"open","present":null,"alreadyOn":false,"canReoffer":false,"status":"experimental"},{"key":"badDriver","name":"Bad Driver!","kind":"task","state":"done","present":null,"alreadyOn":null,"canReoffer":false,"status":null}],"default":"read","problem":null},"storyFixes":{"fixes":[{"key":"raulCall","name":"Raul won’t call Lucia (Chapter 4)","state":"done","canFix":false,"status":"reported","photoShoot":true}],"problem":null},"heistPrep":{"heists":[{"key":"bank","name":"The Cartel Heist (bank)","state":"active","steps":[{"key":"plan1","n":1,"required":true,"done":true,"unlock":"7835c38e"},{"key":"towers","n":2,"required":true,"done":false,"count":0,"of":3},{"key":"plan3","n":3,"required":false,"done":false,"unlock":"82a7d7b1"},{"key":"plan4","n":4,"required":false,"done":false,"unlock":"f452267f"}],"finaleReady":false},{"key":"airport","name":"The airport heist","state":"not_started","steps":[{"key":"plan1","n":1,"required":true,"done":false,"unlock":"6fcbf3cf"},{"key":"plan2","n":2,"required":true,"done":false,"unlock":"5aeb2b8c"},{"key":"plan3","n":3,"required":true,"done":false,"unlock":"fea3d954"},{"key":"plan4","n":4,"required":false,"done":false,"unlock":"38892a36"}],"finaleReady":false}],"towers":{"count":0,"of":3,"ids":[],"canRaise":false,"why":"no_towers"},"intel":{"have":false,"canAdd":false,"why":"no_missing_link"},"problem":null}},
   checklist: {
     overall: { percent: 89.1 },
     lines: [

@@ -115,26 +115,34 @@ def gedit(old, new):
 gedit("""        cmd += args
         try:
             r = subprocess.run(cmd, input=''.join(c + '\\n' for c in conf).encode('utf-8'), capture_output=True,
-                               timeout=timeout + 5, creationflags=NOWIN)
-        except subprocess.TimeoutExpired:
-            raise NetworkError('network: no answer in %g s' % timeout) from None
-        if r.returncode != 0:""",
+                               timeout=timeout + 5, env=curl_env(), creationflags=NOWIN)
+        except subprocess.TimeoutExpired:""",
       """        stdin = ''.join(c + '\\n' for c in conf).encode('utf-8')
         try:
-            r = self._run_fallback(cmd, args, stdin, timeout + 5)
-        except subprocess.TimeoutExpired:
-            raise NetworkError('network: no answer in %g s' % timeout) from None
-        if r.returncode != 0:""")
+            r = self._curl_fallback(cmd, args, stdin, timeout + 5)
+        except subprocess.TimeoutExpired:""")
 
-gedit("""    def reachable(self):
-        try:
-            cmd = [self.curl, '-sS', '-m', '10', '-o', os.devnull, '-w', '%{http_code}']
-            if self.proxy:
-                cmd += ['-x', self.proxy]
-            r = subprocess.run(cmd + [self.server + '/'], capture_output=True, timeout=15, creationflags=NOWIN)
-            return r.stdout.strip() == b'200'
+# reachable(): upstream (1.56.0) sends its User-Agent, runs curl with curl_env() and reads a 429 as "up but busy". Only
+# the curl call goes through the fallbacks; a redirect (3xx) also counts as an answer, as before.
+gedit("""            r = subprocess.run(cmd + [self.server + '/'], capture_output=True, timeout=15, env=curl_env(), creationflags=NOWIN)
         except Exception:
             return False""",
+      """            r = self._curl_fallback(cmd, [self.server + '/'], b'', 15)
+        except Exception:
+            return False""")
+gedit("""            self._note_limit(retry_after(headers.get('retry-after')))
+            return True
+        return status == 200
+
+""",
+      """            self._note_limit(retry_after(headers.get('retry-after')))
+            return True
+        return 200 <= status < 400
+
+""")
+
+gedit("""    def reachable(self):
+        \"\"\"Whether GarlicSaves answers at all""",
       """    # Sidesave: fallbacks for a request that failed before reaching GarlicSaves (scripts/patch-engine.py, edit 3).
     NET_FALLBACKS = (
         ('revocation check best-effort', ['--ssl-revoke-best-effort']),
@@ -172,11 +180,11 @@ gedit("""    def reachable(self):
             return 'Connection timed out' in err or 'Resolving timed out' in err or 'Failed to connect' in err
         return False
 
-    def _run_fallback(self, cmd, args, stdin, timeout):
+    def _curl_fallback(self, cmd, args, stdin, timeout):
         \"\"\"Run curl (cmd + the fallback in use + args); when it fails before anything was sent, try the next
         fallbacks in turn and keep the first that works.\"\"\"
         r = self._run_curl(cmd + list(self.net_extra) + list(args), input=stdin, capture_output=True,
-                           timeout=timeout, creationflags=NOWIN)
+                           timeout=timeout, env=curl_env(), creationflags=NOWIN)
         if r.returncode == 0 or not self._before_send(r):
             return r
         first = r
@@ -186,7 +194,7 @@ gedit("""    def reachable(self):
             if extra == list(self.net_extra):
                 continue
             t = self._run_curl(cmd + extra + list(args), input=stdin, capture_output=True, timeout=timeout,
-                               creationflags=NOWIN)
+                               env=curl_env(), creationflags=NOWIN)
             if t.returncode == 2:           # this curl doesn't know the option
                 continue
             if t.returncode == 0 or not self._before_send(t):
@@ -198,15 +206,7 @@ gedit("""    def reachable(self):
         return first
 
     def reachable(self):
-        try:
-            cmd = [self.curl, '-q', '-sS', '-m', '10', '-o', os.devnull, '-D', '-', '-w', '%{http_code}']
-            if self.proxy:
-                cmd += ['-x', self.proxy]
-            r = self._run_fallback(cmd, [self.server + '/'], b'', 15)
-            m = re.search(rb'(\\d{3})\\s*$', r.stdout)
-            return bool(m) and 200 <= int(m.group(1)) < 400
-        except Exception:
-            return False""")
+        \"\"\"Whether GarlicSaves answers at all""")
 gar.write_text(gtext, encoding='utf-8')
 
 # 4. /api/network also says which fallback is in use, for the app's connection check and the support report.

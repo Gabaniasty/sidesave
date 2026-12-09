@@ -1,14 +1,14 @@
 import * as RadioGroup from '@radix-ui/react-radio-group';
-import { ArrowRight, Clock, Info, RotateCcw, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
+import { ArrowRight, Clock, Info, LoaderCircle, LockKeyhole, RotateCcw, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PresetDialog } from '../components/PresetDialog';
 import { Step } from '../components/layout';
 import { Button, Tag } from '../components/ui';
 import { cn } from '../lib/cn';
 import { money } from '../lib/draft';
 import { useEngine } from '../lib/engine';
-import { isAutosave, missionName, slotTitle, type Slot } from '../lib/sg';
+import { errorText, isAutosave, isDecrypted, missionName, slotItems, slotTitle, type Slot } from '../lib/sg';
 
 const fullTime = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : 'Time unknown';
@@ -47,13 +47,14 @@ export function ChooseSave({
   onPreset: (f: string) => void;
 }) {
   const [presets, setPresets] = useState(false);
-  const { state } = useEngine();
+  const { state, act } = useEngine();
   const slots = state?.slots ?? [];
   const spare = useMemo(() => likelySpare(slots), [slots]);
 
   // Saves that are the same moment of the game (same mission, same save time, same money): copies of each other.
-  const sig = (s: Slot) => `${missionName(s)}|${s.savedAt?.slice(0, 16)}|${s.items.map((x) => x.value).join(',')}`;
-  const twinOf = (s: Slot) => slots.find((o) => o.file !== s.file && !isAutosave(o) && !isAutosave(s) && sig(o) === sig(s));
+  const sig = (s: Slot) => `${missionName(s)}|${s.savedAt?.slice(0, 16)}|${slotItems(s).map((x) => x.value).join(',')}`;
+  const twinOf = (s: Slot) =>
+    isDecrypted(s) ? slots.find((o) => o.file !== s.file && isDecrypted(o) && !isAutosave(o) && !isAutosave(s) && sig(o) === sig(s)) : undefined;
 
   useEffect(() => {
     if (!file && spare) onFile(spare.file);
@@ -64,6 +65,21 @@ export function ChooseSave({
     isAutosave(a) !== isAutosave(b) ? (isAutosave(a) ? 1 : -1) : (b.savedAt ?? '').localeCompare(a.savedAt ?? ''),
   );
   const chosen = slots.find((s) => s.file === file);
+  const unlocked = !!chosen && isDecrypted(chosen);
+
+  // Engine 1.56.0 unlocks (decrypts) one or two saves at the copy and the rest when they're opened. Ask for the picked
+  // one as soon as it's picked; the engine answers at once and works in the background, and the state shows it
+  // queued, running, then a save like any other. Asked once per save (again only from "Try again" after a failure).
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const asked = useRef(new Set<string>());
+  const unlock = async (f: string) => {
+    asked.current.add(f);
+    setUnlockError(await act('/api/decrypt-slot', { file: f, selectionId: state?.selectionId }));
+  };
+  useEffect(() => {
+    if (chosen?.decrypt === 'waiting' && !asked.current.has(chosen.file)) void unlock(chosen.file);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosen?.file, chosen?.decrypt]);
   // Saves this app edited in these copied saves: each can go back to how it was before.
   const edited = slots.filter((s) => s.modified || s.changes?.length);
 
@@ -79,16 +95,25 @@ export function ChooseSave({
         <span className="flex items-center gap-2">
           <Button
             variant="secondary"
-            disabled={!chosen || isAutosave(chosen)}
+            disabled={!chosen || isAutosave(chosen) || !unlocked}
             title="Replace the save you picked with one that already has progress: story complete, halfway, or early with money"
             onClick={() => setPresets(true)}
           >
             <Sparkles className="size-4 text-primary" />
             Use a ready-made save
           </Button>
-          <Button disabled={!file || (chosen ? isAutosave(chosen) : true)} onClick={onNext}>
-            Edit {chosen ? slotTitle(chosen) : 'this save'}
-            <ArrowRight className="size-4" />
+          <Button disabled={!file || (chosen ? isAutosave(chosen) : true) || !unlocked} onClick={onNext}>
+            {chosen && !unlocked ? (
+              <>
+                <LoaderCircle className="size-4 animate-spin" />
+                Unlocking {slotTitle(chosen)}…
+              </>
+            ) : (
+              <>
+                Edit {chosen ? slotTitle(chosen) : 'this save'}
+                <ArrowRight className="size-4" />
+              </>
+            )}
           </Button>
         </span>
       }
@@ -114,6 +139,9 @@ export function ChooseSave({
             </span>
           </span>
         </div>
+        {chosen && !unlocked && (
+          <UnlockNote slot={chosen} error={unlockError} onRetry={() => void unlock(chosen.file)} />
+        )}
         {edited.map((s) => (
           <div key={s.file} className="glass flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-3">
             <RotateCcw className="size-5 shrink-0 text-select" />
@@ -132,9 +160,11 @@ export function ChooseSave({
           {ordered.map((s, i) => {
             const active = file === s.file;
             const auto = isAutosave(s);
-            const bank = s.items.find((x) => x.kind === 'bank');
-            const lucia = s.items.find((x) => x.kind === 'cash' && x.inv === 0);
-            const jason = s.items.find((x) => x.kind === 'cash' && x.inv === 1);
+            const items = slotItems(s);
+            const bank = items.find((x) => x.kind === 'bank');
+            const lucia = items.find((x) => x.kind === 'cash' && x.inv === 0);
+            const jason = items.find((x) => x.kind === 'cash' && x.inv === 1);
+            const locked = !isDecrypted(s);
             return (
               <motion.div key={s.file} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }}>
                 <RadioGroup.Item
@@ -152,13 +182,20 @@ export function ChooseSave({
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-heading text-[17px] leading-tight font-semibold">{missionName(s)}</span>
+                        <span className="font-heading text-[17px] leading-tight font-semibold">{locked ? slotTitle(s) : missionName(s)}</span>
+                        {locked && (
+                          <Tag tone={s.decrypt === 'failed' ? 'warn' : undefined}>
+                            {s.decrypt === 'running' ? 'Unlocking…' : s.decrypt === 'queued' ? 'Queued to unlock' : s.decrypt === 'failed' ? 'Couldn’t unlock' : (
+                              <span className="flex items-center gap-1"><LockKeyhole className="size-3" />Unlocks when picked</span>
+                            )}
+                          </Tag>
+                        )}
                         {spare?.file === s.file && <Tag tone="select">Newest · your spare?</Tag>}
                         {auto && <Tag>Never edited</Tag>}
                         {s.recovered && <Tag tone="sun">Ready-made save</Tag>}
                         {!auto && twinOf(s) && <Tag tone="ok">Same as {slotTitle(twinOf(s)!)}</Tag>}
                       </span>
-                      <span className="text-[13px] text-muted-foreground">{slotTitle(s)}</span>
+                      <span className="text-[13px] text-muted-foreground">{locked ? 'Mission and money show once it’s unlocked' : slotTitle(s)}</span>
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-8 text-[13px]">
@@ -208,5 +245,35 @@ export function ChooseSave({
         </div>
       </div>
     </Step>
+  );
+}
+
+/**
+ * The picked save is still being unlocked (decrypted) by GarlicSaves: engine 1.56.0 does that per save, when it's
+ * opened, instead of all 16 at the copy. Shows where it stands, and why it failed with a way to ask again.
+ */
+function UnlockNote({ slot, error, onRetry }: { slot: Slot; error: string | null; onRetry: () => void }) {
+  const failed = slot.decrypt === 'failed' || !!error;
+  const why = error ?? (slot.decryptError ? errorText(slot.decryptError.code, slot.decryptError.detail) : null);
+  return (
+    <div className={cn('flex flex-wrap items-start gap-3 rounded-2xl border px-4 py-3', failed ? 'border-warn/40 bg-warn-soft' : 'border-select/40 bg-select-soft')}>
+      {failed ? <LockKeyhole className="mt-0.5 size-5 shrink-0 text-warn" /> : <LoaderCircle className="mt-0.5 size-5 shrink-0 animate-spin text-select" />}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[14.5px] font-semibold">
+          {failed ? `${slotTitle(slot)} couldn’t be unlocked` : slot.decrypt === 'running' ? `Unlocking ${slotTitle(slot)}…` : `${slotTitle(slot)} is next to unlock`}
+        </span>
+        <span className="text-[13px] leading-relaxed text-muted-foreground">
+          {failed
+            ? (why ?? 'GarlicSaves didn’t manage it this time.') + ' Nothing was changed.'
+            : 'GarlicSaves unlocks each save when you pick it, so the copy is quicker. This usually takes under a minute; Edit opens as soon as it’s done.'}
+        </span>
+      </span>
+      {failed && (
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          <RotateCcw className="size-3.5" />
+          Try again
+        </Button>
+      )}
+    </div>
   );
 }

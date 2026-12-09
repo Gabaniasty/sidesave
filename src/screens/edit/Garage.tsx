@@ -8,11 +8,14 @@ import { vehiclePic } from '../../lib/art';
 import { cn } from '../../lib/cn';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
+import { ModShop, type ModCar, type ModsCatalogue } from './ModShop';
+import { Standouts, type Spot, type Standout } from './Standouts';
 import { Chips, ExperimentalTag, Explain, Loading, PickRow, SearchBox, Section, Unavailable, type TabProps } from './common';
 
 type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string; special?: boolean; policeLook?: boolean };
-type Vehicle = {
+type Vehicle = ModCar & {
   model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean; plateWhy?: string | null;
+  trackerKind?: 'advanced' | 'integrated' | null; trackerEdit?: boolean; trackerWhy?: string | null; trackerExp?: boolean;
   guid?: string; tracked?: boolean; storage?: string | null; tagged?: boolean; untagEdit?: boolean; upgradeEdit?: boolean; upgrades?: { installed: string[]; canAdd: string[]; blocked: string[] } | null;
 };
 type Property = { id: string; kind: string; label: string; name: string; owned: boolean; experimental: boolean };
@@ -24,6 +27,21 @@ type GarageData = {
   maxVehicles: number;
   problem: string | null;
   untag?: { count: number } | null;
+  mods?: ModsCatalogue;
+  /** Standout vehicles and the save's garage spots (1.51.0+) */
+  standouts?: Standout[];
+  spots?: Spot[];
+  /** Randy's mission that unlocks tracker removal at mod shops: whether it can be unlocked here (engine read()). */
+  tracker?: { state: 'available' | 'unlocked' | 'done' | 'too_early' | 'layout'; experimental?: boolean; tested?: boolean } | null;
+};
+
+const TRACKER_WHY: Record<string, string> = {
+  impound: 'It’s in the impound lot. Get it back in the game, park it in a garage spot, save, then open the save here again.',
+  not_parked: 'It isn’t parked in a garage spot. Park it in one in the game, save, then open the save here again.',
+  parking: 'It’s in a safehouse’s parking. Taking its tracker out there is experimental: turn on Experimental features at the top.',
+  no_record: 'It has no record yet. Drive it once in the game, park it in a garage, and save.',
+  shared: 'Another car shares its record, so it’s left alone.',
+  layout: 'Its record doesn’t look the way the editor expects, so it’s left alone.',
 };
 
 /** Classes that can't leave a car garage: no story-mode hangar or dock, and trains and trailers aren't driven on their own. */
@@ -115,8 +133,9 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
 
   const added = new Set(draft.garageAdd.map((a) => a.model));
   const extraSpots = draft.garageGive.reduce((n, g) => n + spotsOf(data.properties.find((p) => p.id === g.id)), 0);
-  const free = data.freeSpots + extraSpots - draft.garageAdd.length;
-  const vehicleRoom = data.maxVehicles - data.vehicles.length - draft.garageAdd.length;
+  const standoutPicks = draft.garageStandouts?.length ?? 0;
+  const free = data.freeSpots + extraSpots - draft.garageAdd.length - standoutPicks;
+  const vehicleRoom = data.maxVehicles - data.vehicles.length - draft.garageAdd.length - standoutPicks;
   const canAdd = free > 0 && vehicleRoom > 0;
   const shown = models.filter((m) => (cls === 'All' || m.class === cls || (cls === TESTED && !!m.special && PS5_TESTED.has(m.model))) && (!find || m.label.toLowerCase().includes(find.toLowerCase())));
 
@@ -234,6 +253,22 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                       })}
                     </div>
                   )}
+                  {v.trackerKind && v.key && (
+                    <TrackerRow
+                      kind={v.trackerKind}
+                      can={!!v.trackerEdit && (!v.trackerExp || !safe)}
+                      why={!v.trackerEdit ? (TRACKER_WHY[v.trackerWhy ?? ''] ?? 'Its tracker can’t be taken out here.') : v.trackerExp && safe ? TRACKER_WHY.parking : undefined}
+                      exp={!!v.trackerExp}
+                      on={!!draft.garageUntrack?.some((u) => u.key === v.key)}
+                      onToggle={() =>
+                        setDraft((d) => {
+                          const cur = d.garageUntrack ?? [];
+                          const has = cur.some((u) => u.key === v.key);
+                          return { ...d, garageUntrack: has ? cur.filter((u) => u.key !== v.key) : [...cur, { key: v.key!, label: v.label, ...(v.trackerExp ? { exp: true } : {}) }] };
+                        })
+                      }
+                    />
+                  )}
                   {v.guid && (
                     <button
                       type="button"
@@ -258,6 +293,16 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
             })}
           </ul>
         )}
+        {data.tracker?.state === 'available' && (
+          <PickRow
+            title="Unlock tracker removal at mod shops"
+            note="Writes what Randy’s optional mission “¡Dale Mamba!” writes when it unlocks removing advanced trackers, so a mod shop will take a car with one before you’ve played it. Experimental, tested on a PS5 on a Chapter 3 save. Whether Randy still offers the mission afterwards isn’t known."
+            on={!!draft.garageTracker}
+            disabled={safe}
+            why="Turn on Experimental features at the top to use this."
+            onToggle={() => setDraft((d) => ({ ...d, garageTracker: d.garageTracker ? undefined : true }))}
+          />
+        )}
         {!!data.untag?.count && (
           <PickRow
             title={`Clear the red tag on ${data.untag.count} added car${data.untag.count === 1 ? '' : 's'}`}
@@ -269,6 +314,19 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
           />
         )}
       </Section>
+
+      <ModShop
+        cars={data.vehicles}
+        catalogue={data.mods}
+        draft={draft}
+        setDraft={setDraft}
+        safe={safe}
+        thumb={(c) => <VehicleArt src={picOf(c as Vehicle, modelOf(c as Vehicle))} label={c.label} cls={modelOf(c as Vehicle)?.class} />}
+        whereText={(c) => {
+          const p = c.property ? data.properties.find((x) => x.id === c.property) : null;
+          return p ? `${p.label}${c.spot != null ? ` · Spot ${c.spot + 1}` : ''}` : (WHERE[c.where] ?? c.where);
+        }}
+      />
 
       {buyable.length > 0 && (
         <Section
@@ -384,7 +442,49 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
         </ul>
         {shown.length === 0 && <p className="text-[13px] text-muted-foreground">No vehicle matches that search.</p>}
       </Section>
+
+      {!!data.standouts?.length && (
+        <Standouts
+          list={data.standouts}
+          spots={data.spots ?? []}
+          properties={data.properties}
+          catalogue={data.catalogue}
+          draft={draft}
+          setDraft={setDraft}
+          safe={safe}
+          art={art}
+          room={vehicleRoom}
+        />
+      )}
     </div>
+  );
+}
+
+/** A parked car's tracker, and the button that takes it out (engine garage.py TRACKERS, tested on a PS5). */
+function TrackerRow({ kind, can, why, exp, on, onToggle }: { kind: 'advanced' | 'integrated'; can: boolean; why?: string; exp: boolean; on: boolean; onToggle: () => void }) {
+  const name = kind === 'advanced' ? 'Advanced tracker' : 'Standard tracker';
+  if (!can)
+    return (
+      <Explain why={why} className="self-start">
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          <Lock className="size-3.5" strokeWidth={2} aria-hidden="true" />
+          {name}: can’t be taken out here
+        </span>
+      </Explain>
+    );
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        aria-pressed={on}
+        onClick={onToggle}
+        title="A mod shop can refuse a car with a tracker. Taking it out let mod shops take the car on a PS5."
+        className={cn('rounded-lg px-2.5 py-1 text-[12px] transition-colors', on ? 'bg-primary/15 text-primary' : 'bg-tint/[0.06] text-muted-foreground hover:text-foreground')}
+      >
+        {on ? `${name} will be taken out · undo` : `Remove ${name.toLowerCase()}`}
+      </button>
+      {exp && <ExperimentalTag label="Safehouse parking: not tested" />}
+    </span>
   );
 }
 

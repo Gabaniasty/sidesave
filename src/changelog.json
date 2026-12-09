@@ -1,5 +1,24 @@
 [
   {
+    "version": "0.4.0",
+    "date": "2026-12-09",
+    "notes": [
+      "Updated to the latest Save Garage engine, 1.56.0",
+      "Garage 3D editor: see your cars in 3D and try liveries, rims (wheel type and size) and every other mod slot, with the car updating live. Writing mods into the save needs Experimental",
+      "Standout vehicles, aircraft and military vehicles in the Garage, with photos and a 3D view. Parts from other cars, Force any part, and lights and siren controls for police cars",
+      "Share a car or an outfit as a code or a file, and import ones others shared",
+      "Wardrobe: pictures of every garment, colour swatches, and Lucia or Jason in 3D wearing the outfit",
+      "Saved outfits: pick ready-made outfits and add them into your free outfit slots, or replace a slot you choose",
+      "Outfit editor: build an outfit piece by piece, take off pieces worn on top (like glasses), copy into a new outfit",
+      "Standout weapons, including Gil's Kalinga .50",
+      "100%: bring back missed side activities, story fixes, heist prep, and repairs for card sets, hideout watches and Wyman's shells",
+      "Teleport: place a marker on a 3D map of Leonida",
+      "Pictures for 48 more vehicles, drawn from Save Garage's 3D models",
+      "Mac and Linux versions, with their own setup guides",
+      "New edits stay under Experimental until they are confirmed on a PS5. The 3D views download Save Garage's models the first time, so they need internet"
+    ]
+  },
+  {
     "version": "0.3.5",
     "date": "2026-12-08",
     "notes": [

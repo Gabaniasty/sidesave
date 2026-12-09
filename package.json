@@ -1,7 +1,7 @@
 {
   "name": "sidesave",
   "productName": "GTA 6 Unlocks",
-  "description": "Edit your GTA VI story save on PS5 from a Windows PC, no jailbreak. One-click installer. Based on Save Garage by NotHGM.",
+  "description": "Edit your GTA VI story save on PS5 from a Windows PC, a Mac or a Linux computer, no jailbreak. Based on Save Garage by NotHGM.",
   "private": true,
   "version": "0.3.5",
   "license": "GPL-3.0-only",
@@ -14,8 +14,11 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "engine": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-engine.ps1",
+    "engine:posix": "bash scripts/build-engine.sh",
     "app": "electron .",
-    "installer": "npm run build && npm run engine && electron-builder --win nsis --publish never"
+    "installer": "npm run build && npm run engine && electron-builder --win nsis --publish never",
+    "installer:mac": "npm run build && npm run engine:posix && electron-builder --mac --publish never",
+    "installer:linux": "npm run build && npm run engine:posix && electron-builder --linux --publish never"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -65,10 +68,6 @@
     ],
     "extraResources": [
       {
-        "from": "build/engine/SidesaveEngine",
-        "to": "engine"
-      },
-      {
         "from": "LICENSE",
         "to": "LICENSE"
       },
@@ -96,7 +95,13 @@
         }
       ],
       "icon": "build-resources/icon.png",
-      "artifactName": "GTA6Unlocks-Setup.${ext}"
+      "artifactName": "GTA6Unlocks-Setup.${ext}",
+      "extraResources": [
+        {
+          "from": "build/engine/SidesaveEngine",
+          "to": "engine"
+        }
+      ]
     },
     "nsis": {
       "oneClick": true,
@@ -108,6 +113,45 @@
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false
     },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build-resources/icon.png",
+      "category": "public.app-category.utilities",
+      "artifactName": "GTA6Unlocks-mac-${arch}.${ext}",
+      "minimumSystemVersion": "12.0",
+      "darkModeSupport": true,
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build-resources/entitlements.mac.plist",
+      "entitlementsInherit": "build-resources/entitlements.mac.plist",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "GTA 6 Unlocks finds your PS5 and moves your GTA VI save over your home network (PS5 Data Transfer)."
+      },
+      "extraResources": [
+        {
+          "from": "build/engine-${arch}/SidesaveEngine",
+          "to": "engine"
+        }
+      ]
+    },
+    "dmg": {
+      "title": "GTA 6 Unlocks"
+    },
     "linux": {
       "target": [
         {
@@ -115,12 +159,53 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build-resources/icon.png",
+      "executableName": "gta6unlocks",
       "category": "Utility",
       "synopsis": "PS5 GTA VI story-save editor",
-      "artifactName": "GTA6Unlocks-${version}-x86_64.${ext}"
+      "description": "Edit your GTA VI story-mode save on a PS5 from this computer. No jailbreak; only a spare save is edited. Based on Save Garage by NotHGM.",
+      "desktop": {
+        "entry": {
+          "Name": "GTA 6 Unlocks",
+          "Comment": "Edit your GTA VI story save on PS5",
+          "Keywords": "GTA;GTA6;PS5;save;editor;"
+        }
+      },
+      "extraResources": [
+        {
+          "from": "build/engine/SidesaveEngine",
+          "to": "engine"
+        }
+      ]
+    },
+    "appImage": {
+      "artifactName": "GTA6Unlocks-linux-x86_64.${ext}"
+    },
+    "deb": {
+      "artifactName": "GTA6Unlocks-linux-amd64.${ext}",
+      "packageName": "gta6unlocks",
+      "maintainer": "JTA2K <Gabaniasty@users.noreply.github.com>",
+      "vendor": "JTA2K",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "curl"
+      ]
     }
   },
   "dependencies": {

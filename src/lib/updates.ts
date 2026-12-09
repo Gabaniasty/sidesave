@@ -23,7 +23,43 @@ export type UpdateStatus = {
   canRun?: boolean;
   /** The release page, for downloading the installer by hand. */
   manualUrl?: string;
+  /** The desktop shell's system (process.platform) and, on Linux, how it's installed: 'appimage' or 'deb'. */
+  platform?: string;
+  package?: string;
 };
+
+/**
+ * What installing an update asks of the player, in words for this system. Windows asks for permission (the app is
+ * installed for all users); a Mac swaps the app in place; on Linux the AppImage replaces itself and the .deb asks for
+ * the password. The demo and a shell that doesn't say keep the Windows words.
+ */
+export function installWords(u: UpdateStatus): { ready: string; retry: string; installing: string; helpReady: string; helpRetry: string } {
+  if (u.platform === 'darwin' || (u.platform === 'linux' && u.package !== 'deb')) {
+    return {
+      ready: 'Restart to finish; the app opens again by itself. Your picks are kept.',
+      retry: 'Last time it didn’t install. Restart to try again, or download it yourself.',
+      installing: 'Installing. The app opens again by itself.',
+      helpReady: 'Restart to install it; the app opens again by itself.',
+      helpRetry: 'Last time it didn’t install. Restart to try again, or download it yourself.',
+    };
+  }
+  if (u.platform === 'linux') {
+    return {
+      ready: 'Restart to finish. Linux asks for your password once; your picks are kept.',
+      retry: 'Last time it didn’t install. Restart, and enter your password when Linux asks.',
+      installing: 'Linux asks for your password to install it. The app opens again by itself.',
+      helpReady: 'Restart to install it; Linux will ask for your password once.',
+      helpRetry: 'Last time it didn’t install. When Linux asks for your password, enter it to install the update.',
+    };
+  }
+  return {
+    ready: 'Restart to finish. Windows asks for permission once; your picks are kept.',
+    retry: 'Last time it didn’t install. Restart, and when Windows asks for permission, choose Yes.',
+    installing: 'Windows asks for permission: choose Yes. The app opens again by itself.',
+    helpReady: 'Restart to install it; Windows will ask for permission once.',
+    helpRetry: 'Last time it didn’t install. When Windows asks “Do you want to allow this app to make changes?”, choose Yes.',
+  };
+}
 
 const listeners = new Set<(s: UpdateStatus) => void>();
 let current: UpdateStatus = { state: 'idle', version: null };

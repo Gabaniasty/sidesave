@@ -20,7 +20,9 @@ try {
   npm run installer
   if ($LASTEXITCODE) { throw 'Build failed.' }
 
-  $exe = "release\GTA6Unlocks-Setup-$version.exe"
+  # The installer's name never changes (package.json build.win.artifactName), so the latest-download link stays put.
+  # This script releases Windows only; .github/workflows/release.yml builds all three systems into a draft release.
+  $exe = "release\GTA6Unlocks-Setup.exe"
   $assets = @($exe, "$exe.blockmap", 'release\latest.yml')
   foreach ($a in $assets) { if (-not (Test-Path $a)) { throw "Missing $a" } }
 

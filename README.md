@@ -1,9 +1,9 @@
 # GTA 6 Unlocks
 
-**Edit your GTA VI story-mode save on a PS5 or PS5 Pro from a Windows PC. No jailbreak, and nothing is installed
-on the console.**
+**Edit your GTA VI story-mode save on a PS5 or PS5 Pro from a Windows PC, a Mac or a Linux computer. No jailbreak,
+and nothing is installed on the console.**
 
-GTA 6 Unlocks is a free, open-source Windows app made by JTA2K. It copies your saves from the PS5 over your home
+GTA 6 Unlocks is a free, open-source app for Windows, macOS and Linux, made by JTA2K. It copies your saves from the PS5 over your home
 network and lets you pick changes in a simple editor. Then it sends the edited save back. Only a spare save you make
 for it is edited, so your real progress is never touched, and a backup of every save stays on your PC.
 
@@ -15,7 +15,21 @@ for it is edited, so your real progress is never touched, and a backup of every 
 
 ## Download and install
 
-1. Download **`GTA6Unlocks-Setup-<version>.exe`** from the
+| Your computer | Download from the [latest release](https://github.com/Gabaniasty/sidesave/releases/latest) | Step-by-step guide |
+|---|---|---|
+| Windows 10 / 11 | `GTA6Unlocks-Setup.exe` | below, and [SETUP-GUIDE.md](SETUP-GUIDE.md) |
+| Mac with Apple Silicon (M1, M2, M3, M4…) | `GTA6Unlocks-mac-arm64.dmg` | **[docs/SETUP-MACOS.md](docs/SETUP-MACOS.md)** |
+| Mac with an Intel processor | `GTA6Unlocks-mac-x64.dmg` | **[docs/SETUP-MACOS.md](docs/SETUP-MACOS.md)** |
+| Linux: Ubuntu, Debian, Mint… | `GTA6Unlocks-linux-amd64.deb` | **[docs/SETUP-LINUX.md](docs/SETUP-LINUX.md)** |
+| Linux: Fedora, Arch, Steam Deck, others | `GTA6Unlocks-linux-x86_64.AppImage` | **[docs/SETUP-LINUX.md](docs/SETUP-LINUX.md)** |
+
+Mac and Linux each need a one-time step or two the first time (opening an app that isn't from the App Store; letting
+the PS5 reach the computer on its network ports). Their guides walk through it, and the app's connection check offers a
+one-click fix that asks for your password first.
+
+### Windows
+
+1. Download **`GTA6Unlocks-Setup.exe`** from the
    **[latest release](https://github.com/Gabaniasty/sidesave/releases/latest)**.
 2. Double-click it. Windows may show **"Windows protected your PC"** because the installer isn't code-signed. Click
    **More info › Run anyway**.
@@ -69,7 +83,8 @@ The full walkthrough, with every PS5 menu, is in **[SETUP-GUIDE.md](SETUP-GUIDE.
 - **Story mode only.** GTA Online is never touched. No one can promise there's no risk: PSN's terms forbid modifying
   games. No ban for a single-player save edit has been reported. Use your own saves.
 - **Trophies** aren't stored in the save and aren't changed.
-- **Your saves stay on your PC.** Backups live in `%LOCALAPPDATA%\SaveGarage`. Saves are only sent to GarlicSaves to
+- **Your saves stay on your PC.** Backups live in `%LOCALAPPDATA%\SaveGarage` (on a Mac
+  `~/Library/Application Support/SaveGarage`, on Linux `~/.local/share/SaveGarage`). Saves are only sent to GarlicSaves to
   be unlocked and locked again, never anywhere else.
 - **Uninstall** from *Settings › Apps*. That removes the app and its firewall rule; your backups stay until you delete
   that folder.
@@ -84,8 +99,14 @@ Needs [Node.js](https://nodejs.org/) 20+, [Python](https://www.python.org/downlo
 git clone --recurse-submodules https://github.com/Gabaniasty/sidesave.git
 cd sidesave
 start.bat               # first run sets up the engine and its Python packages, then opens the app in your browser
-npm run installer       # builds release\GTA6Unlocks-Setup-<version>.exe (app + engine packed with PyInstaller)
+npm run installer       # builds release\GTA6Unlocks-Setup.exe (app + engine packed with PyInstaller)
 ```
+
+On a Mac or Linux, `bash scripts/build-engine.sh` packs the engine and `npx electron-builder --mac` / `--linux` builds
+the app: see the developer sections of [docs/SETUP-MACOS.md](docs/SETUP-MACOS.md) and
+[docs/SETUP-LINUX.md](docs/SETUP-LINUX.md). Releases for all three systems are built by
+[`.github/workflows/release.yml`](.github/workflows/release.yml) into a draft GitHub release (with `latest.yml`,
+`latest-mac.yml` and `latest-linux.yml`, which the installed apps read to update themselves).
 
 For working on the interface with live reload:
 

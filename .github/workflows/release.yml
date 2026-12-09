@@ -1,0 +1,345 @@
+name: Release (Windows, macOS, Linux)
+
+# Builds GTA 6 Unlocks for all three systems and puts everything on a DRAFT GitHub release, ready to check and publish
+# by hand. The draft holds the installers and the update files every installed copy reads:
+#
+#   Windows  GTA6Unlocks-Setup.exe (+ .blockmap)                          latest.yml
+#   macOS    GTA6Unlocks-mac-arm64.dmg / -x64.dmg, -arm64.zip / -x64.zip  latest-mac.yml  (the zips are the updates)
+#   Linux    GTA6Unlocks-linux-x86_64.AppImage, GTA6Unlocks-linux-amd64.deb  latest-linux.yml
+#   SHA256SUMS.txt
+#
+# File names never change between versions, so .../releases/latest/download/<name> always points at the newest one.
+#
+# Runs on a v* tag push (the tag must match package.json's version), or by hand from the Actions tab: then it builds
+# and keeps everything as workflow artifacts, and makes the draft only when "draft_release" is ticked.
+#
+# macOS signing is optional and comes from repository secrets. Without them the Mac app is ad-hoc signed: it opens after
+# System Settings › Privacy & Security › Open Anyway, and it can't update itself (the app offers the download instead).
+#   CSC_LINK, CSC_KEY_PASSWORD                       Developer ID Application certificate (.p12, base64) and password
+#   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID   notarization (or APPLE_API_KEY, APPLE_API_KEY_ID,
+#                                                    APPLE_API_ISSUER for an App Store Connect API key)
+# Windows signing (optional): WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      draft_release:
+        description: 'Also make a draft GitHub release from the build'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22'
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Read package.json and compare with the tag
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json version $version (expected v$version)."
+            exit 1
+          fi
+          echo "Building $version"
+
+  windows:
+    name: Windows (x64)
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Build the web app
+        run: npm run build
+
+      # scripts/build-engine.ps1 builds with Save Garage's own virtual environment (vendor\save-garage\.venv).
+      - name: Python environment for the engine
+        shell: pwsh
+        run: |
+          python -m venv vendor/save-garage/.venv
+          vendor/save-garage/.venv/Scripts/python.exe -m pip install --quiet --upgrade pip
+          vendor/save-garage/.venv/Scripts/python.exe -m pip install --quiet -r vendor/save-garage/requirements.txt
+
+      - name: Build the engine (PyInstaller)
+        run: npm run engine
+
+      - name: Smoke-test the engine
+        run: python -I scripts/engine-smoke.py build/engine/SidesaveEngine/SidesaveEngine.exe
+
+      - name: Package the installer
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if [ -z "$CSC_LINK" ]; then unset CSC_LINK CSC_KEY_PASSWORD; fi
+          npx electron-builder --win nsis --publish never
+
+      - name: Check the output
+        shell: bash
+        run: |
+          ls -la release
+          for f in release/GTA6Unlocks-Setup.exe release/GTA6Unlocks-Setup.exe.blockmap release/latest.yml; do
+            [ -f "$f" ] || { echo "::error::missing $f"; exit 1; }
+          done
+          grep -q "^version: ${{ needs.version.outputs.version }}$" release/latest.yml
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          if-no-files-found: error
+          path: |
+            release/GTA6Unlocks-Setup.exe
+            release/GTA6Unlocks-Setup.exe.blockmap
+            release/latest.yml
+
+  macos:
+    name: macOS (Apple Silicon + Intel)
+    needs: version
+    # One Apple Silicon runner builds both Macs: the arm64 engine natively, the x64 engine with an x64 Python under
+    # Rosetta 2. One electron-builder run then packs both apps, so latest-mac.yml lists both zips (the app picks its CPU).
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - id: py_arm64
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          architecture: arm64
+
+      - id: py_x64
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          architecture: x64
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Build the web app
+        run: npm run build
+
+      - name: Build the engine for Apple Silicon (arm64)
+        env:
+          PYTHON: ${{ steps.py_arm64.outputs.python-path }}
+          ENGINE_ARCH: arm64
+        run: bash scripts/build-engine.sh
+
+      - name: Build the engine for Intel (x64, under Rosetta 2)
+        env:
+          PYTHON: ${{ steps.py_x64.outputs.python-path }}
+          ENGINE_ARCH: x64
+        run: bash scripts/build-engine.sh
+
+      - name: Check each engine's CPU
+        run: |
+          lipo -archs build/engine-arm64/SidesaveEngine/SidesaveEngine | grep -qx arm64
+          lipo -archs build/engine-x64/SidesaveEngine/SidesaveEngine | grep -qx x86_64
+          echo "engines: arm64 and x86_64"
+
+      - name: Package the apps (dmg + zip, both CPUs)
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          # Empty secrets must be unset: electron-builder treats a set-but-empty variable as configured.
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          # An App Store Connect API key arrives as text; notarytool wants a file.
+          if [ -n "${APPLE_API_KEY:-}" ] && [ ! -f "$APPLE_API_KEY" ]; then
+            printf '%s' "$APPLE_API_KEY" > "$RUNNER_TEMP/apple-api-key.p8"
+            export APPLE_API_KEY="$RUNNER_TEMP/apple-api-key.p8"
+          fi
+          extra=()
+          if [ -z "${CSC_LINK:-}" ]; then
+            echo "::warning::No Developer ID certificate (CSC_LINK): the Mac apps are ad-hoc signed and won't update themselves."
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            extra+=(-c.mac.identity=-)
+          fi
+          npx electron-builder --mac --publish never "${extra[@]}"
+
+      - name: Check the output
+        run: |
+          ls -la release
+          for a in arm64 x64; do
+            for f in "release/GTA6Unlocks-mac-$a.dmg" "release/GTA6Unlocks-mac-$a.zip"; do
+              [ -f "$f" ] || { echo "::error::missing $f"; exit 1; }
+            done
+          done
+          [ -f release/latest-mac.yml ] || { echo "::error::missing latest-mac.yml"; exit 1; }
+          cat release/latest-mac.yml
+          grep -q "GTA6Unlocks-mac-arm64.zip" release/latest-mac.yml
+          grep -q "GTA6Unlocks-mac-x64.zip" release/latest-mac.yml
+          grep -q "^version: ${{ needs.version.outputs.version }}$" release/latest-mac.yml
+          for d in release/mac-arm64 release/mac; do
+            app="$d/GTA 6 Unlocks.app"
+            [ -d "$app" ] || continue
+            codesign --verify --deep --strict --verbose=2 "$app"
+            test -x "$app/Contents/Resources/engine/SidesaveEngine"
+            /usr/libexec/PlistBuddy -c 'Print :NSLocalNetworkUsageDescription' "$app/Contents/Info.plist"
+          done
+
+      - name: Smoke-test the engine inside the packed arm64 app
+        run: python3 -I scripts/engine-smoke.py "release/mac-arm64/GTA 6 Unlocks.app/Contents/Resources/engine/SidesaveEngine"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          if-no-files-found: error
+          path: |
+            release/GTA6Unlocks-mac-*.dmg
+            release/GTA6Unlocks-mac-*.dmg.blockmap
+            release/GTA6Unlocks-mac-*.zip
+            release/GTA6Unlocks-mac-*.zip.blockmap
+            release/latest-mac.yml
+
+  linux:
+    name: Linux (x64 AppImage + deb)
+    needs: version
+    # The oldest supported Ubuntu runner: the engine (PyInstaller) runs on this glibc (2.35) or newer.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Build the web app
+        run: npm run build
+
+      - name: Build the engine (PyInstaller)
+        run: bash scripts/build-engine.sh
+
+      - name: Package the AppImage and the .deb
+        run: npx electron-builder --linux --publish never
+
+      - name: Check the output
+        run: |
+          ls -la release
+          for f in release/GTA6Unlocks-linux-x86_64.AppImage release/GTA6Unlocks-linux-amd64.deb release/latest-linux.yml; do
+            [ -f "$f" ] || { echo "::error::missing $f"; exit 1; }
+          done
+          cat release/latest-linux.yml
+          grep -q "GTA6Unlocks-linux-x86_64.AppImage" release/latest-linux.yml
+          grep -q "GTA6Unlocks-linux-amd64.deb" release/latest-linux.yml
+          grep -q "^version: ${{ needs.version.outputs.version }}$" release/latest-linux.yml
+          dpkg-deb --info release/GTA6Unlocks-linux-amd64.deb
+          dpkg-deb --contents release/GTA6Unlocks-linux-amd64.deb | grep -E 'resources/engine/SidesaveEngine$|resources/package-type$|\.desktop$'
+
+      - name: Smoke-test the engine inside the AppImage
+        run: |
+          chmod +x release/GTA6Unlocks-linux-x86_64.AppImage
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/release/GTA6Unlocks-linux-x86_64.AppImage" --appimage-extract >/dev/null
+          test -f squashfs-root/gta6unlocks.desktop || ls squashfs-root
+          python3 -I "$GITHUB_WORKSPACE/scripts/engine-smoke.py" squashfs-root/resources/engine/SidesaveEngine
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          if-no-files-found: error
+          path: |
+            release/GTA6Unlocks-linux-x86_64.AppImage
+            release/GTA6Unlocks-linux-amd64.deb
+            release/latest-linux.yml
+            release/*.blockmap
+
+  draft:
+    name: Draft GitHub release
+    needs: [version, windows, macos, linux]
+    if: github.ref_type == 'tag' || inputs.draft_release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: out
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: out
+        run: |
+          ls -la
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != true ]; then
+              echo "::error::Release $tag is already published; not touching it."
+              exit 1
+            fi
+            gh release upload "$tag" out/* --clobber
+          else
+            gh release create "$tag" out/* --draft --target "$GITHUB_SHA" --title "GTA 6 Unlocks $VERSION" \
+              --notes "Draft built by the Release workflow. Add the notes, check the files, then publish.
+
+          Windows: GTA6Unlocks-Setup.exe · Mac: GTA6Unlocks-mac-arm64.dmg (Apple Silicon) or GTA6Unlocks-mac-x64.dmg (Intel) · Linux: GTA6Unlocks-linux-amd64.deb (Debian/Ubuntu) or GTA6Unlocks-linux-x86_64.AppImage."
+          fi
+          echo "Draft release $tag is ready: https://github.com/$GH_REPO/releases"

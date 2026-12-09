@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
 import { isDemo } from '../lib/sg';
 import { shellLog, type NetCheck, type NetVerdict } from '../lib/shell';
-import { useUpdate } from '../lib/updates';
+import { installWords, useUpdate } from '../lib/updates';
 import { Button, Spinner, Tag, type Tone } from './ui';
 
 // Anywhere in the app can open the Help centre (a step that can't reach GarlicSaves, an error card, the watchdog).
@@ -67,8 +67,9 @@ export function useNetCheck(auto: boolean) {
         return;
       }
       const r = await api.netFix();
-      if (r.declined) setFixNote({ tone: 'warn', text: 'Windows’ permission prompt was declined, so nothing changed. You can try again any time.' });
-      else setFixNote({ tone: r.ok ? 'ok' : 'warn', text: r.steps.length ? r.steps.join(' · ') : 'Windows didn’t report back. Check again to see where things stand.' });
+      const hint = r.check?.fixHint;
+      if (r.declined) setFixNote({ tone: 'warn', text: [hint?.declined ?? 'Windows’ permission prompt was declined, so nothing changed. You can try again any time.', ...r.steps].join(' · ') });
+      else setFixNote({ tone: r.ok ? 'ok' : 'warn', text: r.steps.length ? r.steps.join(' · ') : hint ? 'The fix didn’t report back. Check again to see where things stand.' : 'Windows didn’t report back. Check again to see where things stand.' });
       if (r.check) setCheck(r.check);
     } catch {
       setFixNote({ tone: 'bad', text: 'The fix couldn’t run.' });
@@ -134,13 +135,13 @@ export function NetChecklist({ net }: { net: ReturnType<typeof useNetCheck> }) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line-strong px-4 py-3">
           <Button onClick={() => void fix()} disabled={fixing}>
             {fixing ? <Spinner className="size-4" /> : <Wrench />}
-            {fixing ? 'Waiting for Windows…' : fixes.length > 1 ? `Fix ${fixes.length === 2 ? 'both' : 'all'}` : 'Fix it'}
+            {fixing ? (check?.fixHint?.waiting ?? 'Waiting for Windows…') : fixes.length > 1 ? `Fix ${fixes.length === 2 ? 'both' : 'all'}` : 'Fix it'}
           </Button>
           <span className="flex min-w-[220px] flex-1 items-start gap-2 text-[12.5px] leading-snug text-muted-foreground">
             <ShieldCheck className="mt-px size-4 shrink-0 text-sun" />
             <span>
               Changes only what’s listed above
-              {fixes.some((v) => v.id === 'firewall') ? ' (the firewall rule covers your local network only)' : ''}. Windows asks first: choose “Yes”.
+              {fixes.some((v) => v.id === 'firewall') && !check?.fixHint ? ' (the firewall rule covers your local network only)' : ''}. {check?.fixHint?.note ?? 'Windows asks first: choose “Yes”.'}
             </span>
           </span>
         </div>
@@ -303,7 +304,7 @@ export function UpdateFixes() {
       <div className="flex flex-col gap-3 rounded-2xl bg-tint/[0.045] p-4">
         <p className="text-[13.5px] leading-relaxed">
           Version {u.version} is downloaded.{' '}
-          {u.retry ? 'Last time it didn’t install. When Windows asks “Do you want to allow this app to make changes?”, choose Yes.' : 'Restart to install it; Windows will ask for permission once.'}
+          {u.retry ? installWords(u).helpRetry : installWords(u).helpReady}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => api?.restartToUpdate()}>

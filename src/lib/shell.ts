@@ -11,6 +11,11 @@ export type NetCheck = {
   garlic: { ok: boolean; mode: string | null; tries: { way: string; exit: number; http: number; ip: string; ms: number; err: string; wBroken?: boolean }[]; missingCurl?: boolean };
   dns: { v4: string[] | { error: string }; v6: string[] | { error: string } };
   windows: unknown;
+  /** macOS / Linux: what electron/netcheck-posix.cjs read (Windows: absent). */
+  platform?: string;
+  system?: unknown;
+  /** macOS / Linux: what the fix button says there (Windows keeps its own words). */
+  fixHint?: { note: string; waiting: string; declined: string };
   verdict: NetVerdict[];
 };
 export type NetFix = { ok: boolean; declined?: boolean; steps: string[]; check: NetCheck };

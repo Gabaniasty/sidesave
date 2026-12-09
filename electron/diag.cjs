@@ -33,9 +33,20 @@ function newest(dir, n, filter = () => true) {
   }
 }
 
-/** The PS5 transfer logs of the newest sessions (%LOCALAPPDATA%\SaveGarage\consoles\<id>\sessions\<time>\…). */
+/**
+ * The engine's data folder, where it keeps saves, backups and transfer logs: the same place the engine picks
+ * (vendor/save-garage/engine/app.py APP_SUPPORT). %LOCALAPPDATA%\SaveGarage on Windows,
+ * ~/Library/Application Support/SaveGarage on a Mac, $XDG_DATA_HOME (or ~/.local/share)/SaveGarage on Linux.
+ */
+function engineDataDir() {
+  if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'SaveGarage');
+  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'SaveGarage');
+  return path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'SaveGarage');
+}
+
+/** The PS5 transfer logs of the newest sessions (<engine data>/consoles/<id>/sessions/<time>/…). */
 function transferLogs(max) {
-  const root = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'SaveGarage', 'consoles');
+  const root = path.join(engineDataDir(), 'consoles');
   const sessions = [];
   for (const c of newest(root, 4, (p) => fs.statSync(p).isDirectory())) {
     for (const s of newest(path.join(c, 'sessions'), 3, (p) => fs.statSync(p).isDirectory())) sessions.push(s);
@@ -111,7 +122,7 @@ async function build(ctx) {
     ...facts.map((f, i) => `${i + 1}. ${f}`),
     '',
     '=== This PC ===',
-    `Windows: ${os.version ? os.version() : ''} ${os.release()} ${os.arch()}`,
+    `System: ${os.version ? os.version() : ''} ${os.release()} ${os.arch()}${process.platform === 'linux' && process.env.APPIMAGE ? ' (AppImage)' : ''}`,
     `CPU: ${(os.cpus()[0] || {}).model || '?'} × ${os.cpus().length}`,
     `Locale: ${app.getLocale()} · time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone} · uptime ${Math.round(os.uptime() / 3600)} h`,
     `App folder: ${ctx.installDir}`,

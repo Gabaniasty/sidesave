@@ -2,7 +2,7 @@ import { ArrowDownToLine, RotateCw, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { useEngine } from '../lib/engine';
-import { chime, useUpdate } from '../lib/updates';
+import { chime, installWords, useUpdate } from '../lib/updates';
 import { UpdateFixes } from './HelpCenter';
 import { Button } from './ui';
 
@@ -57,11 +57,11 @@ export function UpdateNotice() {
                 {failed
                   ? 'It couldn’t get through by itself. One click below fixes it.'
                   : installing
-                    ? 'Windows asks for permission: choose Yes. The app opens again by itself.'
+                    ? installWords(u).installing
                     : ready
                       ? u.retry
-                        ? 'Last time it didn’t install. Restart, and when Windows asks for permission, choose Yes.'
-                        : 'Restart to finish. Windows asks for permission once; your picks are kept.'
+                        ? installWords(u).retry
+                        : installWords(u).ready
                       : 'Downloading in the background. Keep going, nothing stops.'}
               </span>
             </div>

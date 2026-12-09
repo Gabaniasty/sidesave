@@ -27,7 +27,8 @@ function redact(text) {
   s = s.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '<email>');
   if (user && user.length > 1) {
     const esc = user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    s = s.replace(new RegExp(`([\\\\/]Users[\\\\/])${esc}(?=[\\\\/])`, 'gi'), '$1%USERNAME%');
+    // C:\Users\<name> (Windows), /Users/<name> (macOS), /home/<name> (Linux)
+    s = s.replace(new RegExp(`([\\\\/](?:Users|home)[\\\\/])${esc}(?=[\\\\/]|$)`, 'gim'), '$1%USERNAME%');
   }
   return s;
 }

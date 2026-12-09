@@ -2,7 +2,7 @@
 // its own frameless window,
 // and stops the engine when the window closes. The engine serves the app and its API on 127.0.0.1 only,
 // on a random port, and only answers requests that carry this session's token.
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net: electronNet, Notification, screen, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net: electronNet, Notification, screen, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -23,6 +23,38 @@ const APP_NAME = 'GTA 6 Unlocks';
 app.setPath('userData', path.join(app.getPath('appData'), 'Sidesave'));
 // Windows shows notifications only for an app that names itself like its Start-menu shortcut (the installer's appId).
 if (process.platform === 'win32') app.setAppUserModelId('app.sidesave.desktop');
+const MAC = process.platform === 'darwin';
+const LINUX = process.platform === 'linux';
+
+// The environment for programs the app starts (the engine, curl, pkexec, osascript). Inside an AppImage, AppRun puts
+// the image's own folders first in PATH and LD_LIBRARY_PATH; system programs started with those can load the wrong
+// libraries, so they are taken out again. Elsewhere it's the app's own environment, unchanged.
+function childEnv(extra) {
+  const env = { ...process.env, ...extra };
+  const dir = LINUX && process.env.APPDIR;
+  if (dir) {
+    for (const k of ['LD_LIBRARY_PATH', 'PATH']) {
+      if (!env[k]) continue;
+      const kept = env[k].split(':').filter((p) => p && !p.startsWith(dir));
+      if (kept.length) env[k] = kept.join(':');
+      else delete env[k];
+    }
+    if (!env.PATH) env.PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+  }
+  return env;
+}
+
+// macOS keeps a menu bar for every app: the usual app and Edit menus (so Cmd+C / Cmd+V / Cmd+Q work), without the
+// default View menu, whose zoom shortcuts would undo the window's own fit-to-size zoom (fitZoom below).
+if (MAC) {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { role: 'appMenu' },
+      { role: 'editMenu' },
+      { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'close' }, { type: 'separator' }, { role: 'togglefullscreen' }, { role: 'front' }] },
+    ]),
+  );
+}
 
 // Light or dark: the player's choice (sent by the page, kept in theme.json), else Windows' own setting.
 const THEME_FILE = path.join(app.getPath('userData'), 'theme.json');
@@ -85,7 +117,8 @@ ipcMain.on('win:close', () => {
 ipcMain.handle('win:isMax', () => !!win && !win.isDestroyed() && win.isMaximized());
 
 // The engine's output goes to a log next to the app's settings, for troubleshooting:
-// %APPDATA%\Sidesave\logs\engine.log (the previous run's is kept as engine.old.log).
+// %APPDATA%\Sidesave\logs\engine.log (the previous run's is kept as engine.old.log). On a Mac that's
+// ~/Library/Application Support/Sidesave/logs, on Linux ~/.config/Sidesave/logs.
 const LOG_DIR = path.join(app.getPath('userData'), 'logs');
 const LOG = path.join(LOG_DIR, 'engine.log');
 applog.init(LOG_DIR, `${APP_NAME} ${app.getVersion()} on ${os.type()} ${os.release()} ${os.arch()}${app.isPackaged ? '' : ' (dev)'}`);
@@ -117,6 +150,7 @@ function startUpdater() {
       if (win && !win.isDestroyed()) win.webContents.send('update:status', s);
     },
     notify,
+    appPath: APP_BUNDLE,
     getWin: () => win,
     beforeInstall: () => {
       quitting = true;
@@ -278,12 +312,12 @@ function systemProxy() {
 async function runNetCheck() {
   // The engine's own proxy setting (config.json "proxy", else Windows' proxy) is what curl uses there; the check
   // reads Windows' proxy the same way.
-  lastNet = await netcheck.check({ exe: ENGINE_EXE, proxy: systemProxy(), log: applog.log });
+  lastNet = await netcheck.check({ exe: ENGINE_EXE, proxy: systemProxy(), log: applog.log, env: childEnv(), appPath: APP_BUNDLE });
   return lastNet;
 }
 ipcMain.handle('net:check', () => runNetCheck());
 ipcMain.handle('net:fix', async () => {
-  const r = await netcheck.fix({ exe: ENGINE_EXE, workDir: path.join(app.getPath('userData'), 'fix'), log: applog.log });
+  const r = await netcheck.fix({ exe: ENGINE_EXE, workDir: path.join(app.getPath('userData'), 'fix'), log: applog.log, env: childEnv(), appPath: APP_BUNDLE });
   return { ...r, check: await runNetCheck() };
 });
 async function buildReport() {
@@ -295,7 +329,7 @@ async function buildReport() {
     engineLog: LOG,
     engineOldLog: path.join(LOG_DIR, 'engine.old.log'),
     updateStatus: updates && updates.status(),
-    installDir: path.dirname(process.execPath),
+    installDir: MAC ? APP_BUNDLE : path.dirname(process.execPath),
     engineExe: ENGINE_EXE,
   });
 }
@@ -334,9 +368,13 @@ ipcMain.on('log:openFile', (_e, which) => {
 });
 
 const ENGINE_BIN = process.platform === 'win32' ? 'SidesaveEngine.exe' : 'SidesaveEngine';
+// From a checkout (npm run app) it's the engine scripts/build-engine.* made: build/engine on Windows and Linux,
+// build/engine-<x64|arm64> on a Mac (one per CPU, see scripts/build-engine.sh).
 const ENGINE_EXE = app.isPackaged
   ? path.join(process.resourcesPath, 'engine', ENGINE_BIN)
-  : path.join(__dirname, '..', 'build', 'engine', 'SidesaveEngine', ENGINE_BIN);
+  : path.join(__dirname, '..', 'build', MAC ? `engine-${process.arch}` : 'engine', 'SidesaveEngine', ENGINE_BIN);
+// On a Mac: the .app folder this copy runs from (…/GTA 6 Unlocks.app), for the firewall check and the updater.
+const APP_BUNDLE = MAC ? path.resolve(process.execPath, '..', '..', '..') : null;
 
 let engine = null;
 let win = null;
@@ -631,7 +669,7 @@ async function start() {
   clearInterval(slow);
   if (!ready) {
     applog.log('engine', 'no answer after the second start: giving up');
-    return fail(`The save engine didn’t answer in time.\n\nCheck that your antivirus isn’t blocking SidesaveEngine.exe, then open ${APP_NAME} again.\n\nDetails: ${LOG_DIR}`);
+    return fail(`The save engine didn’t answer in time.\n\nCheck that ${process.platform === 'win32' ? 'your antivirus isn’t blocking SidesaveEngine.exe' : 'no security tool is blocking SidesaveEngine'}, then open ${APP_NAME} again.\n\nDetails: ${LOG_DIR}`);
   }
   applog.log('engine', `answering on port ${port} after ${Math.round((Date.now() - began) / 100) / 10} s`);
   const origin = `http://127.0.0.1:${port}`;
@@ -673,14 +711,13 @@ function spawnEngine(port, token, first) {
   enginePort = port;
   engineUrl = `http://127.0.0.1:${port}`;
   const child = spawn(ENGINE_EXE, [], {
-    env: {
-      ...process.env,
+    env: childEnv({
       SAVEGARAGE_DESKTOP: '1',
       SAVEGARAGE_NO_BROWSER: '1',
       SAVEGARAGE_PORT: String(port),
       SAVEGARAGE_TOKEN: token,
       SAVEGARAGE_SHELL: `${process.platform === 'win32' ? 'windows' : process.platform}/gta6unlocks-${app.getVersion()}`,
-    },
+    }),
     // No stdin pipe: the engine's helper processes (PS5 search, transfer) inherit the engine's stdin, and an open
     // pipe there made them hang on Windows until the engine's 30 s timeout. Without it the engine ends itself
     // 10 minutes after the window is gone (its own idle watch), and stopEngine() below ends it at once on quit.
@@ -701,7 +738,7 @@ function spawnEngine(port, token, first) {
 
 ${e.message}
 
-Reinstalling ${APP_NAME} usually fixes this; check that antivirus hasn't quarantined SidesaveEngine.exe.`);
+${process.platform === 'win32' ? `Reinstalling ${APP_NAME} usually fixes this; check that antivirus hasn't quarantined SidesaveEngine.exe.` : `Downloading ${APP_NAME} again and replacing this copy usually fixes this.`}`);
   });
   child.on('exit', (code) => {
     if (quitting || child !== engine) return;

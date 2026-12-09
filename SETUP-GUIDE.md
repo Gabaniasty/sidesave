@@ -2,6 +2,9 @@
 
 Everything a player does, start to finish. Written to follow along in a video.
 
+> This is the Windows guide. On a Mac see [docs/SETUP-MACOS.md](docs/SETUP-MACOS.md); on Linux see
+> [docs/SETUP-LINUX.md](docs/SETUP-LINUX.md).
+
 ## What you need
 
 - A PS5 or PS5 Pro with GTA VI and a story-mode save. Any firmware the game runs on; tested by Save Garage on 14.23.
@@ -83,7 +86,7 @@ sends that backup if anything looks wrong.
 
 ## Installing
 
-1. Download **GTA6Unlocks-Setup-<version>.exe** from the
+1. Download **GTA6Unlocks-Setup.exe** from the
    [latest release](https://github.com/Gabaniasty/sidesave/releases/latest) and double-click it.
 2. Windows may say **"Windows protected your PC"** because the installer isn't code-signed yet. Click
    **More info › Run anyway**.
@@ -104,7 +107,7 @@ Needs Python 3.10+ and Node.js on the build PC only.
 
 ```
 start.bat                # first run: sets up the engine and its Python packages
-npm run installer        # builds the app, packs the engine (PyInstaller) and makes release\GTA6Unlocks-Setup-<version>.exe
+npm run installer        # builds the app, packs the engine (PyInstaller) and makes release\GTA6Unlocks-Setup.exe
 ```
 
 `npm run app` opens the desktop window straight from the project folder, using the engine in `build\engine`.

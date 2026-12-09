@@ -13,11 +13,15 @@
 // permission once (its own UAC prompt, which says what is asking). Nothing changes without that "Yes":
 //  - turns IPv6 on for connected physical adapters where it's off;
 //  - removes block rules for the engine and adds the allow rule for the local network only (the installer's rule).
+//
+// macOS and Linux: the GarlicSaves and DNS checks are the same (with the system's curl); everything else, and the fix,
+// is electron/netcheck-posix.cjs.
 const { spawn } = require('node:child_process');
 const dns = require('node:dns').promises;
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const posix = require('./netcheck-posix.cjs');
 
 const HOST = 'garlicsaves.com';
 const WIN = process.platform === 'win32';
@@ -32,14 +36,14 @@ const WAYS = [
   ['DNS over HTTPS (1.1.1.1)', ['--ssl-revoke-best-effort', '-4', '--doh-url', 'https://1.1.1.1/dns-query']],
 ];
 
-function run(cmd, args, { timeout = 20_000, input } = {}) {
+function run(cmd, args, { timeout = 20_000, input, env } = {}) {
   return new Promise((resolve) => {
     let out = '';
     let err = '';
     let done = false;
     let p;
     try {
-      p = spawn(cmd, args, { windowsHide: true });
+      p = spawn(cmd, args, { windowsHide: true, env });
     } catch (e) {
       return resolve({ code: -1, out: '', err: String(e) });
     }
@@ -63,16 +67,16 @@ function run(cmd, args, { timeout = 20_000, input } = {}) {
   });
 }
 
-async function curlTry(extra, proxy) {
+async function curlTry(extra, proxy, env) {
   const base = ['-q', '-sS', '-m', '12', '--connect-timeout', '8', '-o', DEVNULL];
   if (proxy) base.push('-x', proxy);
   const url = `https://${HOST}/`;
-  const r = await run(CURL, [...base, '-w', '%{http_code} %{remote_ip} %{time_total}', ...extra, url], { timeout: 16_000 });
+  const r = await run(CURL, [...base, '-w', '%{http_code} %{remote_ip} %{time_total}', ...extra, url], { timeout: 16_000, env });
   // Windows ships curl 8.8.0 on some builds; its Schannel build rejects -w on an https URL with exit 43 ("bad
   // argument") before anything is sent, so every way fails the same. Retry without -w and read the status from the
   // header dump (-D -). The engine does the same, so GarlicSaves works on these PCs — this just reports it honestly.
   if (r.code === 43) {
-    const h = await run(CURL, [...base, '-D', '-', ...extra, url], { timeout: 16_000 });
+    const h = await run(CURL, [...base, '-D', '-', ...extra, url], { timeout: 16_000, env });
     const m = /HTTP\/\S+\s+(\d{3})/.exec(h.out);
     return { exit: h.code, http: m ? Number(m[1]) : 0, ip: '', ms: 0, err: h.err.trim().slice(0, 240), wBroken: true };
   }
@@ -81,11 +85,13 @@ async function curlTry(extra, proxy) {
 }
 
 /** GarlicSaves: direct, then the fallbacks until one answers. */
-async function checkGarlic(proxy) {
+async function checkGarlic(proxy, env) {
   if (WIN && !fs.existsSync(CURL)) return { ok: false, mode: null, tries: [], missingCurl: true };
   const tries = [];
   for (const [name, extra] of WAYS) {
-    const t = await curlTry(extra, proxy);
+    const t = await curlTry(extra, proxy, env);
+    // macOS and Linux use the system's curl; a Linux without it can't reach GarlicSaves at all (nor can the engine).
+    if (!WIN && t.exit === -1 && /ENOENT/.test(t.err)) return { ok: false, mode: null, tries, missingCurl: true };
     tries.push({ way: name, ...t });
     if (t.exit === 0 && t.http > 0 && t.http < 500) return { ok: true, mode: name, tries };
     if (t.exit === 2) continue; // this curl doesn't know the option
@@ -148,13 +154,22 @@ const encode = (script) => Buffer.from(script, 'utf16le').toString('base64');
 const arr = (x) => (Array.isArray(x) ? x : x ? [x] : []);
 
 /** Full check: { at, garlic, dns, windows, verdict: [{ id, status: 'fine'|'fixed'|'warn'|'bad', title, detail, fix? }] } */
-async function check({ exe, proxy, log }) {
+// On macOS and Linux everything past GarlicSaves and DNS is electron/netcheck-posix.cjs; `windows` is then null and
+// `system` holds what that check read. `fixHint` is what the fix button says on this system.
+async function check({ exe, proxy, log, env, appPath, workDir }) {
   const started = Date.now();
-  const [garlic, dnsr, win] = await Promise.all([checkGarlic(proxy), checkDns(), checkWindows(exe)]);
+  const [garlic, dnsr, win, posixr] = await Promise.all([
+    checkGarlic(proxy, env),
+    checkDns(),
+    WIN ? checkWindows(exe) : null,
+    WIN ? null : posix.check({ exe, appPath, env, workDir }).catch((e) => ({ verdict: [{ id: 'system', status: 'warn', title: 'Couldn’t read the network settings', detail: String(e).slice(0, 200) }], raw: null })),
+  ]);
   const verdict = [];
 
   // GarlicSaves
-  if (garlic.missingCurl) {
+  if (garlic.missingCurl && !WIN) {
+    verdict.push({ id: 'garlic', status: 'bad', title: 'curl is missing', detail: 'The app reaches GarlicSaves through curl. Install it (Debian/Ubuntu: sudo apt install curl; Fedora: sudo dnf install curl), then open the app again.' });
+  } else if (garlic.missingCurl) {
     verdict.push({ id: 'garlic', status: 'bad', title: 'Windows’ curl.exe is missing', detail: 'The app reaches GarlicSaves through curl.exe, which Windows 10 (1803 or newer) and 11 include. Update Windows, then try again.' });
   } else if (garlic.ok && garlic.mode === 'direct') {
     const t = garlic.tries[0];
@@ -185,8 +200,10 @@ async function check({ exe, proxy, log }) {
     });
   }
 
-  // Windows side
-  if (win && !win.error) {
+  // Windows side (macOS and Linux: electron/netcheck-posix.cjs)
+  if (!WIN) {
+    verdict.push(...((posixr && posixr.verdict) || []));
+  } else if (win && !win.error) {
     const adapters = arr(win.adapters);
     const offV6 = adapters.filter((a) => a.ipv6 === false);
     if (!adapters.length) verdict.push({ id: 'ipv6', status: 'warn', title: 'No connected network adapter found', detail: 'Connect this PC to the same network as your PS5.' });
@@ -236,7 +253,17 @@ async function check({ exe, proxy, log }) {
     verdict.push({ id: 'windows', status: 'warn', title: 'Couldn’t read the network settings', detail: (win && win.error) || 'PowerShell didn’t answer.' });
   }
 
-  const result = { at: new Date().toISOString(), ms: Date.now() - started, garlic, dns: dnsr, windows: win, verdict };
+  const result = {
+    at: new Date().toISOString(),
+    ms: Date.now() - started,
+    platform: process.platform,
+    garlic,
+    dns: dnsr,
+    windows: win,
+    system: posixr ? posixr.raw : undefined,
+    fixHint: WIN ? undefined : posix.fixHint,
+    verdict,
+  };
   log && log('net', `check: ${verdict.map((v) => `${v.id}=${v.status}`).join(' ')}`, { mode: garlic.mode, tries: garlic.tries.map((t) => `${t.way}:${t.exit}/${t.http}`) });
   return result;
 }
@@ -283,8 +310,8 @@ $log | ConvertTo-Json -Compress | Set-Content -LiteralPath ${q(resultFile)} -Enc
 }
 
 /** Runs the fix elevated. Resolves { ok, declined?, steps: [] }. */
-async function fix({ exe, workDir, log }) {
-  if (!WIN) return { ok: false, unsupported: true, steps: [] };
+async function fix({ exe, workDir, log, env, appPath }) {
+  if (!WIN) return posix.fix({ exe, workDir, log, env, appPath });
   fs.mkdirSync(workDir, { recursive: true });
   const script = path.join(workDir, 'network-fix.ps1');
   const result = path.join(workDir, 'network-fix.json');

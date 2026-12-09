@@ -1,8 +1,5 @@
 # Copies the game pictures that ship with the engine into public\art, where the app loads them from.
+# `npm run build` does this by itself (scripts/sync-art.cjs); this is the same step on its own.
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-$src = Join-Path $root 'vendor\save-garage\ui\art'
-$dst = Join-Path $root 'public\art'
-if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
-Copy-Item $src $dst -Recurse
-Write-Host 'Art copied to' $dst
+node (Join-Path $PSScriptRoot 'sync-art.cjs')
+if ($LASTEXITCODE) { throw 'Could not copy the art.' }

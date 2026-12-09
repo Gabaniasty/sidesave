@@ -399,11 +399,15 @@ async function fakeGarage(file: string) {
   for (const c of catalogue as { model: string; slotCar?: boolean }[]) if (slotCars.has(c.model)) c.slotCar = true;
   for (const m of real.slotCars) if (!catalogue.some((c) => c.model === m.model)) catalogue.push({ ...m, tag: 'standout_base', slotCar: true, seen: false, edition: false, owned: false, donor: null } as never);
   let spot = 3;
+  // a parked police '19 Buffalo, as the engine reads one added with the police look (LIGHTS AND SIREN, POLICE SPEC)
+  const pol = (await import('./fakePolice.json')).default;
   return {
     vehicles: [
       ...owned.map((c, i) => ({ model: c.model, label: c.label, where: 'garage', property: 'g1', spot: i, spotId: `g1:${i}`, record: 'game', key: `k${i}`, plate: i === 0 ? 'EN4  76T' : null, plateEdit: i === 0, plateWhy: i === 0 ? null : 'not_parked', guid: (0x1000 + i).toString(16).padStart(16, '0'), tagged: i === 1, untagEdit: i === 1, upgradeEdit: i === 0, upgrades: i === 0 ? { installed: [], canAdd: ['turbo', 'transmission', 'nitrous'], blocked: [] } : null, modEdit: false, modWhy: 'no_slots' })),
       ...real.vehicles.map((v) => (v.where === 'garage' ? { ...v, property: 'g1', spot: spot++, plate: null, plateEdit: false, plateWhy: 'layout' } : { ...v, plate: null, plateEdit: false })),
+      { ...pol.car, property: 'g1', spot: spot++, plate: null, plateEdit: false, plateWhy: 'layout' },
     ],
+    sirens: pol.sirens,
     mods: real.mods,
     standouts: real.standouts,
     slotDefault: real.slotDefault,

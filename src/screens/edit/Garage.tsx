@@ -12,6 +12,7 @@ import { q } from '../../lib/sg';
 import { ModShop, type ModCar, type ModsCatalogue } from './ModShop';
 import { Standouts, type Spot, type Standout } from './Standouts';
 import { ImportSharedCar, ShareCar } from './VehicleShare';
+import { PoliceCar, type PoliceCarInfo, type SirenData } from './PoliceCar';
 import { CallVehicles } from './CallVehicles';
 import { Chips, ExperimentalTag, Explain, Loading, PickRow, SearchBox, Section, Unavailable, type TabProps } from './common';
 
@@ -20,6 +21,7 @@ type Vehicle = ModCar & {
   model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean; plateWhy?: string | null;
   trackerKind?: 'advanced' | 'integrated' | null; trackerEdit?: boolean; trackerWhy?: string | null; trackerExp?: boolean;
   shareable?: boolean; shareWhy?: string | null;
+  sirenEdit?: PoliceCarInfo['sirenEdit']; siren?: PoliceCarInfo['siren']; specEdit?: boolean; policeSpec?: boolean; specTested?: boolean;
   guid?: string; tracked?: boolean; storage?: string | null; tagged?: boolean; untagEdit?: boolean; upgradeEdit?: boolean; upgrades?: { installed: string[]; canAdd: string[]; blocked: string[] } | null;
 };
 type Property = { id: string; kind: string; label: string; name: string; owned: boolean; experimental: boolean };
@@ -32,6 +34,8 @@ type GarageData = {
   problem: string | null;
   untag?: { count: number } | null;
   mods?: ModsCatalogue;
+  /** the game's police light bars, liveries and light sets (LIGHTS AND SIREN) */
+  sirens?: SirenData | null;
   /** Standout vehicles and the save's garage spots (1.51.0+) */
   standouts?: Standout[];
   spots?: Spot[];
@@ -287,6 +291,7 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                       }
                     />
                   )}
+                  {v.key && (v.sirenEdit || v.specEdit) && <PoliceCar v={v} data={data.sirens} draft={draft} setDraft={setDraft} safe={safe} />}
                   {v.key && v.where === 'garage' && <ShareCar file={slot.file} carKey={v.key} label={v.label} can={v.shareable !== false} why={v.shareWhy} />}
                   {v.guid && (
                     <button

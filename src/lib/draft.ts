@@ -95,6 +95,11 @@ export type Draft = {
   /** A parked car's mods (engine garage.py MODS): set, the shop's parts per slot (null: stock); swap, parts of other
    *  models (PARTS FROM OTHER CARS, 1.55.0); force, the FORCE override (1.56.0): write the parts even where this model's
    *  data lists no slot or option for them. All experimental. */
+  /** A parked police car's lights and siren (engine `sirens`, experimental): only the fields that change; bar null is a
+   *  bare roof, sound true adds the model's siren sound part. names: the Changes line per field. */
+  garageSirens?: Record<string, { key: string; label: string; bar?: string | null; livery?: string; lights?: string; sound?: true; names: Record<string, string> }>;
+  /** A parked car switched to or from its model's police spec (engine `specs`); exp when the engine needs experimental. */
+  garageSpecs?: Record<string, { key: string; label: string; police: boolean; exp: boolean }>;
   garageMods?: Record<string, { key: string; label: string; set: Record<string, string | null>; names: Record<string, string>; swap?: Record<string, string>; force?: boolean }>;
   garageGive: { id: string; label: string }[];
   plates: Record<string, { key: string; from: string; to: string; label: string }>;
@@ -197,10 +202,14 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
     .map((m) => ({ key: m.key, set: Object.fromEntries(Object.entries(m.swap ?? {}).filter(([sl]) => !(sl in m.set))) }))
     .filter((m) => Object.keys(m.set).length);
   const untrack = d.garageUntrack ?? [];
+  const sirens = Object.values(d.garageSirens ?? {})
+    .map(({ key, bar, livery, lights, sound }) => ({ key, ...(bar !== undefined ? { bar } : {}), ...(livery ? { livery } : {}), ...(lights ? { lights } : {}), ...(sound ? { sound } : {}) }))
+    .filter((x) => Object.keys(x).length > 1);
+  const specs = Object.values(d.garageSpecs ?? {});
   const standouts = d.garageStandouts ?? [];
   const shared = d.garageShared ?? [];
   const calls = d.garageCalls ?? [];
-  if (calls.length || shared.length || standouts.length || d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || swaps.length || untrack.length || d.garageTracker) {
+  if (calls.length || shared.length || standouts.length || d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || swaps.length || sirens.length || specs.length || untrack.length || d.garageTracker) {
     body.garage = {
       // the standouts first: each names its spot, and an add without one takes the first free spot, so it never takes theirs
       add: [
@@ -213,6 +222,9 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
       ...(upgrades.length ? { upgrades: upgrades.map(({ key, add }) => ({ key, add })) } : {}),
       ...(mods.length ? { mods: mods.map(({ key, set, force }) => ({ key, set, ...(force ? { force: true } : {}) })) } : {}),
       ...(swaps.length ? { partSwaps: swaps } : {}),
+      ...(sirens.length ? { sirens } : {}),
+      // the spec switch goes last on a car (the engine applies it after that car's other edits)
+      ...(specs.length ? { specs: specs.map(({ key, police }) => ({ key, police })) } : {}),
       ...(untrack.length ? { untrack: untrack.map((u) => u.key) } : {}),
       ...(d.garageTracker ? { tracker: true } : {}),
       ...(shared.length
@@ -220,7 +232,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
         : {}),
       ...(d.garageGive.length ? { properties: { give: d.garageGive.map((g) => g.id), ledger: true } } : {}),
       ...(Object.keys(d.plates).length ? { plates: Object.values(d.plates).map(({ key, from, to }) => ({ key, from, to })) } : {}),
-      experimental: calls.length > 0 || shared.length > 0 || standouts.length > 0 || d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || swaps.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
+      experimental: calls.length > 0 || shared.length > 0 || standouts.length > 0 || d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || swaps.length > 0 || sirens.length > 0 || specs.some((x) => x.exp) || untrack.some((u) => u.exp) || !!d.garageTracker,
       ...(isAutosave(slot) ? { autosave: true } : {}),
     };
   }
@@ -363,6 +375,15 @@ export function lines(d: Draft): Line[] {
   for (const u of d.garageUntrack ?? [])
     out.push({ group: 'Garage', label: u.exp ? 'Remove tracker (experimental)' : 'Remove tracker', value: u.label, remove: (x) => ({ ...x, garageUntrack: (x.garageUntrack ?? []).filter((y) => y.key !== u.key) }) });
   if (d.garageTracker) out.push({ group: 'Garage', label: 'Tracker removal (experimental)', value: 'Unlock at mod shops', remove: (x) => ({ ...x, garageTracker: undefined }) });
+  for (const [k, x] of Object.entries(d.garageSirens ?? {}))
+    out.push({ group: 'Garage', label: `Lights and siren (experimental) · ${x.label}`, value: Object.values(x.names).join(', '), remove: (y) => ({ ...y, garageSirens: omit(y.garageSirens ?? {}, k) }) });
+  for (const [k, x] of Object.entries(d.garageSpecs ?? {}))
+    out.push({
+      group: 'Garage',
+      label: `${x.exp ? 'Police spec (experimental)' : 'Police spec'} · ${x.label}`,
+      value: x.police ? 'Put on the police spec' : 'Back to its normal spec',
+      remove: (y) => ({ ...y, garageSpecs: omit(y.garageSpecs ?? {}, k) }),
+    });
   for (const [k, m] of Object.entries(d.garageMods ?? {})) {
     if (Object.keys(m.set).length)
       out.push({

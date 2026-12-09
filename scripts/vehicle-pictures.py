@@ -19,7 +19,11 @@ gd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gd)
 
 js = (ROOT / 'public/art/pictures.js').read_text(encoding='utf-8')
-art = json.loads(re.search(r'window\.SG_ART\s*=\s*(\{.*\})\s*;?\s*$', js, re.S).group(1))['vehicles']
+art = json.loads(re.search(r'window\.SG_ART\s*=\s*(\{.*?\})\s*;\s*$', js, re.S | re.M).group(1))['vehicles']
+# the pictures scripts/sync-art.cjs adds for vehicles with no photo (drawn from the 3D models), where none is set
+for extra in re.findall(r'\(window\.SG_ART\.vehicles,\s*(\{.*?\})\);\s*$', js, re.S | re.M):
+    for k, v in json.loads(extra).items():
+        art.setdefault(k, v)
 
 
 def loose(s):

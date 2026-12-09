@@ -48,6 +48,12 @@ export type Draft = {
    * cleared slots (a replace).
    */
   outfits: Partial<Record<Who, { ids: string[]; labels: string[]; clear?: string[]; place?: Record<string, string> }>>;
+  /**
+   * The Outfit editor (engine outfiteditor.py, experimental): per character, outfit slots (8 hex) set to a record of
+   * garments ([garment, StateName]) with a label and flag, or null to empty them. `ack` lets through what the engine
+   * only warns about (unknown_state, unknown_label); `names` is what the Changes list shows per slot.
+   */
+  outfitEditor?: Partial<Record<Who, { slots: Record<string, OETarget | null>; ack?: boolean; names?: Record<string, string> }>>;
   /** Shop cosmetics (hair, make-up, nails, grillz, tattoos) to take out so a stuck barber / salon / tattoo shop works
    *  again (engine removeItems → items.remove). `items` are the 8-hex ids removable_status listed for that character. */
   removeCosmetics?: Partial<Record<Who, { items: string[]; count: number; byKind?: Record<string, number> }>>;
@@ -79,6 +85,9 @@ export type Draft = {
   stats?: Record<string, StatEdit>;
   statsLabel?: string;
 };
+
+/** An outfit record the Outfit editor writes: its garments with how each is worn, the outfit's name hash and flag. */
+export type OETarget = { kits: [string, string][]; label: string; flag: number };
 
 export type StatEdit = { group: string; row: number; base: unknown; qual: unknown; owner: unknown; value: unknown; newValue: unknown; label?: string };
 
@@ -143,6 +152,12 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
       }),
   );
   if (Object.keys(outfits).length) body.outfits = outfits;
+  const oe = Object.fromEntries(
+    Object.entries(d.outfitEditor ?? {})
+      .filter(([, v]) => v && Object.keys(v.slots).length)
+      .map(([k, v]) => [k, { slots: v!.slots, acknowledgeUnverified: !!v!.ack }]),
+  );
+  if (Object.keys(oe).length) body.outfitEditor = oe;
   const rc = Object.entries(d.removeCosmetics ?? {}).filter(([, v]) => v && v.items.length);
   if (rc.length) body.removeItems = { remove: rc.flatMap(([w, v]) => v!.items.map((item) => ({ owner: w, item }))) };
   const removes = d.garageRemove ?? [];
@@ -241,6 +256,20 @@ export function lines(d: Draft): Line[] {
         label: `${whoName(w)} · clothes and gear`,
         value: `+${itemCount[w]}`,
         remove: (x) => ({ ...x, items: Object.fromEntries(Object.entries(x.items).filter(([, v]) => v.owner !== w || !!v.gun)) }),
+      });
+  for (const w of WHO)
+    for (const [sl, t] of Object.entries(d.outfitEditor?.[w]?.slots ?? {}))
+      out.push({
+        group: 'Wardrobe',
+        label: `${whoName(w)} · Outfit editor (experimental)`,
+        value: d.outfitEditor?.[w]?.names?.[sl] ?? (t ? `${t.kits.length} pieces` : 'Emptied'),
+        remove: (x) => {
+          const cur = x.outfitEditor?.[w];
+          if (!cur) return x;
+          const slots = { ...cur.slots };
+          delete slots[sl];
+          return { ...x, outfitEditor: { ...x.outfitEditor, [w]: Object.keys(slots).length ? { ...cur, slots } : undefined } };
+        },
       });
   if (d.fixVariants) out.push({ group: 'Weapons', label: 'Weapon variants', value: 'Make equippable', remove: (x) => ({ ...x, fixVariants: undefined }) });
   d.garageAdd.forEach((a) =>

@@ -9,6 +9,7 @@ import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
 import { useOutfitArt, useThumbs } from '../../lib/thumbs';
 import { SavedOutfits, type OChar } from './SavedOutfits';
+import { OutfitEditor, type Garment } from './OutfitEditor';
 import { Chips, Explain, Loading, SearchBox, Section, Unavailable, Why, WhoSwitch, type TabProps } from './common';
 
 type CatItem = { id: string; k: string; c?: string; cat?: string; s?: string; tg?: string[]; n?: string; t?: string };
@@ -111,6 +112,12 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
     return m;
   }, [cat.data]);
   const nameOf = (i: CatItem) => names.get(i.id) ?? nameItem(i, {});
+  // the garments as the Outfit editor names them
+  const garments = useMemo(() => {
+    const m = new Map<string, Garment>();
+    for (const i of cat.data?.items ?? []) if (i.k === 'clothing') m.set(i.id, { id: i.id, name: names.get(i.id)?.label ?? i.id, cat: i.cat, s: i.s });
+    return m;
+  }, [cat.data, names]);
 
   const { offered, hidden } = useMemo(() => {
     if (!cat.data || !ch) return { offered: [] as CatItem[], hidden: 0 };
@@ -250,6 +257,13 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
             art={art}
             safe={safe}
           />
+          {safe ? (
+            <p className="rounded-xl border border-line bg-tint/[0.03] px-4 py-3 text-[13px] leading-relaxed text-muted-foreground">
+              <b className="font-medium text-foreground">Outfit editor:</b> make or change a saved outfit piece by piece and see it in 3D. It’s experimental, so it shows once you turn on Experimental at the top.
+            </p>
+          ) : (
+            <OutfitEditor who={who} file={slot.file} draft={draft} setDraft={setDraft} thumbs={thumbs} garments={garments} />
+          )}
 
           <Section
             title="Clothes and looks"

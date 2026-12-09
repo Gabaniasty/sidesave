@@ -199,6 +199,10 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return fakeSlot();
     case '/api/garage':
       return fakeGarage(file);
+    case '/api/outfit-editor':
+      return (await import('./fakeOutfitEditor.json')).default;
+    case '/api/outfit-editor/check':
+      return fakeOutfitCheck(body);
     case '/api/garage/mods':
       return { experimental: true, tested: false, note: '', slots: [], models: {}, names: {}, groups: {} };
     case '/api/items/catalog':
@@ -310,6 +314,26 @@ async function fakeSlot() {
   };
 }
 
+/** The Outfit editor's check, as the engine words it for what demo mode can tell: the worn slot is refused, a piece worn
+ *  in a way not seen on it is flagged unknown_state (allowed with acknowledgeUnverified). */
+async function fakeOutfitCheck(body: { edit?: Record<string, { slots: Record<string, { kits: [string, string][] } | null>; acknowledgeUnverified?: boolean }> }) {
+  const oe = (await import('./fakeOutfitEditor.json')).default as unknown as { characters: { key: string; current: { slot: string }; shown: Record<string, string[]>; modelStates: Record<string, string> }[] };
+  const problems: Record<string, Record<string, string[]>> = {};
+  const pieces: Record<string, Record<string, Record<string, string[]>>> = {};
+  for (const [who, e] of Object.entries(body?.edit ?? {})) {
+    const c = oe.characters.find((x) => x.key === who);
+    if (!c) continue;
+    for (const [slot, t] of Object.entries(e.slots)) {
+      const per: Record<string, string[]> = {};
+      for (const [g, st] of t?.kits ?? []) per[g] = (c.shown[g] ?? []).includes(st) || c.modelStates[g] === st ? [] : ['unknown_state'];
+      (pieces[who] ??= {})[slot] = per;
+      if (slot === c.current.slot) return { refused: 'slot_worn', detail: null, field: `${who}:${slot}`, pieces };
+      (problems[who] ??= {})[slot] = Object.values(per).some((x) => x.length) ? ['unknown_state'] : [];
+    }
+  }
+  return { problems, preview: [], pieces };
+}
+
 async function fakeGarage(file: string) {
   const art = await loadArt();
   const all = Object.entries(art.vehicles);
@@ -370,7 +394,7 @@ const FAKE_CATALOG = {
     { id: 'b0000005', k: 'weapon_kit', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['edited', 'edition'], n: 'weaponkit_pistol_heavy_shop_featured_01', t: 'Gold Leaf Edition', g: ['5ea6e528'] },
     { id: 'b0000006', k: 'finish', l: 1, c: 'LJ', s: 'x', cat: 'gear', tg: ['game'], t: 'Brushed Steel', g: ['5ea6e529'] },
     ...(['lucia', 'jason'] as const).flatMap((who) =>
-      DEMO_GARMENTS[who].map(([id, cat, t, n], i) => ({ id, k: 'clothing', l: 4, c: who === 'lucia' ? 'L' : 'J', s: 'x', cat, tg: DEMO_TAGS(i), n, ...(t ? { t } : {}) })),
+      DEMO_GARMENTS[who].map(([id, cat, t, n], i) => ({ id, k: 'clothing', l: 4, c: who === 'lucia' ? 'L' : 'J', s: cat, cat, tg: DEMO_TAGS(i), n, ...(t ? { t } : {}) })),
     ),
     ...[['clothing', 'tops'], ['clothing', 'hats'], ['makeup', 'cosmetics'], ['nail_polish', 'cosmetics'], ['tattoo', 'tattoos'], ['piercing', 'piercings']].map(([k, cat], i) => ({
       id: (0xc3a10000 + i * 7919).toString(16), k, l: 1, c: 'LJ', s: 'x', cat, tg: ['game'],

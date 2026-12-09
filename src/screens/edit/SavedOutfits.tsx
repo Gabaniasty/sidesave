@@ -67,15 +67,16 @@ type Pick = { ids: string[]; clear: string[]; place: Record<string, string> };
  * lists, skipping slot 6 (the game doesn't list it) and slots holding a record Save Garage doesn't know, while fewer
  * than `limit` (10) slots are filled. An outfit a slot already holds (one not being cleared) stays where it is.
  */
-export function planOutfits(c: OChar, limit: number, p: Pick) {
-  const slots = c.outfitSlots ?? [];
+export function planOutfits(c: OChar, limit: number, p: Pick, edited: Record<string, unknown> = {}) {
+  // the Outfit editor's changes come first in the engine's save job: a slot it sets is taken, one it empties is free
+  const slots = (c.outfitSlots ?? []).map((s) => (s.slot in edited ? { ...s, empty: !edited[s.slot], unknown: false, has: null } : s));
   const clear = new Set(p.clear);
   const vacant = slots.filter((s) => clear.has(s.slot) || s.empty).map((s) => s.slot);
   const free = vacant.filter((sl) => {
     const s = slots.find((x) => x.slot === sl)!;
     return s.listed !== false && !s.unknown;
   });
-  const held = new Set(c.outfits.filter((o) => o.at && !clear.has(o.at)).map((o) => o.id));
+  const held = new Set(c.outfits.filter((o) => o.at && !clear.has(o.at) && !(o.at in edited)).map((o) => o.id));
   let filled = slots.length - vacant.length;
   const chosen = new Set(Object.values(p.place));
   const where = new Map<string, string>();
@@ -151,7 +152,8 @@ export function SavedOutfits({
   const [more, setMore] = useState(36);
   const name = whoName(who);
 
-  const plan = useMemo(() => (oc ? planOutfits(oc, limit, pick) : null), [oc, limit, cur]); // eslint-disable-line react-hooks/exhaustive-deps
+  const edited = draft.outfitEditor?.[who]?.slots ?? {};
+  const plan = useMemo(() => (oc ? planOutfits(oc, limit, pick, edited) : null), [oc, limit, cur, draft.outfitEditor]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!oc || oc.problem)
     return (
       <Section title="Saved outfits">
@@ -265,6 +267,21 @@ export function SavedOutfits({
                   const adding = after.get(s.slot);
                   const cleared = clears.has(s.slot) && !s.empty;
                   const fixed = s.worn || s.unknown;
+                  if (s.slot in edited)
+                    return (
+                      <SlotRow
+                        key={s.slot}
+                        n={n}
+                        tone={edited[s.slot] ? 'used' : 'empty'}
+                        main={
+                          <>
+                            <span className="truncate">{edited[s.slot] ? 'Your edited outfit' : 'Empty'}</span>
+                            <span className="truncate text-[11px] text-primary">Changed in the Outfit editor</span>
+                          </>
+                        }
+                        actions={null}
+                      />
+                    );
                   return (
                     <SlotRow
                       key={s.slot}

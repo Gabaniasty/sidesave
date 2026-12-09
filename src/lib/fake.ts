@@ -203,6 +203,9 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return (await import('./fakeOutfitEditor.json')).default;
     case '/api/outfit-editor/check':
       return fakeOutfitCheck(body);
+    case '/api/equip':
+      // Wearing now's Take off lookup: the engine's preview of clearing one worn mark (equip.py, nothing written)
+      return { item: { name: 'demo' }, preview: [{ what: 'equip', from: 'worn', to: 'off' }] };
     case '/api/garage/mods':
       return { experimental: true, tested: false, note: '', slots: [], models: {}, names: {}, groups: {} };
     case '/api/items/catalog':

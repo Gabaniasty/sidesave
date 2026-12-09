@@ -54,6 +54,9 @@ export type Draft = {
    * only warns about (unknown_state, unknown_label); `names` is what the Changes list shows per slot.
    */
   outfitEditor?: Partial<Record<Who, { slots: Record<string, OETarget | null>; ack?: boolean; names?: Record<string, string> }>>;
+  /** Wearing now's Take off (engine equip.py with takeOffKept, tested on a PS5 for glasses): pieces the game keeps worn
+   *  outside the outfit (a hat, glasses), whose worn mark is cleared. At most 8 per character. `names`: what Changes shows. */
+  takeOff?: Partial<Record<Who, { ids: string[]; names: Record<string, string> }>>;
   /** Shop cosmetics (hair, make-up, nails, grillz, tattoos) to take out so a stuck barber / salon / tattoo shop works
    *  again (engine removeItems → items.remove). `items` are the 8-hex ids removable_status listed for that character. */
   removeCosmetics?: Partial<Record<Who, { items: string[]; count: number; byKind?: Record<string, number> }>>;
@@ -166,6 +169,9 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
       .map(([k, v]) => [k, { slots: v!.slots, acknowledgeUnverified: !!v!.ack }]),
   );
   if (Object.keys(oe).length) body.outfitEditor = oe;
+  const off = Object.entries(d.takeOff ?? {}).filter(([, v]) => v && v.ids.length);
+  if (off.length)
+    body.equip = Object.fromEntries(off.map(([w, v]) => [w, { equip: [], unequip: v!.ids.map((h) => `0x${h.toUpperCase()}`), addIfMissing: false, acknowledgeUnverified: false, takeOffKept: true }]));
   const rc = Object.entries(d.removeCosmetics ?? {}).filter(([, v]) => v && v.items.length);
   if (rc.length) body.removeItems = { remove: rc.flatMap(([w, v]) => v!.items.map((item) => ({ owner: w, item }))) };
   const removes = d.garageRemove ?? [];
@@ -285,6 +291,19 @@ export function lines(d: Draft): Line[] {
           const slots = { ...cur.slots };
           delete slots[sl];
           return { ...x, outfitEditor: { ...x.outfitEditor, [w]: Object.keys(slots).length ? { ...cur, slots } : undefined } };
+        },
+      });
+  for (const w of WHO)
+    for (const h of d.takeOff?.[w]?.ids ?? [])
+      out.push({
+        group: 'Wardrobe',
+        label: `${whoName(w)} · Take off`,
+        value: d.takeOff?.[w]?.names[h] ?? h,
+        remove: (x) => {
+          const cur = x.takeOff?.[w];
+          if (!cur) return x;
+          const ids = cur.ids.filter((y) => y !== h);
+          return { ...x, takeOff: { ...x.takeOff, [w]: ids.length ? { ...cur, ids } : undefined } };
         },
       });
   if (d.fixVariants) out.push({ group: 'Weapons', label: 'Weapon variants', value: 'Make equippable', remove: (x) => ({ ...x, fixVariants: undefined }) });

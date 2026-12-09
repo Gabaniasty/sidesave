@@ -1,5 +1,5 @@
-import { AlertTriangle, Check, Eraser, Loader2, Lock, Plus, RotateCcw, Shirt, Undo2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Check, Copy, Eraser, Loader2, Lock, Minus, Plus, RotateCcw, Shirt, Undo2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Outfit3D } from '../../components/Outfit3D';
 import { Thumb } from '../../components/Thumb';
 import { Button } from '../../components/ui';
@@ -17,7 +17,8 @@ type OEChar = {
   key: Who;
   problem: string | null;
   problemDetail?: string | null;
-  current: { slot: string; kits: OEKit[] } | null;
+  /** the outfit worn; wornElsewhere: wardrobe pieces worn outside its kits (a hat, glasses); takeOff: those Take off can clear */
+  current: { slot: string; kits: OEKit[]; wornElsewhere?: string[]; takeOff?: string[] } | null;
   slots: OESlot[];
   labels: { hash: string; name: string | null }[];
   states: { hash: string; name: string | null }[];
@@ -58,6 +59,9 @@ const SAY: Record<string, string> = {
 const ALLOWABLE = new Set(['unknown_state', 'unknown_label']);
 const say = (c: string) => SAY[c] ?? `The engine refused it (${c}).`;
 const SHOW = 60;
+const CURRENT = 'current';
+/** the engine's limit on one character's unequips in one save (equip.py) */
+const MAX_OFF = 8;
 
 /**
  * The Outfit editor (Save Garage 1.52+, engine outfiteditor.py; experimental): make or change one of a character's
@@ -150,11 +154,14 @@ export function OutfitEditor({
   const stateFor = (id: string) => c.shown[id]?.[0] ?? c.modelStates[id] ?? c.guessStates?.[id] ?? '44e21c90';
 
   const slot = c.slots.find((x) => x.slot === sel) ?? null;
+  const offIds = draft.takeOff?.[who]?.ids ?? [];
+  // Wearing now's "Copy into a new outfit": the first empty slot the editor may write (not slot 6, not staged elsewhere)
+  const copySlot = c.slots.find((s) => s.slot !== worn && s.listed !== false && !staged.has(s.slot) && !now(s)) ?? null;
   const target = slot ? now(slot) : null;
   const base = slot ? orig(slot) : null;
 
-  const setTarget = (t: OETarget | null, undoable = true) => {
-    if (!slot) return;
+  const setTarget = (t: OETarget | null, undoable = true) => slot && setTargetFor(slot, t, undoable);
+  function setTargetFor(slot: OESlot, t: OETarget | null, undoable = true) {
     const cur = now(slot);
     if (undoable) (hist.current[`${who}:${slot.slot}`] ??= []).push(JSON.stringify(cur));
     const fixed = t && !t.kits.length ? { ...t, flag: 0 } : t;
@@ -173,7 +180,7 @@ export function OutfitEditor({
       }
       return { ...d, outfitEditor: { ...d.outfitEditor, [who]: Object.keys(slots).length ? { ...curW, slots, names } : undefined } };
     });
-  };
+  }
   const undo = () => {
     const h = slot && hist.current[`${who}:${slot.slot}`];
     const prev = h?.pop();
@@ -219,6 +226,30 @@ export function OutfitEditor({
       <div className="flex flex-col gap-1.5">
         <h4 className="text-[13px] font-medium text-muted-foreground">Pick an outfit slot to edit</h4>
         <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-4">
+          {c.current && (
+            <li>
+              <button
+                type="button"
+                aria-pressed={sel === CURRENT}
+                onClick={() => {
+                  setSel(CURRENT);
+                  setLit(null);
+                }}
+                className={cn(
+                  'flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[12.5px] transition-colors',
+                  sel === CURRENT ? 'border-primary/60 bg-select-soft' : offIds.length ? 'border-primary/30 bg-tint/[0.04]' : 'border-line bg-tint/[0.02] hover:border-line-strong',
+                )}
+              >
+                <Shirt className="size-4 shrink-0 text-primary" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-medium">Wearing now</span>
+                  <span className="truncate text-[11px] text-muted-foreground">
+                    {offIds.length ? `${offIds.length} coming off` : `${c.current.kits.length + (c.current.wornElsewhere?.length ?? 0)} pieces`}
+                  </span>
+                </span>
+              </button>
+            </li>
+          )}
           {c.slots.map((s, i) => {
             const t = now(s);
             const lock = s.slot === worn ? 'Being worn: the game keeps it as it is' : s.listed === false ? 'Slot 6: the game doesn’t show it' : staged.has(s.slot) ? 'Changed under Saved outfits' : null;
@@ -254,6 +285,29 @@ export function OutfitEditor({
           })}
         </ol>
       </div>
+
+      {sel === CURRENT && c.current && (
+        <WearingNow
+          who={who}
+          file={file}
+          cur={c.current}
+          name={(id) => kitInfo(id).name}
+          thumbs={thumbs}
+          offIds={offIds}
+          lit={lit}
+          setLit={setLit}
+          setOff={(ids, names) =>
+            setDraft((d) => ({ ...d, takeOff: { ...d.takeOff, [who]: ids.length ? { ids, names: { ...(d.takeOff?.[who]?.names ?? {}), ...names } } : undefined } }))
+          }
+          copyTo={copySlot}
+          onCopy={() => {
+            if (!copySlot || !c.current) return;
+            const t: OETarget = { kits: c.current.kits.map((k) => [k.id, k.state]), label: generic, flag: 0 };
+            setSel(copySlot.slot);
+            setTargetFor(copySlot, t);
+          }}
+        />
+      )}
 
       {slot && (
         <div className="@container">
@@ -471,5 +525,131 @@ function CheckLine({
     <p className="flex items-center gap-2 text-[12.5px] text-ok" role="status">
       <Check className="size-4" /> The engine checked this outfit: it can be saved.
     </p>
+  );
+}
+
+// equip.py's refusals for a Take off, in plain words (upstream ui/app.js eqErr)
+const EQ_ERR: Record<string, string> = {
+  kept_elsewhere: 'The game keeps this piece outside the outfit in a way Take off can’t clear in this save.',
+  equip_layout: 'This save’s wardrobe isn’t laid out the way the editor expects, so nothing can come off.',
+  unknown_item: 'The engine doesn’t know this piece, so it won’t write it.',
+  no_wardrobe_row: 'The piece isn’t in the wardrobe at its own slot, so there’s nothing to take off.',
+  verify_failed: 'The change didn’t read back as planned, so it won’t be written.',
+};
+
+/**
+ * Wearing now (Save Garage 1.56.0's Outfit editor): what the game has on the character. The outfit itself is read only;
+ * the pieces the game keeps worn outside it (a hat, glasses) can be taken off, each looked up first with
+ * GET /api/equip?mode=unequip&kept=1 (nothing written) and staged only when the engine's preview says it applies. Keep on
+ * takes it out of the draft again. "Copy into a new outfit" puts the worn clothes in the first empty slot to edit there.
+ */
+function WearingNow({
+  who,
+  file,
+  cur,
+  name,
+  thumbs,
+  offIds,
+  lit,
+  setLit,
+  setOff,
+  copyTo,
+  onCopy,
+}: {
+  who: Who;
+  file: string;
+  cur: NonNullable<OEChar['current']>;
+  name: (id: string) => string;
+  thumbs: Thumbs | null;
+  offIds: string[];
+  lit: string | null;
+  setLit: (id: string | null) => void;
+  setOff: (ids: string[], names: Record<string, string>) => void;
+  copyTo: OESlot | null;
+  onCopy: () => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<Record<string, string>>({});
+  const elsewhere = cur.wornElsewhere ?? [];
+  const takeable = new Set(cur.takeOff ?? []);
+  const full = offIds.length >= MAX_OFF;
+  const off = async (id: string) => {
+    if (offIds.includes(id) || full) return;
+    setBusy(id);
+    setErr((e) => ({ ...e, [id]: '' }));
+    try {
+      const r = await api<{ refused?: string; preview?: unknown[] }>(`/api/equip${q(file)}&who=${who}&hash=0x${id.toUpperCase()}&mode=unequip&kept=1&add=0&ack=0`);
+      if (r.refused || !r.preview?.length) setErr((e) => ({ ...e, [id]: EQ_ERR[r.refused ?? ''] ?? `The engine won’t take it off (${r.refused ?? 'nothing to do'}).` }));
+      else setOff([...offIds, id], { [id]: name(id) });
+    } catch (e) {
+      setErr((x) => ({ ...x, [id]: `Couldn’t look this up (${(e as Error)?.message || 'request failed'}).` }));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const keep = (id: string) => setOff(offIds.filter((x) => x !== id), {});
+  const shownIds = [...cur.kits.map((k) => k.id), ...elsewhere.filter((h) => !offIds.includes(h))];
+  const row = (id: string, sub: string, act?: ReactNode) => (
+    <li key={id} onMouseEnter={() => setLit(id)} className={cn('flex items-center gap-3 rounded-xl border border-line bg-tint/[0.02] p-2', lit === id && 'ring-1 ring-primary/50', offIds.includes(id) && 'border-dashed opacity-70')}>
+      <Thumb src={thumbs?.url(who, id)} alt="" className="size-12 shrink-0 rounded-lg" fallback={<Shirt className="size-5 text-white/60" strokeWidth={1.5} />} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className={cn('truncate text-[13px] font-medium', offIds.includes(id) && 'line-through')} title={name(id)}>{name(id)}</span>
+        <span className="text-[11.5px] text-muted-foreground">{sub}</span>
+        {err[id] && <span className="text-[11.5px] leading-snug text-warn">{err[id]}</span>}
+      </span>
+      {act}
+    </li>
+  );
+  return (
+    <div className="@container">
+      <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-3">
+          <h4 className="text-[15px] font-medium">Wearing now</h4>
+          <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+            What the game has on {whoName(who)}. The outfit itself stays as it is; to change clothes, edit one of the outfit slots. Pieces worn on top of it can come off.
+          </p>
+          <ul className="grid gap-2 @xl:grid-cols-2">
+            {cur.kits.map((k) => row(k.id, 'Part of the outfit'))}
+            {elsewhere.map((h) => {
+              const isOff = offIds.includes(h);
+              return (
+                row(
+                  h,
+                  isOff ? 'Comes off when you save' : 'Worn on top of the outfit',
+                    isOff ? (
+                      <Button variant="secondary" size="sm" onClick={() => keep(h)} aria-label={`Keep on: ${name(h)}`}>
+                        <RotateCcw className="size-3.5" /> Keep on
+                      </Button>
+                    ) : takeable.has(h) ? (
+                      <Button variant="ghost" size="sm" disabled={full || busy === h} onClick={() => off(h)} aria-label={`Take off: ${name(h)}`}>
+                        {busy === h ? <Loader2 className="size-3.5 animate-spin" /> : <Minus className="size-3.5" />} Take off
+                      </Button>
+                    ) : undefined,
+                )
+              );
+            })}
+          </ul>
+          {cur.kits.length + elsewhere.length === 0 && <p className="text-[13px] text-muted-foreground">The game lists no clothes here.</p>}
+          {takeable.size > 0 && (
+            <p className="flex flex-wrap items-center gap-2 text-[12px] leading-relaxed text-muted-foreground">
+              <ExperimentalTag label="Tested on a PS5" />
+              Take off clears the piece’s worn mark in the wardrobe. On a PS5, Lucia’s glasses came off with it and stayed off after the game saved and loaded again. A hat isn’t tested yet.
+            </p>
+          )}
+          {full && takeable.size > offIds.length && <p className="text-[12px] text-muted-foreground">At most {MAX_OFF} pieces come off in one save. Save these first, then take off the rest.</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" disabled={!copyTo || !cur.kits.length} onClick={onCopy}>
+              <Copy className="size-3.5" /> Copy into a new outfit
+            </Button>
+            <span className="text-[12px] text-muted-foreground">
+              {!cur.kits.length ? 'Nothing to copy: the game lists no clothes in the outfit.' : copyTo ? 'Copies the outfit’s clothes into the first empty slot, where you can change them.' : 'Every outfit slot is in use. Empty one first.'}
+            </span>
+          </div>
+        </div>
+        <aside className="flex flex-col gap-2 @4xl:sticky @4xl:top-2">
+          <Outfit3D who={who} ids={shownIds} lit={lit} title="Wearing now" />
+        </aside>
+      </div>
+    </div>
   );
 }

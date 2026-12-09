@@ -305,7 +305,7 @@ export function ImportSharedCar({
                       >
                         <option value="">Choose a spot or a car to replace</option>
                         {spots.length > 0 && (
-                          <optgroup label={room > 0 ? 'A free garage spot' : 'A free spot (the phone’s list is full)'}>
+                          <optgroup label={room > 0 ? 'A free garage spot' : 'A free spot (your picks already fill them)'}>
                             {spots.map((s) => (
                               <option key={s.id} value={`spot:${s.id}`} disabled={room <= 0}>
                                 {s.label} · spot {s.index + 1}

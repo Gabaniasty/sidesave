@@ -76,6 +76,10 @@ export type Draft = {
   garageStandouts?: { model: string; preset: string; spot: string; label: string; spotLabel: string; base: string }[];
   /** Cars from vehicle share codes or files (engine vehicleshare.py, experimental): the code, else the car as
    *  /api/garage/import read it from a file, into a free spot or in place of a car (by record id), with an optional plate. */
+  /** Aircraft and military vehicles called with ScooterBrothers (engine garage.py, 1.53.0+, experimental): parked in a
+   *  road car's inventory slot (slotModel) so the phone lists it under that car's name, spawned from its own record.
+   *  standout: an aircraft standout's preset (1.55.0); armed: the build with its weapon mounts (1.54.0). */
+  garageCalls?: { id: string; model: string; label: string; slotModel: string; slotLabel: string; spot: string; spotLabel: string; standout?: string; armed?: boolean }[];
   garageShared?: { id: string; code?: string; car?: unknown; spot?: string; replace?: string; plate?: string; label: string; where: string }[];
   /** Unlock tracker removal at mod shops before Randy's Mamba mission (experimental, tested on a PS5). */
   garageTracker?: boolean;
@@ -188,11 +192,13 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
   const untrack = d.garageUntrack ?? [];
   const standouts = d.garageStandouts ?? [];
   const shared = d.garageShared ?? [];
-  if (shared.length || standouts.length || d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || untrack.length || d.garageTracker) {
+  const calls = d.garageCalls ?? [];
+  if (calls.length || shared.length || standouts.length || d.garageAdd.length || d.garageGive.length || Object.keys(d.plates).length || removes.length || d.garageUntag || upgrades.length || mods.length || untrack.length || d.garageTracker) {
     body.garage = {
       // the standouts first: each names its spot, and an add without one takes the first free spot, so it never takes theirs
       add: [
         ...standouts.map((s) => ({ model: s.model, standout: s.preset, spot: s.spot, record: 'donor' })),
+        ...calls.map((c) => ({ model: c.model, slotModel: c.slotModel, spot: c.spot, record: 'donor', ...(c.standout ? { standout: c.standout } : {}), ...(c.armed ? { armed: true } : {}) })),
         ...d.garageAdd.map((a) => ({ model: a.model, ...(a.police ? { police: true } : {}) })),
       ],
       ...(removes.length ? { remove: removes.map((r) => r.id) } : {}),
@@ -206,7 +212,7 @@ export function toPatch(d: Draft, slot: Slot, selectionId?: string) {
         : {}),
       ...(d.garageGive.length ? { properties: { give: d.garageGive.map((g) => g.id), ledger: true } } : {}),
       ...(Object.keys(d.plates).length ? { plates: Object.values(d.plates).map(({ key, from, to }) => ({ key, from, to })) } : {}),
-      experimental: shared.length > 0 || standouts.length > 0 || d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
+      experimental: calls.length > 0 || shared.length > 0 || standouts.length > 0 || d.garageAdd.some((a) => a.unseen !== false || a.police) || !!d.garageUntag || upgrades.length > 0 || mods.length > 0 || untrack.some((u) => u.exp) || !!d.garageTracker,
       ...(isAutosave(slot) ? { autosave: true } : {}),
     };
   }
@@ -335,6 +341,13 @@ export function lines(d: Draft): Line[] {
   for (const [k, u] of Object.entries(d.garageUpgrades ?? {}))
     if (u.add.length)
       out.push({ group: 'Garage', label: `Upgrades · ${u.label}`, value: u.add.join(', '), remove: (x) => ({ ...x, garageUpgrades: omit(x.garageUpgrades ?? {}, k) }) });
+  for (const c of d.garageCalls ?? [])
+    out.push({
+      group: 'Garage',
+      label: 'Call with ScooterBrothers (experimental)',
+      value: `${c.label}${c.armed ? ' (armed)' : ''} as ${c.slotLabel} → ${c.spotLabel}`,
+      remove: (y) => ({ ...y, garageCalls: (y.garageCalls ?? []).filter((z) => z.id !== c.id) }),
+    });
   for (const x of d.garageShared ?? [])
     out.push({ group: 'Garage', label: 'Add shared car (experimental)', value: `${x.label} → ${x.where}${x.plate ? `, plate ${x.plate}` : ''}`, remove: (y) => ({ ...y, garageShared: (y.garageShared ?? []).filter((z) => z.id !== x.id) }) });
   for (const s of d.garageStandouts ?? [])
@@ -446,3 +459,7 @@ function omit<T extends Record<string, unknown>>(o: T, k: string): T {
   const { [k]: _, ...rest } = o;
   return rest as T;
 }
+
+/** The garage spots this draft's picks name: standouts, calls and shared cars (each spot holds one car). */
+export const pickedSpots = (d: Draft) =>
+  new Set([...(d.garageStandouts ?? []).map((x) => x.spot), ...(d.garageCalls ?? []).map((x) => x.spot), ...(d.garageShared ?? []).flatMap((x) => (x.spot ? [x.spot] : []))]);

@@ -382,9 +382,14 @@ async function fakeGarage(file: string) {
   }
   const owned = catalogue.slice(0, 3);
   // real cars of the story-complete preset with their mods, and the engine's mod slots for their models (1.56.0)
-  const real = (await import('./fakeGarageMods.json')).default as { vehicles: Record<string, unknown>[]; mods: unknown; standouts: unknown[]; standoutModels: { model: string; name: string; label: string; class: string; tag: string }[] };
+  const real = (await import('./fakeGarageMods.json')).default as { vehicles: Record<string, unknown>[]; mods: unknown; standouts: unknown[]; standoutModels: { model: string; name: string; label: string; class: string; tag: string }[]; callModels: Record<string, unknown>[]; slotCars: { model: string; name: string; label: string; class: string }[]; slotDefault: string | null; crashWarnText: string | null };
   const have = new Set(catalogue.map((c) => c.model));
   for (const m of real.standoutModels) if (!have.has(m.model)) catalogue.push({ ...m, seen: false, edition: false, owned: false, donor: null });
+  // the aircraft and military vehicles a call can bring, and the road cars it can park as (engine catalogue, 1.56.0)
+  for (const m of real.callModels as { model: string }[]) if (!have.has(m.model)) catalogue.push({ ...(m as object), seen: false, edition: false, owned: false, donor: null } as never);
+  const slotCars = new Set(real.slotCars.map((m) => m.model));
+  for (const c of catalogue as { model: string; slotCar?: boolean }[]) if (slotCars.has(c.model)) c.slotCar = true;
+  for (const m of real.slotCars) if (!catalogue.some((c) => c.model === m.model)) catalogue.push({ ...m, tag: 'standout_base', slotCar: true, seen: false, edition: false, owned: false, donor: null } as never);
   let spot = 3;
   return {
     vehicles: [
@@ -393,6 +398,8 @@ async function fakeGarage(file: string) {
     ],
     mods: real.mods,
     standouts: real.standouts,
+    slotDefault: real.slotDefault,
+    crashWarnText: real.crashWarnText,
     untag: { count: 1, experimental: true, tested: false },
     spots: Array.from({ length: 10 }, (_, i) => ({ id: `g1:${i}`, property: 'g1', label: 'Little Havana garage', garage: 'garage_10', ambient: false, index: i, free: i >= 7, experimental: false })),
     freeSpots: 3,

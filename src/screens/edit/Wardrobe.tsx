@@ -13,7 +13,12 @@ import { OutfitEditor, type Garment } from './OutfitEditor';
 import { Chips, Explain, Loading, SearchBox, Section, Unavailable, Why, WhoSwitch, type TabProps } from './common';
 
 type CatItem = { id: string; k: string; c?: string; cat?: string; s?: string; tg?: string[]; n?: string; t?: string };
-type Catalog = { items: CatItem[]; itemMax: number; types?: Record<string, string> };
+/** Garment families (engine garmentfamilies.py, 1.53.0+): one garment model and style with its colours as variants.
+ *  vars: item id -> [family index, colour word, where the word came from ('g' the game, 't' its colour word, 'd' worked
+ *  out), '#rrggbb' swatch, its source, the colour it looks]. */
+type Families = { keys: string[]; fams: [string, string | null, string[]][]; vars: Record<string, [number, string | null, string | null, string | null, string | null, string | null]> };
+type Catalog = { items: CatItem[]; itemMax: number; types?: Record<string, string>; families?: Families };
+type Variant = { fam: number; colour: string; estimated: boolean; rgb: string | null };
 /** Shop cosmetics (hair/make-up/nail/grillz/tattoo) the engine can take out of one character to unstick the shops. */
 type Removable = { items: string[]; count: number; byKind: Record<string, number>; unlisted: number };
 type ItemsData = {
@@ -119,6 +124,23 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
     return m;
   }, [cat.data, names]);
 
+  // each catalogue garment's family and colour (display only: a colour picked stages that variant's own item, as before)
+  const fams = useMemo(() => {
+    const F = cat.data?.families;
+    const byId = new Map<string, Variant>();
+    const members = new Map<number, string[]>();
+    if (!F?.vars) return { byId, members, name: (_: number) => '' };
+    const inCat = new Set((cat.data?.items ?? []).filter((i) => i.k === 'clothing').map((i) => i.id));
+    for (const [id, v] of Object.entries(F.vars)) {
+      if (!inCat.has(id)) continue;
+      byId.set(id, { fam: v[0], colour: v[1] ?? '', estimated: v[2] === 'd', rgb: v[3] && /^#[0-9a-f]{6}$/i.test(v[3]) ? v[3] : null });
+      const m = members.get(v[0]) ?? [];
+      m.push(id);
+      members.set(v[0], m);
+    }
+    return { byId, members, name: (f: number) => F.fams[f]?.[1] ?? '' };
+  }, [cat.data]);
+
   const { offered, hidden } = useMemo(() => {
     if (!cat.data || !ch) return { offered: [] as CatItem[], hidden: 0 };
     const have = new Set(ch.have ?? []);
@@ -152,7 +174,30 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
     const n = nameOf(i);
     return `${n.label} ${n.sub} ${i.n ?? ''} ${i.id} ${catName(i.cat)}`.toLowerCase().includes(needle);
   };
-  const list = offered.filter((i) => (group === 'All' || (i.cat ?? 'other') === group) && matches(i));
+  // a family matches when any of its colours does (its colour words count too)
+  const matchesFam = (i: CatItem) => matches(i) || (!!needle && (fams.byId.get(i.id)?.colour ?? '').toLowerCase().includes(needle));
+  const list = offered.filter((i) => (group === 'All' || (i.cat ?? 'other') === group) && matchesFam(i));
+  // what the list shows: one tile per garment family (its offered colours together), else one per item
+  type Unit = { key: string; items: CatItem[]; fam: number | null };
+  const unitsOf = (items: CatItem[]): Unit[] => {
+    const out: Unit[] = [];
+    const at = new Map<number, Unit>();
+    for (const i of items) {
+      const v = i.k === 'clothing' ? fams.byId.get(i.id) : undefined;
+      if (!v || (fams.members.get(v.fam)?.length ?? 0) < 2) {
+        out.push({ key: i.id, items: [i], fam: null });
+        continue;
+      }
+      const u = at.get(v.fam);
+      if (u) u.items.push(i);
+      else {
+        const nu = { key: `f${v.fam}`, items: [i], fam: v.fam };
+        at.set(v.fam, nu);
+        out.push(nu);
+      }
+    }
+    return out;
+  };
   const key = (id: string) => `${who}:${id}`;
   const picked = Object.values(draft.items).filter((i) => i.owner === who && !i.gun).length;
   const room = cat.data.itemMax - (ch?.items ?? 0) - Object.values(draft.items).filter((i) => i.owner === who).length;
@@ -221,6 +266,28 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
     );
   };
 
+  const units = unitsOf(list);
+  const unit = (u: Unit) =>
+    u.fam == null ? (
+      card(u.items[0])
+    ) : (
+      <FamilyTile
+        key={u.key}
+        who={who}
+        name={familyName(u)}
+        offered={u.items}
+        all={fams.members.get(u.fam) ?? []}
+        have={new Set(ch?.have ?? [])}
+        variant={(id) => fams.byId.get(id)}
+        picked={(id) => !!draft.items[key(id)]}
+        onToggle={toggle}
+        full={room <= 0}
+        fullWhy={fullWhy}
+        thumbs={thumbs}
+      />
+    );
+  // a family's name: the game's name of the style, else its first colour's name without the colour in brackets
+  const familyName = (u: Unit) => (u.fam != null && fams.name(u.fam)) || nameOf(u.items[0]).name.replace(/\s*\([^()]*\)\s*$/, '');
   const has = (t: string) => list.some((i) => i.tg?.includes(t));
   const oc = mine.data.outfits?.characters.find((c) => c.key === who);
   const rem = mine.data.removable?.[who];
@@ -329,7 +396,7 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
             {group === 'All' && !needle ? (
               <div className="flex flex-col gap-7">
                 {groups.map((g) => {
-                  const inG = list.filter((i) => (i.cat ?? 'other') === g);
+                  const inG = unitsOf(list.filter((i) => (i.cat ?? 'other') === g));
                   return (
                     <div key={g} className="flex flex-col gap-3">
                       <div className="flex items-baseline justify-between gap-3">
@@ -342,17 +409,17 @@ export function Wardrobe({ slot, draft, setDraft, safe }: TabProps) {
                           </button>
                         )}
                       </div>
-                      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{inG.slice(0, PER_GROUP).map(card)}</ul>
+                      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{inG.slice(0, PER_GROUP).map(unit)}</ul>
                     </div>
                   );
                 })}
               </div>
             ) : (
               <>
-                <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{list.slice(0, limit).map(card)}</ul>
-                {list.length > limit && (
+                <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{units.slice(0, limit).map(unit)}</ul>
+                {units.length > limit && (
                   <Button variant="ghost" size="sm" className="self-start" onClick={() => setLimit((l) => l + PAGE)}>
-                    Show more ({(list.length - limit).toLocaleString('en-US')} left)
+                    Show more ({(units.length - limit).toLocaleString('en-US')} left)
                   </Button>
                 )}
               </>
@@ -423,5 +490,101 @@ function ShopFix({
         </p>
       </div>
     </Section>
+  );
+}
+
+/**
+ * One garment with its colours as round swatches (Save Garage 1.53.0+'s clothes picker, garment families). The picture
+ * and the colour's name follow the swatch pointed at or focused. Colours already in the wardrobe are ticked and can't be
+ * picked; a colour picked stages that variant's own item, the same edit a single row makes.
+ */
+function FamilyTile({
+  who,
+  name,
+  offered,
+  all,
+  have,
+  variant,
+  picked,
+  onToggle,
+  full,
+  fullWhy,
+  thumbs,
+}: {
+  who: Who;
+  name: string;
+  offered: CatItem[];
+  all: string[];
+  have: Set<string>;
+  variant: (id: string) => Variant | undefined;
+  picked: (id: string) => boolean;
+  onToggle: (i: CatItem) => void;
+  full: boolean;
+  fullWhy: string;
+  thumbs: ReturnType<typeof useThumbs>;
+}) {
+  const byId = new Map(offered.map((i) => [i.id, i]));
+  // this character's colours of it: the offered ones, then the owned ones
+  const shown = all.filter((id) => byId.has(id) || have.has(id));
+  const first = offered.find((i) => picked(i.id))?.id ?? shown.find((id) => byId.has(id)) ?? offered[0].id;
+  const [cur, setCur] = useState(first);
+  const v = variant(cur);
+  const colourName = (id: string) => {
+    const x = variant(id);
+    const c = x?.colour ? x.colour.charAt(0).toUpperCase() + x.colour.slice(1) : 'Colour';
+    return x?.estimated ? `${c} (estimated)` : c;
+  };
+  const nPicked = offered.filter((i) => picked(i.id)).length;
+  return (
+    <li className={cn('flex flex-col gap-2 rounded-xl border p-2.5', nPicked ? 'border-select bg-select-soft' : 'border-line bg-surface')}>
+      <div className="flex items-center gap-3">
+        <span className="thumb-bg grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg">
+          {thumbs ? <Thumb src={thumbs.url(who, cur)} alt="" className="size-16" fallback={<Shirt className="size-5 text-white/60" strokeWidth={1.5} />} /> : <Shirt className="size-5 text-white/60" strokeWidth={1.5} />}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-[14px]" title={name}>{name}</span>
+          <span className="truncate text-[11.5px] text-muted-foreground">
+            {colourName(cur)}
+            {have.has(cur) ? ' · in the wardrobe' : picked(cur) ? ' · picked' : ''}
+          </span>
+          <span className="text-[11px] text-muted-foreground">
+            {offered.length} colour{offered.length === 1 ? '' : 's'} to add{shown.length > offered.length ? ` · ${shown.length - offered.length} owned` : ''}
+            {nPicked ? ` · ${nPicked} picked` : ''}
+          </span>
+        </span>
+      </div>
+      <div role="group" aria-label={`${name}: colours`} className="flex flex-wrap gap-1.5">
+        {shown.map((id) => {
+          const own = have.has(id);
+          const it = byId.get(id);
+          const on = picked(id);
+          const sw = variant(id);
+          const dis = own || !it || (!on && full);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={own || on}
+              aria-label={`${colourName(id)}${own ? ', in the wardrobe' : ''}`}
+              title={own ? `${colourName(id)}: in the wardrobe already` : !on && full ? fullWhy : colourName(id)}
+              disabled={dis}
+              onPointerEnter={() => setCur(id)}
+              onFocus={() => setCur(id)}
+              onClick={() => it && onToggle(it)}
+              className={cn(
+                'relative grid size-7 place-items-center rounded-full ring-1 ring-inset ring-white/20 transition-transform focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed',
+                on && 'ring-2 ring-select ring-offset-2 ring-offset-surface',
+                own && 'opacity-60',
+                cur === id && 'scale-110',
+              )}
+              style={{ background: sw?.rgb ?? 'var(--color-line)' }}
+            >
+              {(on || own) && <Check className="size-3.5 text-white drop-shadow-[0_0_2px_rgb(0_0_0/0.9)]" strokeWidth={3} />}
+            </button>
+          );
+        })}
+      </div>
+      {v && !v.rgb && <span className="text-[11px] text-muted-foreground">No swatch for this colour yet: see the picture.</span>}
+    </li>
   );
 }

@@ -9,6 +9,7 @@ import { useLoad } from '../../lib/engine';
 import { api, q } from '../../lib/sg';
 import type { Thumbs } from '../../lib/thumbs';
 import { ExperimentalTag, SearchBox, Section, Unavailable } from './common';
+import { ImportOutfit, ShareOutfit, type ShareSlot } from './OutfitShare';
 
 /** One garment of an outfit record as the engine reads it (outfiteditor.read). */
 type OEKit = { id: string; state: string; label?: string | null; slot?: string | null; cat?: string | null; owned?: boolean };
@@ -55,7 +56,13 @@ const SAY: Record<string, string> = {
   bad_state: 'A piece has a way of wearing the game doesn’t know. Pick another.',
   bad_label: 'The outfit’s name isn’t one the game knows. Pick another.',
   unverified_flag: 'The outfit’s flag isn’t one the game wrote for it.',
+  unwritten_garment: 'A piece the game hasn’t given this character goes in because Allow is on for this outfit. The game may hide the outfit or drop the piece when the save loads.',
+  untested_state: 'A piece is worn in a way not tested for it yet.',
 };
+/** written all the same, because the outfit allows it (engine outfiteditor.ALLOWED_CODES) */
+const ALLOWED = new Set(['unwritten_garment', 'untested_state']);
+/** what the outfit's "Allow pieces the game hasn't given" lets through */
+const NEEDS_ALLOW = new Set(['unowned_garment', 'unverified_garment']);
 const ALLOWABLE = new Set(['unknown_state', 'unknown_label']);
 const say = (c: string) => SAY[c] ?? `The engine refused it (${c}).`;
 const SHOW = 60;
@@ -164,7 +171,13 @@ export function OutfitEditor({
   function setTargetFor(slot: OESlot, t: OETarget | null, undoable = true) {
     const cur = now(slot);
     if (undoable) (hist.current[`${who}:${slot.slot}`] ??= []).push(JSON.stringify(cur));
-    const fixed = t && !t.kits.length ? { ...t, flag: 0 } : t;
+    // the outfit's Allow switch stays as it was unless this change sets it (false turns it off), and goes with the clothes
+    let fixed: OETarget | null = t && !t.kits.length ? { ...t, flag: 0 } : t;
+    if (fixed) {
+      const allow = 'allowUnwritten' in fixed ? fixed.allowUnwritten : cur?.allowUnwritten;
+      const { allowUnwritten: _, ...rest } = fixed;
+      fixed = allow && rest.kits.length ? { ...rest, allowUnwritten: true } : rest;
+    }
     const same = JSON.stringify(fixed) === JSON.stringify(orig(slot));
     const nm = fixed ? `Slot ${slotN(slot.slot)}: ${labelName(fixed.label)}, ${fixed.kits.length} piece${fixed.kits.length === 1 ? '' : 's'}` : `Slot ${slotN(slot.slot)}: emptied`;
     setDraft((d) => {
@@ -203,7 +216,18 @@ export function OutfitEditor({
   const r = check.r;
   const pieceCodes = (slot && r?.pieces?.[who]?.[slot.slot]) || {};
   const refusedHere = !!r?.refused && (!r.field || r.field === `${who}:${slot?.slot}`);
-  const problems = (slot && r?.problems?.[who]?.[slot.slot]) || [];
+  const allProblems = (slot && r?.problems?.[who]?.[slot.slot]) || [];
+  const problems = allProblems.filter((p) => !ALLOWED.has(p));
+  const allowedNotes = allProblems.filter((p) => ALLOWED.has(p));
+  const pieceNeedsAllow = Object.values(pieceCodes).some((cs) => cs.some((cd) => NEEDS_ALLOW.has(cd)));
+  const showAllow = !!target && (!!target.allowUnwritten || pieceNeedsAllow || (refusedHere && NEEDS_ALLOW.has(r!.refused!)));
+  // where Import a shared outfit may put an outfit (upstream oshSlots): listed, known, not the one being worn, not staged elsewhere
+  const shareSlots: ShareSlot[] = c.slots
+    .filter((s) => s.listed !== false && !s.unknown && s.slot !== worn && !staged.has(s.slot))
+    .map((s) => {
+      const t = now(s);
+      return { slot: s.slot, n: slotN(s.slot), free: !t, holds: t ? labelName(t.label) : '', flag: s.flag };
+    });
   const allowable = problems.filter((p) => ALLOWABLE.has(p));
 
   const needle = find.trim().toLowerCase();
@@ -286,6 +310,23 @@ export function OutfitEditor({
         </ol>
       </div>
 
+      <ImportOutfit
+        who={who}
+        slots={shareSlots}
+        labels={c.labels.map((l) => l.hash)}
+        labelName={labelName}
+        pieceName={(id) => kitInfo(id).name}
+        thumbs={thumbs}
+        onPut={(sl, t) => {
+          const s = c.slots.find((x) => x.slot === sl);
+          if (!s) return;
+          setSel(sl);
+          setFind('');
+          setLit(null);
+          setTargetFor(s, t);
+        }}
+      />
+
       {sel === CURRENT && c.current && (
         <WearingNow
           who={who}
@@ -341,6 +382,7 @@ export function OutfitEditor({
                   <Button variant="ghost" size="sm" disabled={!target} onClick={() => setTarget(null)}>
                     <Eraser className="size-3.5" /> Empty this slot
                   </Button>
+                  <ShareOutfit who={who} target={target} name={target ? labelName(target.label) : 'Outfit'} pieceName={(id) => kitInfo(id).name} />
                 </span>
               </div>
 
@@ -354,6 +396,22 @@ export function OutfitEditor({
                 onAck={(v) => setDraft((d) => ({ ...d, outfitEditor: { ...d.outfitEditor, [who]: { ...(d.outfitEditor?.[who] ?? { slots: {} }), ack: v } } }))}
                 allowable={allowable.length > 0}
               />
+              {showAllow && (
+                <label className="flex items-start gap-2 rounded-xl border border-line px-3 py-2 text-[12.5px] leading-relaxed">
+                  <input
+                    type="checkbox"
+                    checked={!!target?.allowUnwritten}
+                    onChange={(e) => target && setTarget({ label: target.label, flag: target.flag, kits: target.kits, allowUnwritten: e.target.checked })}
+                    className="mt-0.5 size-4 accent-[var(--color-primary)]"
+                  />
+                  <span>
+                    <b className="font-medium">Allow pieces the game hasn’t given {whoName(who)}</b> (experimental, this outfit only). Shared outfits with costume pieces need it. Shared outfits
+                    like that have been worn on a PS5, but the game may hide the outfit or drop a piece when the save loads. Pieces a PS5 showed hiding an outfit, and the
+                    other character’s clothes, stay refused.
+                  </span>
+                </label>
+              )}
+              {allowedNotes.length > 0 && <p className="text-[12px] text-muted-foreground">{allowedNotes.map(say).join(' ')}</p>}
 
               <div className="flex flex-col gap-2">
                 <h5 className="text-[13.5px] font-semibold">What you’re wearing {kits.length > 0 && <span className="font-normal text-muted-foreground">· {kits.length} of {oe.data.maxKits} pieces</span>}</h5>

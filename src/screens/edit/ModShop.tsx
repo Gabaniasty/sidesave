@@ -7,6 +7,7 @@ import type { Draft } from '../../lib/draft';
 import { use3D } from '../../lib/models3d';
 import { api } from '../../lib/sg';
 import { ExperimentalTag, Explain, Section } from './common';
+import { PartSwap } from './PartSwap';
 
 /** One mod slot of a model (engine garage.py _mod_catalogue): parts as 8 hex, `stock` the configurations' own. */
 export type ModSlot = { slot: string; hash: string; label: string; stock: string[]; options: string[]; nullable: boolean; new?: boolean; model3d?: boolean };
@@ -78,6 +79,15 @@ export function joaat(t: string): string {
 }
 
 type Picks = Record<string, string | null>;
+type ModEntry = NonNullable<Draft['garageMods']>[string];
+/** the car's entry kept while it holds a shop pick, a part of another car or Force, else dropped */
+const keep = (all: Draft['garageMods'], key: string, e: ModEntry): Draft['garageMods'] => {
+  const x = { ...all };
+  const swap = e.swap && Object.keys(e.swap).length ? e.swap : undefined;
+  if (Object.keys(e.set).length || swap || e.force) x[key] = { ...e, swap, force: e.force || undefined };
+  else delete x[key];
+  return x;
+};
 type Opt = { p: string; i: number; name: string | null; type: string };
 // the 3D view is opened once per run on a click (the models list is about 24 MB), then stays open
 let opened = false;
@@ -189,6 +199,9 @@ export function ModShop({
       const cur = d.garageMods?.[key] ?? { key, label: car.label, set: {}, names: {} };
       const set = { ...cur.set };
       const names = { ...cur.names };
+      // a shop pick takes the slot from a part of another car (one part per slot)
+      const swap = { ...(cur.swap ?? {}) };
+      delete swap[sl.slot];
       if (same) {
         delete set[sl.slot];
         delete names[sl.slot];
@@ -196,10 +209,35 @@ export function ModShop({
         set[sl.slot] = p;
         names[sl.slot] = `${sl.label}: ${partName(sl, p)}`;
       }
-      const all = { ...d.garageMods };
-      if (Object.keys(set).length) all[key] = { ...cur, set, names };
-      else delete all[key];
-      return { ...d, garageMods: all };
+      return { ...d, garageMods: keep(d.garageMods, key, { ...cur, set, names, swap }) };
+    });
+  };
+  // a part of another model in a slot (PartSwap), or null to take it off
+  const swapPick = (slot: string, slotLabel: string, p: string | null, name: string) => {
+    if (!writes(car)) return;
+    const key = car.key!;
+    setDraft((d) => {
+      const cur = d.garageMods?.[key] ?? { key, label: car.label, set: {}, names: {} };
+      const set = { ...cur.set };
+      const names = { ...cur.names };
+      const swap = { ...(cur.swap ?? {}) };
+      delete set[slot];
+      if (p) {
+        swap[slot] = p;
+        names[slot] = `${slotLabel}: ${name}`;
+      } else {
+        delete swap[slot];
+        delete names[slot];
+      }
+      return { ...d, garageMods: keep(d.garageMods, key, { ...cur, set, names, swap }) };
+    });
+  };
+  const setForce = (on: boolean) => {
+    if (!writes(car)) return;
+    const key = car.key!;
+    setDraft((d) => {
+      const cur = d.garageMods?.[key] ?? { key, label: car.label, set: {}, names: {} };
+      return { ...d, garageMods: keep(d.garageMods, key, { ...cur, force: on || undefined }) };
     });
   };
   const undo = () => {
@@ -220,7 +258,10 @@ export function ModShop({
     if (p) view[hashOf(sl)] = p;
     else delete view[hashOf(sl)];
   }
-  const nPicked = Object.keys(picks).length;
+  const swapped = writes(car) ? (draft.garageMods?.[car.key!]?.swap ?? {}) : {};
+  for (const [sl, p] of Object.entries(swapped)) view[hashOf(sl)] = p;
+  const forced = writes(car) && !!draft.garageMods?.[car.key!]?.force;
+  const nPicked = Object.keys(picks).length + Object.keys(swapped).length;
   const why = !car.modEdit ? (WHY[car.modWhy ?? ''] ?? 'This car’s mods can’t be changed.') : '';
   const pickedMissing = missing.filter((p) => Object.values(picks).includes(p));
 
@@ -275,7 +316,7 @@ export function ModShop({
           onChange={(e) => pick(sl, e.target.value || null)}
           className="w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-[13px] text-foreground disabled:opacity-50"
         >
-          {sl.nullable !== false && <option value="">Stock</option>}
+          {(sl.nullable !== false || forced) && <option value="">{sl.nullable === false ? 'Stock (forced: this model has no stock part here)' : 'Stock'}</option>}
           {typed && !type
             ? [
                 ...shown.filter((o) => !o.type).map((o) => <option key={o.p} value={o.p}>{label(o)}</option>),
@@ -288,6 +329,7 @@ export function ModShop({
             : shown.map((o) => <option key={o.p} value={o.p}>{label(o)}</option>)}
           {cur != null && !sl.options.includes(cur) && <option value={cur}>{partName(sl, cur)}</option>}
         </select>
+        {swapped[sl.slot] && !changed && <p className="text-[12px] font-medium text-primary">A part from another car goes here (Parts from other cars, below).</p>}
         {mostLack && (
           <p className="text-[11.5px] leading-snug text-muted-foreground">
             Most of these have no 3D model yet, so the car is shown without them.{writes(car) ? ' They are still fitted when you save.' : ''}
@@ -426,6 +468,23 @@ export function ModShop({
                   </section>
                 )}
                 {parts.length > 0 && <h5 className="mt-1 text-[13.5px] font-semibold">Parts</h5>}
+                {writes(car) && (
+                  <section className="flex flex-col gap-1.5 rounded-xl border border-bad/40 bg-bad/5 px-3 py-2.5">
+                    <label className="flex items-start gap-2 text-[13px]">
+                      <input type="checkbox" checked={forced} onChange={(e) => setForce(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-primary)]" />
+                      <span>
+                        <b className="font-medium">Force any part</b> <span className="text-muted-foreground">(experimental)</span>: write the parts picked for this car even where the
+                        game lists no slot or option for them on this model, such as Stock on a slot every version of it fills.
+                      </span>
+                    </label>
+                    {forced && (
+                      <p className="text-[12px] leading-relaxed text-bad">
+                        The game can crash, put the car back as it was, or just not show the part. Play offline when you try it, and keep a backup of the save. Trackers are never
+                        written, forced or not.
+                      </p>
+                    )}
+                  </section>
+                )}
                 {groups.map(([name, l, Icon]) => {
                   if (!l.length) return null;
                   const allNew = l.every((s) => s.new);
@@ -440,6 +499,11 @@ export function ModShop({
                     </section>
                   );
                 })}
+                {car.model && car.modEdit && (writes(car) ? (
+                  <PartSwap model={car.model} label={car.label} picked={swapped} onPick={swapPick} />
+                ) : (
+                  <p className="text-[12.5px] text-muted-foreground">Parts from other cars: turn on Experimental at the top to fit a part of another model on this car.</p>
+                ))}
               </>
             )}
           </div>

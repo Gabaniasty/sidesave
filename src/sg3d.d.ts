@@ -79,3 +79,59 @@ declare module '@sg-ui/garage3d.js' {
   export function swatches(v: Vehicle, n: string, max?: number): string[];
   export function slotLabel(v: Vehicle, slot: string): string;
 }
+
+// Save Garage's outfit share codes and files (ui/outfitshare.js, 1.52.0+): a classic script that sets
+// window.SGOutfitShare; src/lib/outfitShare.ts types what this app calls.
+declare module '@sg-ui/outfitshare.js';
+
+/** Save Garage's Teleport map (ui/teleport-map.js): the ground grid the engine's teleport.py reads, and the map views. */
+declare module '@sg-ui/teleport-map.js' {
+  export type TpData = { meta: unknown; ground: unknown; world: unknown; base: string };
+  export type TpGround =
+    | { problem: 'teleport_water' | 'teleport_no_ground' | 'out_of_range' | 'bad_request' }
+    | {
+        problem?: undefined;
+        x: number;
+        y: number;
+        level: 'street' | 'lowest' | 'upper';
+        surface: number;
+        z: number;
+        street: number | null;
+        low: number | null;
+        high: number | null;
+        deck: boolean;
+        confidence: 'ground' | 'shore' | 'lower' | 'upper' | 'deck';
+        same: boolean;
+      };
+  export type TpMap = {
+    mode: 'game2d' | 'game3d' | 'dark' | '3d' | '2d';
+    setMarker(m: { x: number; y: number; z: number; bad?: boolean } | null): void;
+    setNow(m: { x: number; y: number; z: number } | null): void;
+    setSpots(s: { id: string; x: number; y: number; z: number; kind?: string }[]): void;
+    view(v: 'all' | 'top' | 'now'): void;
+    zoom(f: number): void;
+    centre(x: number, y: number): void;
+    step(): number;
+    where(): { x: number; y: number; span: number } | null;
+    resize(): void;
+    dispose(): void;
+  };
+  export function loadData(base?: string): Promise<TpData>;
+  export function groundAt(G: unknown, x: number, y: number, level?: string): TpGround;
+  export function areaOf(x: number, y: number): string;
+  export function webglOK(): boolean;
+  export const LIFT: number;
+  export function createMap(
+    host: HTMLElement,
+    D: TpData,
+    opts: {
+      view?: 'dark' | 'game2d' | 'game3d' | 'detail';
+      start?: { x: number; y: number; span: number } | null;
+      describedBy?: string;
+      assetsBase?: string;
+      onPick?: (x: number, y: number) => void;
+      onSpot?: (id: string) => void;
+      onArrow?: (dx: number, dy: number, big: boolean) => void;
+    },
+  ): Promise<TpMap>;
+}

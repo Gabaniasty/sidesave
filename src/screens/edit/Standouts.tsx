@@ -4,7 +4,7 @@ import { Car3D } from '../../components/Car3D';
 import { Button } from '../../components/ui';
 import { vehiclePic, type ArtMap } from '../../lib/art';
 import { cn } from '../../lib/cn';
-import type { Draft } from '../../lib/draft';
+import { pickedSpots, type Draft } from '../../lib/draft';
 import { Chips, ExperimentalTag, Explain, SearchBox, Section } from './common';
 
 /** One entry of GET /api/garage `standouts` (engine garage.py STANDOUT VEHICLES, GAME CONFIGURATION LOOKS, GAME VARIANTS). */
@@ -94,7 +94,7 @@ export function Standouts({
   const picks = draft.garageStandouts ?? [];
 
   const owned = new Set(properties.filter((p) => p.owned && p.kind === 'garage').map((p) => p.id));
-  const used = new Set(picks.map((p) => p.spot));
+  const used = pickedSpots(draft);
   const open = spots.filter((s) => s.free && !s.ambient && owned.has(s.property) && !used.has(s.id));
   const spot = open.find((s) => s.id === spotPick) ?? open[0];
   const spotText = (s: Spot) => `${s.label} · Spot ${s.index + 1}`;
@@ -116,7 +116,7 @@ export function Standouts({
   const why = safe
     ? 'Standout vehicles are experimental: turn on Experimental features at the top to add one.'
     : room <= 0
-      ? 'The phone lists 40 vehicles at most, and your picks reach that. Untick a car first.'
+      ? 'Your picks already fill every free garage spot, or reach the 40 vehicles the phone lists. Untick a car first.'
       : !spot
         ? 'No free spot inside a standard garage you already own. A standout goes only there, not in a safehouse, an edition garage, parking, or a garage given in this edit. Remove a car in the game, save, and copy your saves again.'
         : undefined;

@@ -6,16 +6,22 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui';
 import { vehiclePic } from '../../lib/art';
 import { cn } from '../../lib/cn';
+import { pickedSpots } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { q } from '../../lib/sg';
 import { ModShop, type ModCar, type ModsCatalogue } from './ModShop';
 import { Standouts, type Spot, type Standout } from './Standouts';
+import { ImportSharedCar, ShareCar } from './VehicleShare';
+import { PoliceCar, type PoliceCarInfo, type SirenData } from './PoliceCar';
+import { CallVehicles } from './CallVehicles';
 import { Chips, ExperimentalTag, Explain, Loading, PickRow, SearchBox, Section, Unavailable, type TabProps } from './common';
 
-type Model = { model: string; name: string; label: string; class: string; tag: string; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string; special?: boolean; policeLook?: boolean };
+type Model = { model: string; name: string; label: string; class: string; tag: string; callable?: boolean; slotCar?: boolean; armed?: { config: number; weapons: string[] } | null; crashWarn?: boolean; seen?: boolean | string; edition?: boolean | string | null; owned?: boolean; donor?: unknown; reason?: string; special?: boolean; policeLook?: boolean };
 type Vehicle = ModCar & {
   model: string | null; label: string; where: string; key: string | null; plate: string | null; plateEdit: boolean; plateWhy?: string | null;
   trackerKind?: 'advanced' | 'integrated' | null; trackerEdit?: boolean; trackerWhy?: string | null; trackerExp?: boolean;
+  shareable?: boolean; shareWhy?: string | null;
+  sirenEdit?: PoliceCarInfo['sirenEdit']; siren?: PoliceCarInfo['siren']; specEdit?: boolean; policeSpec?: boolean; specTested?: boolean;
   guid?: string; tracked?: boolean; storage?: string | null; tagged?: boolean; untagEdit?: boolean; upgradeEdit?: boolean; upgrades?: { installed: string[]; canAdd: string[]; blocked: string[] } | null;
 };
 type Property = { id: string; kind: string; label: string; name: string; owned: boolean; experimental: boolean };
@@ -28,9 +34,14 @@ type GarageData = {
   problem: string | null;
   untag?: { count: number } | null;
   mods?: ModsCatalogue;
+  /** the game's police light bars, liveries and light sets (LIGHTS AND SIREN) */
+  sirens?: SirenData | null;
   /** Standout vehicles and the save's garage spots (1.51.0+) */
   standouts?: Standout[];
   spots?: Spot[];
+  /** the road car a call parks in by default (the Banshee), and the engine's crash warning for calls */
+  slotDefault?: string | null;
+  crashWarnText?: string | null;
   /** Randy's mission that unlocks tracker removal at mod shops: whether it can be unlocked here (engine read()). */
   tracker?: { state: 'available' | 'unlocked' | 'done' | 'too_early' | 'layout'; experimental?: boolean; tested?: boolean } | null;
 };
@@ -134,8 +145,19 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
   const added = new Set(draft.garageAdd.map((a) => a.model));
   const extraSpots = draft.garageGive.reduce((n, g) => n + spotsOf(data.properties.find((p) => p.id === g.id)), 0);
   const standoutPicks = draft.garageStandouts?.length ?? 0;
-  const free = data.freeSpots + extraSpots - draft.garageAdd.length - standoutPicks;
-  const vehicleRoom = data.maxVehicles - data.vehicles.length - draft.garageAdd.length - standoutPicks;
+  // shared cars into a spot take one; those in place of a car don't
+  const sharedPicks = (draft.garageShared ?? []).filter((x) => !x.replace).length + (draft.garageCalls?.length ?? 0);
+  const free = data.freeSpots + extraSpots - draft.garageAdd.length - standoutPicks - sharedPicks;
+  const vehicleRoom = data.maxVehicles - data.vehicles.length - draft.garageAdd.length - standoutPicks - sharedPicks;
+  // a shared car's spot: a free indoor spot of a standard garage the save owns, not one a standout or shared pick has,
+  // the last first (cars added without a spot take the first free ones)
+  const ownedGarages = new Set(data.properties.filter((p) => p.owned && p.kind === 'garage').map((p) => p.id));
+  const usedSpots = pickedSpots(draft);
+  const shareSpots = (data.spots ?? []).filter((x) => x.free && !x.ambient && ownedGarages.has(x.property) && !usedSpots.has(x.id)).reverse();
+  const replaced = new Set([...(draft.garageShared ?? []).flatMap((x) => (x.replace ? [x.replace] : [])), ...(draft.garageRemove ?? []).map((r) => r.id)]);
+  const replaceable = data.vehicles
+    .filter((v) => v.key && v.where === 'garage' && !replaced.has(v.key) && !replaced.has(`guid:${v.guid}`))
+    .map((v) => ({ key: v.key!, label: v.label, where: (data.spots ?? []).find((x) => x.id === (v as { spotId?: string }).spotId)?.label ?? 'parked in a garage' }));
   const canAdd = free > 0 && vehicleRoom > 0;
   const shown = models.filter((m) => (cls === 'All' || m.class === cls || (cls === TESTED && !!m.special && PS5_TESTED.has(m.model))) && (!find || m.label.toLowerCase().includes(find.toLowerCase())));
 
@@ -269,6 +291,8 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
                       }
                     />
                   )}
+                  {v.key && (v.sirenEdit || v.specEdit) && <PoliceCar v={v} data={data.sirens} draft={draft} setDraft={setDraft} safe={safe} />}
+                  {v.key && v.where === 'garage' && <ShareCar file={slot.file} carKey={v.key} label={v.label} can={v.shareable !== false} why={v.shareWhy} />}
                   {v.guid && (
                     <button
                       type="button"
@@ -453,9 +477,24 @@ export function Garage({ slot, draft, setDraft, safe, art }: TabProps) {
           setDraft={setDraft}
           safe={safe}
           art={art}
-          room={vehicleRoom}
+          room={Math.min(vehicleRoom, free)}
         />
       )}
+
+      <CallVehicles
+        catalogue={data.catalogue}
+        standouts={(data.standouts ?? []).filter((x) => x.called)}
+        slotDefault={data.slotDefault ?? null}
+        crashWarn={data.crashWarnText ?? null}
+        spots={shareSpots}
+        room={Math.min(vehicleRoom, free)}
+        draft={draft}
+        setDraft={setDraft}
+        safe={safe}
+        art={art}
+      />
+
+      <ImportSharedCar file={slot.file} spots={shareSpots} cars={replaceable} draft={draft} setDraft={setDraft} safe={safe} room={Math.min(vehicleRoom, free)} adds={draft.garageAdd.length} />
     </div>
   );
 }

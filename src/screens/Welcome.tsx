@@ -1,6 +1,7 @@
 import { ArrowRight, Car, Check, Crosshair, Gamepad2, LogIn, MapPin, ShieldCheck, Shirt, Target, User, Wallet, Wifi, type LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { GarlicPill, onlineOrDown, useGarlic } from '../components/GarlicStatus';
 import { openHelp } from '../components/HelpCenter';
 import { AUTHOR, Wordmark } from '../components/layout';
 import { SceneBackdrop } from '../components/SceneBackdrop';
@@ -46,7 +47,6 @@ export function Welcome({ onStart }: { onStart: () => void }) {
     { icon: Gamepad2, title: 'Pair your PS5', text: 'Type one code on your PS5. It stays paired after that.', done: !!state?.paired },
   ];
   const setupDone = setup.every((s) => s.done) && !!state?.console;
-  const health = state?.garlicHealth;
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-background">
@@ -60,6 +60,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
           </span>
         </span>
         <span className="flex-1" />
+        <GarlicPill />
         {state?.console && (
           <Tag tone="ok">{state.console.name || 'PS5'}</Tag>
         )}
@@ -125,7 +126,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
                     </li>
                   ))}
                 </motion.ol>
-                <Health health={health} />
+                <Health />
               </>
             ) : (
               <>
@@ -200,22 +201,11 @@ export function Welcome({ onStart }: { onStart: () => void }) {
   );
 }
 
-/** GarlicSaves right now, from the engine's own recent requests (nothing is sent to find out). */
-function Health({ health }: { health: { state: string; kind?: string; seconds?: number; minutes?: number } | null | undefined }) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(t);
-  }, []);
-  if (!health) return null;
-  const t =
-    health.state === 'ok'
-      ? { tone: 'ok' as const, text: 'GarlicSaves is quick right now' }
-      : health.state === 'slow'
-        ? { tone: 'warn' as const, text: `GarlicSaves is slow (${health.kind === 'keys' ? 'keys' : 'queue'} took ${health.seconds ?? '?'} s)` }
-        : health.state === 'limited'
-          ? { tone: 'bad' as const, text: `GarlicSaves is limiting requests for about ${health.minutes ?? '?'} min` }
-          : { tone: 'bad' as const, text: 'GarlicSaves is busy: expect waits' };
+/** GarlicSaves right now: the app-wide status (a light check of our own plus what the engine has seen). */
+function Health() {
+  const g = onlineOrDown(useGarlic());
+  if (!g) return null;
+  const t = { tone: g.level === 'ok' ? ('ok' as const) : ('bad' as const), text: g.title };
   return (
     <motion.div {...rise(0.34)}>
       <Tag tone={t.tone}>{t.text}</Tag>

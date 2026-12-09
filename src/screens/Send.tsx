@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Gamepad2, Hourglass, Lock, RotateCw, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CeTransferHelp } from '../components/CeTransferHelp';
+import { useGarlic } from '../components/GarlicStatus';
 import { Ipv6Help } from '../components/Ipv6Help';
 import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
@@ -148,13 +149,37 @@ export function Send({
   useEffect(() => {
     if (saved) void checkKeys();
   }, [saved, checkKeys]);
-  const keys = state?.keyService?.ready === false ? state.keyService : keyCheck?.ready === false ? keyCheck : null;
+  // The app-wide GarlicSaves check (top bar light) also holds the line when GarlicSaves stopped answering altogether.
+  const garlic = useGarlic();
+  const keys =
+    state?.keyService?.ready === false
+      ? state.keyService
+      : keyCheck?.ready === false
+        ? keyCheck
+        : garlic.level === 'down'
+          ? { ready: false, why: 'unreachable', seconds: null }
+          : null;
+  const holding = !!keys;
   useEffect(() => {
-    if (!keys || !saved) return;
-    const t = setInterval(() => void checkKeys(), 30_000);
+    if (!holding || !saved) return;
+    // Every 30-50 s, so players held at the same moment don't all ask again in the same second.
+    const t = setInterval(() => void checkKeys(), 30_000 + Math.floor(Math.random() * 20_000));
     return () => clearInterval(t);
-  }, [keys, saved, checkKeys]);
+  }, [holding, saved, checkKeys]);
   const keysBlocked = !!keys && uploadJob?.status !== 'running';
+  // Their turn: tell them, also when the window is behind another one.
+  const wasBlocked = useRef(false);
+  useEffect(() => {
+    if (wasBlocked.current && !keysBlocked && saved && !document.hasFocus()) {
+      try {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted')
+          new Notification('GTA 6 Unlocks: your turn', { body: 'GarlicSaves is ready. You can send your save back to the PS5 now.' });
+      } catch {
+        /* no notifications here */
+      }
+    }
+    wasBlocked.current = keysBlocked;
+  }, [keysBlocked, saved]);
 
   const ready = BEFORE.every((s) => ticks[s.id]);
   // Non-destructive pre-send check: the engine marks readyToUpload once it has produced the re-locked save; it should
@@ -430,10 +455,10 @@ function KeyServiceCard({ keys, onCheck }: { keys: NonNullable<SgState['keyServi
     <li className="flex items-start gap-3 rounded-2xl border border-warn/40 bg-warn-soft px-4 py-[clamp(10px,1.8vh,16px)]">
       <Hourglass className="mt-0.5 size-5 shrink-0 text-warn" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="text-[15.5px] font-medium">Don’t delete the save on your PS5 yet</span>
+        <span className="text-[15.5px] font-medium">You’re in line: don’t delete the save on your PS5 yet</span>
         <p className="text-[14px] leading-[1.5] text-muted-foreground">
-          {why} Sending needs its transfer keys{left ? `, which should be back in ${left}` : ''}. Your edits are safe on this computer; the steps below
-          unlock as soon as it’s ready.
+          {why} Sending needs its transfer keys{left ? `, which should be back in ${left}` : ''}. Your edits are safe on this computer. The app checks
+          again by itself and unlocks the steps below as soon as it’s your turn.
         </p>
         <Button variant="secondary" size="sm" className="self-start" onClick={onCheck}>
           <RotateCw className="size-3.5" />

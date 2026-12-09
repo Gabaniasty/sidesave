@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.4.1",
+    "date": "2026-12-09",
+    "notes": [
+      "GarlicSaves status light in the top bar: green when GarlicSaves is online, red when it is down. Hover it to see why, click it to check again",
+      "Waiting line: when GarlicSaves is down or too busy, Copy from PS5 becomes Join the line. The copy starts by itself when it is your turn, instead of failing or getting stuck halfway. You can try now anyway or leave the line at any time",
+      "Sending back: the app also holds you in line while GarlicSaves is down, before you delete the save on your PS5, and tells you when you can send",
+      "Everyone waiting comes back at a slightly different moment, so GarlicSaves is not hit by everyone at once when it recovers. A desktop notification tells you when it is your turn"
+    ]
+  },
+  {
     "version": "0.4.0",
     "date": "2026-12-09",
     "notes": [

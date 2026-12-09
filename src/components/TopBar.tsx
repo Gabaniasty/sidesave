@@ -10,6 +10,7 @@ import { useTheme } from '../lib/theme';
 import { HelpCenter, onOpenHelp } from './HelpCenter';
 import type { NavItem } from './AppSidebar';
 import { Credits } from './Credits';
+import { GarlicPill } from './GarlicStatus';
 import { LogConsole } from './LogConsole';
 import { AUTHOR, Wordmark } from './layout';
 import { useMusic } from './MusicPlayer';
@@ -127,6 +128,7 @@ export function TopBar({
       {/* Right: screen extra, PS5 status, tools. */}
       <div className="no-drag flex shrink-0 items-center gap-2">
         {right}
+        <GarlicPill />
         <Tip label={offline ? 'Engine not running' : ps5 ? `${ps5.name || 'PS5'} · ${ps5.host}` : 'No PS5 connected'}>
           <span className="flex items-center gap-2 rounded-full bg-tint/[0.06] py-1.5 pr-3 pl-1.5">
             <span className="relative grid size-6 place-items-center rounded-full bg-tint/[0.07]">

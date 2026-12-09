@@ -1,12 +1,14 @@
-import { ArrowRight, Download, Power, RotateCw, ServerCrash, Timer } from 'lucide-react';
+import { ArrowRight, Download, Power, RotateCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { GarlicNote, useGarlic, useWaitingLine, WaitingLineCard } from '../components/GarlicStatus';
 import { JobLine, STAGES } from '../components/job';
 import { ErrorNote, Numbered, PathChips, Step } from '../components/layout';
 import { Button, Panel, StatusLine } from '../components/ui';
 import { useEngine } from '../lib/engine';
-import { droppedEarly, ps5LeftWaiting, type GarlicHealth } from '../lib/sg';
+import { droppedEarly, ps5LeftWaiting } from '../lib/sg';
 
-/** Automatic tries after the PS5 drops the connection before the copy starts, and the wait before each. */
+/** Automatic tries after the PS5 drops the connection before the copy starts, and the wait before each (plus a random
+ * few seconds, so copies that stopped at the same moment don't all come back at once). */
 const AUTO_TRIES = 2;
 const AUTO_WAIT = 20;
 
@@ -34,20 +36,26 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
     setWait(null);
     await run();
   };
+  // While GarlicSaves is down, limiting us or out of transfer keys, a copy started now would fail or stop halfway:
+  // the player waits in line instead, and the copy starts by itself on their turn.
+  const garlic = useGarlic();
+  const queue = useWaitingLine(garlic, start, 'GarlicSaves is ready and your copy is starting. Hold the PS5 power button when the app asks.');
+  const inLine = !!queue.line && !running;
 
   // The PS5 sometimes drops the connection before anything is copied (a slow key service, or the PS5 busy). Nothing has
   // changed on either side then, so try again by itself, twice, with a short wait the player can see and stop.
   useEffect(() => {
     if (!job || job.status !== 'error' || seen.current === job.id) return;
     seen.current = job.id;
-    if (droppedEarly(job) && auto < AUTO_TRIES) setWait(AUTO_WAIT);
+    if (droppedEarly(job) && auto < AUTO_TRIES) setWait(AUTO_WAIT + Math.floor(Math.random() * 12));
   }, [job, auto]);
   useEffect(() => {
     if (wait == null) return;
     if (wait <= 0) {
       setWait(null);
       setAuto((n) => n + 1);
-      void run();
+      if (garlic.blocked) queue.join(); // GarlicSaves can't take it right now: wait in line rather than fail again
+      else void run();
       return;
     }
     const t = setTimeout(() => setWait((w) => (w == null ? null : w - 1)), 1000);
@@ -68,7 +76,13 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
       }
       aside={
         <Panel className="flex min-h-[300px] flex-col gap-6 p-6">
-          <GarlicStatus health={state?.garlicHealth} />
+          {inLine ? (
+            <WaitingLineCard line={queue.line!} status={garlic} onNow={queue.now} onLeave={queue.leave}>
+              Your copy starts by itself the moment it’s your turn. Stay near your PS5: when it starts, you’ll be asked to hold the power button. Nothing on your PS5 changes while you wait.
+            </WaitingLineCard>
+          ) : (
+            <GarlicNote status={garlic} />
+          )}
           {job?.stage === 'need_power' && running ? (
             <div className="flex flex-col items-start gap-4">
               <span className="soft-pulse grid size-14 place-items-center rounded-full bg-select-soft text-select">
@@ -98,7 +112,7 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
                 </Button>
               ))}
             </div>
-          ) : job ? (
+          ) : inLine ? null : job ? (
             <JobLine job={job} stages={STAGES.download} />
           ) : ready ? (
             <StatusLine state="done">Your saves are on this computer, with a backup</StatusLine>
@@ -107,12 +121,14 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
               <div className="flex flex-col gap-2">
                 <span className="text-[15px] font-medium">Ready when you are</span>
                 <span className="text-[14px] leading-relaxed text-muted-foreground">
-                  Every save comes over, plus a backup on this computer. Nothing on the PS5 changes in this step.
+                  {garlic.blocked
+                    ? 'GarlicSaves can’t take a copy right now. Join the line and the copy starts by itself on your turn. Nothing on the PS5 changes while you wait.'
+                    : 'Every save comes over, plus a backup on this computer. Nothing on the PS5 changes in this step.'}
                 </span>
               </div>
-              <Button size="lg" className="self-start" onClick={() => void start()}>
+              <Button size="lg" className="self-start" onClick={queue.join}>
                 <Download className="size-4" />
-                Copy from PS5
+                {garlic.blocked ? 'Join the line' : 'Copy from PS5'}
               </Button>
             </div>
           )}
@@ -147,13 +163,13 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
               </details>
             </div>
           )}
-          {job?.status === 'error' && wait == null && (
-            <Button variant="secondary" className="self-start" onClick={() => void start()}>
+          {job?.status === 'error' && wait == null && !inLine && (
+            <Button variant="secondary" className="self-start" onClick={queue.join}>
               {ps5LeftWaiting(job) ? 'Start over (asks for the power button)' : 'Try again'}
             </Button>
           )}
-          {ready && job?.status !== 'running' && (
-            <Button variant="ghost" size="sm" className="self-start" onClick={() => void start()}>
+          {ready && job?.status !== 'running' && !inLine && (
+            <Button variant="ghost" size="sm" className="self-start" onClick={queue.join}>
               Copy again
             </Button>
           )}
@@ -185,25 +201,5 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
         ]}
       />
     </Step>
-  );
-}
-
-/** GarlicSaves' key service, as the engine has seen it answer in the last 15 minutes (nothing extra is sent to find out). */
-function GarlicStatus({ health }: { health?: GarlicHealth }) {
-  if (!health || health.state === 'ok') return null;
-  const ago = health.minutes != null ? (health.minutes < 1 ? 'just now' : `${health.minutes} min ago`) : '';
-  const what = health.kind === 'job' ? 'an unlock job waited' : 'the transfer keys took';
-  const text =
-    health.state === 'limited'
-      ? `GarlicSaves is limiting requests from your sign-in for about ${health.minutes ?? 'a few'} more minutes. Copying will fail until then.`
-      : health.state === 'busy'
-        ? `GarlicSaves’ key service is busy: ${what} ${health.seconds ?? 'too many'} s or didn’t answer (${ago}). A copy started now may stop. Waiting 5–10 minutes usually helps.`
-        : `GarlicSaves’ key service is slow: ${what} ${health.seconds ?? 'over 10'} s (${ago}). It should still work.`;
-  const bad = health.state !== 'slow';
-  return (
-    <div className={`flex gap-3 rounded-xl border px-4 py-3 text-[13.5px] leading-relaxed ${bad ? 'border-bad/30 bg-bad-soft/40' : 'border-warn/30 bg-warn-soft/40'}`}>
-      {bad ? <ServerCrash className="mt-0.5 size-4 shrink-0 text-bad" /> : <Timer className="mt-0.5 size-4 shrink-0 text-warn" />}
-      <span>{text}</span>
-    </div>
   );
 }

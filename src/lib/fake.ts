@@ -3,6 +3,7 @@
  * filmed without a PS5. Nothing here talks to a console or to GarlicSaves.
  */
 import FAKE_OUTFITS from './fakeOutfits.json';
+import { outfitShare, shareCode } from './outfitShare';
 import { loadArt } from './art';
 import type { Job, SgState, Slot } from './sg';
 
@@ -201,6 +202,16 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       return fakeGarage(file);
     case '/api/outfit-editor':
       return (await import('./fakeOutfitEditor.json')).default;
+    case '/api/outfit-editor/import': {
+      // the engine reads codes and files as Save Garage's page reader does (outfitshare.py / outfitshare.js)
+      const S = outfitShare();
+      const b = (body ?? {}) as { code?: string; file?: string };
+      try {
+        return { outfits: b.code != null ? [S!.decode(b.code)] : S!.parseFile(b.file ?? '') };
+      } catch (e) {
+        return { refused: shareCode(e), detail: (e as { detail?: string }).detail ?? null };
+      }
+    }
     case '/api/outfit-editor/check':
       return fakeOutfitCheck(body);
     case '/api/equip':

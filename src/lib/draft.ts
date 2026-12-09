@@ -101,7 +101,8 @@ export type Draft = {
 };
 
 /** An outfit record the Outfit editor writes: its garments with how each is worn, the outfit's name hash and flag. */
-export type OETarget = { kits: [string, string][]; label: string; flag: number };
+/** allowUnwritten: the slot's "Allow pieces the game hasn't given" (engine outfiteditor.py), for costume pieces a shared outfit holds */
+export type OETarget = { kits: [string, string][]; label: string; flag: number; allowUnwritten?: boolean };
 
 export type StatEdit = { group: string; row: number; base: unknown; qual: unknown; owner: unknown; value: unknown; newValue: unknown; label?: string };
 

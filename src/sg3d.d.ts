@@ -79,3 +79,7 @@ declare module '@sg-ui/garage3d.js' {
   export function swatches(v: Vehicle, n: string, max?: number): string[];
   export function slotLabel(v: Vehicle, slot: string): string;
 }
+
+// Save Garage's outfit share codes and files (ui/outfitshare.js, 1.52.0+): a classic script that sets
+// window.SGOutfitShare; src/lib/outfitShare.ts types what this app calls.
+declare module '@sg-ui/outfitshare.js';

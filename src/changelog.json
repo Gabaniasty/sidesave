@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.5.2",
+    "date": "2026-12-10",
+    "notes": [
+      "Up to date with GarlicTransfer's latest update (0.4.25)",
+      "Sending a save back no longer stops when your PS5 goes quiet for 5 minutes, for example while you read the Start Transfer screen. A send-back that truly gets stuck still stops on its own, so you're never left waiting forever",
+      "If a save on your PS5 has a file name Windows can't store, the copy now stops straight away with a clear message, before anything is written",
+      "GarlicSaves' bigger free queue works as before: you still see your place in line while you wait"
+    ]
+  },
+  {
     "version": "0.5.1",
     "date": "2026-12-10",
     "notes": [

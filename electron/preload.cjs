@@ -1,5 +1,5 @@
-// The only things the app page can ask the desktop shell for: update status, restarting into an update, and matching
-// the window's own buttons to the light or dark theme.
+// The only things the app page can ask the desktop shell for: update status, restarting into an update, and the
+// player's theme (System, Light or Dark), which the shell remembers and the window follows.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('sidesave', {
@@ -44,7 +44,16 @@ contextBridge.exposeInMainWorld('sidesave', {
       return () => ipcRenderer.removeListener('win:maxchange', fn);
     },
   },
-  setTheme: (t) => ipcRenderer.send('app:theme', t === 'dark' ? 'dark' : 'light'),
+  // The theme: 'system', 'light' or 'dark'. The shell remembers it (theme.json) and the window follows it. themePref is
+  // the remembered choice, read once here so the page can paint in the right theme before anything shows.
+  setTheme: (t) => ipcRenderer.send('app:theme', t === 'dark' || t === 'light' ? t : 'system'),
+  themePref: (() => {
+    try {
+      return ipcRenderer.sendSync('app:themePref');
+    } catch {
+      return 'system';
+    }
+  })(),
   // 'light' while something dark fills the window (the intro), 'theme' to go back to the theme's symbols.
   setOverlay: (s) => ipcRenderer.send('app:overlay', s === 'light' ? 'light' : 'theme'),
   // The engine log, for the in-app Logs console and for a user to send when something goes wrong.

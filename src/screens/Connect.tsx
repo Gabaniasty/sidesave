@@ -300,7 +300,7 @@ function Radar({ active, found }: { active: boolean; found: boolean }) {
         <Gamepad2 className="size-7" strokeWidth={1.75} />
         <AnimatePresence>
           {found && (
-            <motion.span key="ok" variants={pop} initial="initial" animate="enter" exit="exit" className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border-2 border-panel bg-ok text-white">
+            <motion.span key="ok" variants={pop} initial="initial" animate="enter" exit="exit" className="absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border-2 border-panel bg-ok text-on-status">
               <Check className="size-3.5" strokeWidth={3} />
             </motion.span>
           )}

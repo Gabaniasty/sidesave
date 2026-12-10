@@ -1,10 +1,11 @@
-import { ChevronDown, History, LifeBuoy, Music2, ScrollText, ShieldCheck, Terminal, type LucideIcon } from 'lucide-react';
+import { ChevronDown, History, LifeBuoy, Monitor, Moon, Music2, ScrollText, ShieldCheck, Sun, SunMoon, Terminal, type LucideIcon } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import { useMusic } from '../components/MusicPlayer';
 import { cn } from '../lib/cn';
 import { useEngine } from '../lib/engine';
 import { isDemo } from '../lib/sg';
+import { useTheme, type ThemePref } from '../lib/theme';
 
 /** This computer's name, from the desktop shell ("Demo PC" in the demo, "This PC" in a browser). */
 export function usePcName() {
@@ -33,7 +34,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
 }
 
 /**
- * The profile at the top right: this PC's name, and a menu (music, My saves, help, logs, what's new,
+ * The profile at the top right: this PC's name, and a menu (theme, music, My saves, help, logs, what's new,
  * credits). Its items are icon + title + one line, on a soft panel, as in a product's main menu.
  */
 export function Profile({ onSaves, onHelp, onLogs, onChangelog, onCredits }: { onSaves: () => void; onHelp: () => void; onLogs: () => void; onChangelog: () => void; onCredits: () => void }) {
@@ -67,6 +68,7 @@ export function Profile({ onSaves, onHelp, onLogs, onChangelog, onCredits }: { o
             </span>
           </div>
           <DropdownMenu.Separator className="mx-2 mb-1.5 h-px bg-line" />
+          <ThemeRow />
           {music && <Item icon={Music2} title={music.on ? 'Music off' : 'Music on'} desc="The soundtrack in the background" onSelect={music.toggle} />}
           <Item icon={ShieldCheck} title="My saves" desc="Where your saves are, and the way back" onSelect={onSaves} />
           <Item icon={LifeBuoy} title="Help" desc="Connection check, fixes and support" onSelect={onHelp} />
@@ -93,5 +95,47 @@ function Item({ icon: Icon, title, desc, onSelect }: { icon: LucideIcon; title: 
         <span className="truncate text-[12px] text-muted-foreground">{desc}</span>
       </span>
     </DropdownMenu.Item>
+  );
+}
+
+const THEMES: { id: ThemePref; label: string; icon: LucideIcon }[] = [
+  { id: 'system', label: 'System', icon: Monitor },
+  { id: 'light', label: 'Light', icon: Sun },
+  { id: 'dark', label: 'Dark', icon: Moon },
+];
+
+/** Theme: System (follows the computer), Light or Dark. Switches straight away and is remembered; the menu stays open. */
+function ThemeRow() {
+  const { pref, setPref } = useTheme();
+  return (
+    <div className="flex items-center gap-3 p-2.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-line bg-subtle text-foreground">
+        <SunMoon className="size-[17px]" strokeWidth={1.75} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[13.5px] font-medium">Theme</span>
+        <div role="radiogroup" aria-label="Theme" className="mt-1.5 grid grid-cols-3 gap-0.5 rounded-[10px] border border-line bg-subtle p-0.5">
+          {THEMES.map(({ id, label, icon: Icon }) => {
+            const on = pref === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setPref(id)}
+                className={cn(
+                  'flex h-7 items-center justify-center gap-1.5 rounded-[8px] text-[12.5px] font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring',
+                  on ? 'border border-line bg-panel text-foreground shadow-[var(--lift-1)]' : 'border border-transparent text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Icon className="size-3.5" strokeWidth={1.9} />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </span>
+    </div>
   );
 }

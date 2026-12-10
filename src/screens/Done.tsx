@@ -120,7 +120,7 @@ function Celebrate() {
         transition={{ duration: 0.7, ease: easeOut }}
       />
       <motion.span className="relative grid size-16 place-items-center rounded-full bg-ok shadow-[var(--lift-2)]" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring, delay: 0.12 }}>
-        <svg viewBox="0 0 24 24" className="size-8 text-white" fill="none" stroke="currentColor" strokeWidth={2.75} strokeLinecap="round" strokeLinejoin="round">
+        <svg viewBox="0 0 24 24" className="size-8 text-on-status" fill="none" stroke="currentColor" strokeWidth={2.75} strokeLinecap="round" strokeLinejoin="round">
           <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.45, delay: 0.38, ease: easeOut }} />
         </svg>
       </motion.span>

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.5.1",
+    "date": "2026-12-10",
+    "notes": [
+      "Dark theme: pick System, Light or Dark from the menu under your PC's name, top right. System follows your computer's own setting",
+      "The app opens straight in your theme, with no white flash on launch"
+    ]
+  },
+  {
     "version": "0.5.0",
     "date": "2026-12-10",
     "notes": [

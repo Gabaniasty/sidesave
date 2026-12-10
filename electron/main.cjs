@@ -2,7 +2,7 @@
 // its own frameless window,
 // and stops the engine when the window closes. The engine serves the app and its API on 127.0.0.1 only,
 // on a random port, and only answers requests that carry this session's token.
-const { app, BrowserWindow, dialog, ipcMain, Menu, net: electronNet, Notification, screen, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net: electronNet, Notification, screen, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -56,10 +56,24 @@ if (MAC) {
   );
 }
 
-// 0.5.0: the app is white only. (theme.json from older versions is ignored.)
-function savedTheme() {
-  return 'light';
+// The theme (0.5.1): the player's choice, System, Light or Dark (kept in theme.json, sent by the page from the profile
+// menu). Electron's own theme follows it (nativeTheme.themeSource), so with "System" the page's prefers-color-scheme
+// is the computer's, and with Light or Dark the window, its menus and dialogs match the choice. The window's ground
+// and the loading screen use it too, so a launch in dark never flashes white. (0.4.x kept {theme: 'light'|'dark'} here.)
+const THEME_FILE = path.join(app.getPath('userData'), 'theme.json');
+const PREFS = ['system', 'light', 'dark'];
+function themePref() {
+  try {
+    const t = JSON.parse(fs.readFileSync(THEME_FILE, 'utf8'));
+    if (PREFS.includes(t.pref)) return t.pref;
+  } catch {
+    /* no choice yet */
+  }
+  return 'system';
 }
+nativeTheme.themeSource = themePref();
+/** The theme on screen right now: the choice, or the computer's with "System". */
+const savedTheme = () => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light');
 // The window's ground in each theme (behind the page while it loads), and the window's own minimise / maximise /
 // close buttons, drawn by Windows over the app's top bar. Their background is see-through, so they sit on whatever
 // the app shows there (the bar, or the intro's full-window artwork); only the symbols follow the theme.
@@ -81,11 +95,26 @@ ipcMain.on('app:overlay', (_e, symbols) => {
   if (symbols === 'light') setOverlay('dark');
   else if (symbols === 'theme') setOverlay(savedTheme());
 });
-ipcMain.on('app:theme', () => {
-  if (win && !win.isDestroyed()) {
-    setOverlay('light');
-    win.setBackgroundColor(CHROME.light.color);
+ipcMain.on('app:themePref', (e) => {
+  e.returnValue = themePref();
+});
+ipcMain.on('app:theme', (_e, pref) => {
+  if (!PREFS.includes(pref)) return;
+  try {
+    fs.mkdirSync(path.dirname(THEME_FILE), { recursive: true });
+    fs.writeFileSync(THEME_FILE, JSON.stringify({ pref }));
+  } catch {
+    /* used until the app closes */
   }
+  nativeTheme.themeSource = pref;
+  applog.log('theme', `theme: ${pref} (${savedTheme()})`);
+});
+// The choice changed, or the computer switched with "System": the window's ground and buttons follow.
+nativeTheme.on('updated', () => {
+  if (!win || win.isDestroyed()) return;
+  const t = savedTheme();
+  win.setBackgroundColor(CHROME[t].color);
+  setOverlay(t);
 });
 
 // The app's own window buttons (the page draws them in its top bar; the window is frameless). Minimise, toggle

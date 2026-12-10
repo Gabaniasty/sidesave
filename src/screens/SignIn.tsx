@@ -358,7 +358,7 @@ function Tiny({ n, title, children, done, now }: { n: number; title: string; chi
       <span
         className={cn(
           'grid size-6 shrink-0 place-items-center rounded-full border text-[11.5px] font-semibold transition-colors duration-300',
-          done ? 'border-transparent bg-ok text-white' : now ? 'border-primary bg-panel text-primary' : 'border-line-strong bg-panel text-faint',
+          done ? 'border-transparent bg-ok text-on-status' : now ? 'border-primary bg-panel text-primary' : 'border-line-strong bg-panel text-faint',
         )}
       >
         {done ? <Check className="size-3" strokeWidth={3} /> : n}

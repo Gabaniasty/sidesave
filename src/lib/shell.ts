@@ -49,8 +49,10 @@ declare global {
         isMaximized: () => Promise<boolean>;
         onMaximizeChange: (cb: (max: boolean) => void) => () => void;
       };
-      /** Matches the window's minimise/maximise/close buttons to the theme. */
-      setTheme?: (t: 'light' | 'dark') => void;
+      /** The player's theme choice: kept by the shell (theme.json) for the next launch, and the window follows it. */
+      setTheme?: (t: 'system' | 'light' | 'dark') => void;
+      /** The theme choice the shell kept, known before the page loads (public/theme-boot.js reads it first). */
+      themePref?: 'system' | 'light' | 'dark';
       /** Light window-button symbols while the intro's dark artwork fills the window. */
       setOverlay?: (s: 'light' | 'theme') => void;
       /** The engine log, for the in-app console and the support copy. */

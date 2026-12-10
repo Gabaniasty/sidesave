@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-10",
+    "notes": [
+      "A whole new look: calm, white and simple, with far fewer buttons on every screen",
+      "New layout: your steps in a slim bar on the left, a notification bell and your PC's name at the top, and a helper on the right that tells you what to do on each screen and answers common questions",
+      "Every step is redesigned and easier to follow: the connection check, finding your PS5, signing in, pairing, copying, choosing a save and sending it back",
+      "The editor is rebuilt: each section starts with big one-click picks like Max my money, Fill my garage or 100% completion, and every change shows what it is now and what it will be",
+      "Your changes now read like a receipt, so you can see exactly what goes into your save before you send it",
+      "New Home page, loading screen and first-run welcome",
+      "Notifications for when GarlicSaves goes down or comes back, when a copy or send finishes, and when an update is ready",
+      "Sending back still locks your save first, so nothing is lost if GarlicSaves goes down"
+    ]
+  },
+  {
     "version": "0.4.2",
     "date": "2026-12-10",
     "notes": [

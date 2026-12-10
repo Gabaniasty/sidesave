@@ -26,6 +26,8 @@ declare global {
   interface Window {
     sidesave?: {
       version: () => Promise<string>;
+      /** This computer's name (the profile in the top bar). */
+      pcName?: () => Promise<string>;
       onUpdate: (cb: (s: UpdateStatus) => void) => () => void;
       restartToUpdate: () => void;
       checkForUpdates: () => void;

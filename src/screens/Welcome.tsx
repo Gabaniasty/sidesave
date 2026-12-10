@@ -1,38 +1,30 @@
-import { ArrowRight, Car, Check, Crosshair, FolderOpen, Gamepad2, LogIn, MapPin, ShieldCheck, Shirt, Target, User, Wallet, Wifi, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Check, Cloud, CloudOff, Download, Gamepad2, HardDrive, LogIn, PenLine, Send, ShieldCheck, Wifi, type LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
-import { GarlicPill, onlineOrDown, useGarlic } from '../components/GarlicStatus';
+import { onlineOrDown, useGarlic } from '../components/GarlicStatus';
 import { openHelp } from '../components/HelpCenter';
-import { AUTHOR, Wordmark } from '../components/layout';
-import { SceneBackdrop } from '../components/SceneBackdrop';
-import { WindowControls } from '../components/WindowControls';
-import { Tag } from '../components/ui';
+import { Bar, Button } from '../components/ui';
+import { Card, Chip, Page, Section } from '../kit/Page';
+import { rise } from '../kit/motion';
 import { cn } from '../lib/cn';
 import { useEngine } from '../lib/engine';
-import { isDemo } from '../lib/sg';
+import { usePcName } from '../shell/Profile';
 import { CHECK_KEY } from './Check';
 
-/** What the editor changes, each with its art: the strip under the home screen. */
-const EDITS: { key: string; icon: LucideIcon; label: string; img: string }[] = [
-  { key: 'money', icon: Wallet, label: 'Money', img: 'art/official/cover-art-1920.webp' },
-  { key: 'garage', icon: Car, label: 'Garage', img: 'art/official/jl-motel-1920.webp' },
-  { key: 'wardrobe', icon: Shirt, label: 'Wardrobe', img: 'art/lucia-portrait-1200.webp' },
-  { key: 'weapons', icon: Crosshair, label: 'Weapons', img: 'art/official/jl-lock-and-load-1920.webp' },
-  { key: 'character', icon: User, label: 'Character', img: 'art/jason-portrait-1200.webp' },
-  { key: 'completion', icon: Target, label: '100%', img: 'art/official/leonida-map-1800.webp' },
-  { key: 'teleport', icon: MapPin, label: 'Teleport', img: 'art/place-mount-kalaga-1600.webp' },
-];
-
-const ease = [0.2, 0.7, 0.2, 1] as const;
-const rise = (d: number) => ({ initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { delay: d, duration: 0.55, ease } });
+const hello = () => {
+  const h = new Date().getHours();
+  return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+};
 
 /**
- * Home. First run: a postcard (the art, the stamp) and the three-part setup you do once — check the connection, sign
- * in to GarlicSaves, pair the PS5 — each ticked from the engine's real state. After that: "Ready when you are", the
- * three moves of every session (copy, edit, send) and how GarlicSaves is doing right now.
+ * Home (0.5.0): a small dashboard, not a poster. A greeting to this PC; three tiles saying how things stand (your PS5,
+ * GarlicSaves, the saves kept here); then the one thing to do. First run, that's the setup checklist with a progress
+ * bar; after it, the three moves of every session as cards, the next one marked.
  */
 export function Welcome({ onStart, onSaves }: { onStart: () => void; onSaves: () => void }) {
   const { state, offline } = useEngine();
+  const pc = usePcName();
+  const garlic = onlineOrDown(useGarlic());
   const g = state?.garlic;
   const [checked] = useState(() => {
     try {
@@ -42,179 +34,149 @@ export function Welcome({ onStart, onSaves }: { onStart: () => void; onSaves: ()
     }
   });
   const setup = [
-    { icon: Wifi, title: 'Check your connection', text: 'We test GarlicSaves, your firewall and IPv6, and fix what we can.', done: checked },
-    { icon: LogIn, title: 'Sign in to GarlicSaves', text: 'The free service that unlocks and re-locks PS5 saves.', done: !!state && (!g || g.signedIn) },
-    { icon: Gamepad2, title: 'Pair your PS5', text: 'Type one code on your PS5. It stays paired after that.', done: !!state?.paired },
+    { key: 'check', icon: Wifi, title: 'Check your connection', text: 'GarlicSaves, IPv6 and your firewall, fixed in one click if needed.', done: checked },
+    { key: 'signin', icon: LogIn, title: 'Sign in to GarlicSaves', text: 'The free service that unlocks PS5 saves. Once.', done: !!state && (!g || g.signedIn) },
+    { key: 'pair', icon: Gamepad2, title: 'Pair your PS5', text: 'One code on your PS5. It stays paired.', done: !!state?.paired },
   ];
-  const setupDone = setup.every((s) => s.done) && !!state?.console;
+  const doneCount = setup.filter((s) => s.done).length;
+  const setupDone = doneCount === 3 && !!state?.console;
+  const nextSetup = setup.find((s) => !s.done);
+  const starting = !state && !offline;
+
+  const cta = starting ? 'Starting…' : setupDone ? (state?.hasSession ? 'Continue with my saves' : 'Copy my saves') : doneCount ? 'Continue setup' : 'Start setup';
 
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden bg-background">
-      <SceneBackdrop />
-      <header className="drag relative z-10 flex h-[64px] shrink-0 items-center gap-4 pr-2 pl-6">
-        <span className="flex flex-col leading-none">
-          <Wordmark className="text-[16px]" />
-          <span className="mt-1 text-[10.5px] text-muted-foreground">
-            by {AUTHOR}
-            {isDemo() && <span className="ml-1.5 rounded border border-dashed border-line-strong px-1 font-mono text-[9.5px]">demo</span>}
-          </span>
-        </span>
-        <span className="flex-1" />
-        <GarlicPill />
-        {state?.console && (
-          <Tag tone="ok">{state.console.name || 'PS5'}</Tag>
-        )}
-        <WindowControls />
-      </header>
+    <Page
+      eyebrow={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+      title={
+        <>
+          {hello()}, <span className="text-muted-foreground">{pc}</span>
+        </>
+      }
+      subtitle={
+        setupDone
+          ? state?.hasSession
+            ? 'Your saves are copied and backed up. Pick one, change what you like, send it back.'
+            : 'Everything is set up. Copy your saves from the PS5 when you’re ready.'
+          : 'Edit your GTA VI story save from this PC. First, a short setup you only ever do once.'
+      }
+      actions={
+        <Button size="lg" onClick={onStart} disabled={starting} className="group">
+          {cta}
+          <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+        </Button>
+      }
+      width="lg"
+    >
+      {/* How things stand. */}
+      <motion.div variants={rise} className="grid gap-3 sm:grid-cols-3">
+        <Stat
+          icon={Gamepad2}
+          label="PlayStation 5"
+          value={state?.console ? state.console.name || 'PS5' : 'Not found yet'}
+          chip={state?.paired ? <Chip tone="ok" icon={Check}>Paired</Chip> : state?.console ? <Chip tone="warn">Not paired</Chip> : <Chip tone="neutral">Off or away</Chip>}
+        />
+        <Stat
+          icon={garlic?.level === 'down' ? CloudOff : Cloud}
+          label="GarlicSaves"
+          value={g?.signedIn ? g.username || 'Signed in' : 'Not signed in'}
+          chip={garlic ? <Chip tone={garlic.level === 'down' ? 'bad' : 'ok'}>{garlic.word}</Chip> : <Chip tone="neutral">Checking</Chip>}
+        />
+        <Stat
+          icon={HardDrive}
+          label="On this PC"
+          value={state?.hasSession ? `${state.slots.length} saves, backed up` : 'No saves yet'}
+          chip={
+            <button type="button" onClick={onSaves} className="text-[12.5px] font-medium text-select hover:underline">
+              My saves
+            </button>
+          }
+        />
+      </motion.div>
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <div className="mx-auto flex min-h-0 w-full max-w-[1320px] flex-1 flex-col gap-6 px-4 pb-[clamp(12px,2.5vh,24px)] sm:px-6 md:flex-row">
-          {/* The postcard. */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.8, ease }}
-            className="relative min-h-[240px] overflow-hidden rounded-[28px] bg-raised shadow-[var(--lift-2)] md:min-h-0 md:flex-[0_0_38%] xl:flex-[0_0_42%]"
-          >
-            <motion.img
-              src={setupDone ? 'art/jason-portrait-1200.webp' : 'art/lucia-portrait-1200.webp'}
-              alt=""
-              draggable={false}
-              initial={{ scale: 1.08 }}
-              animate={{ scale: 1 }}
-              transition={{ duration: 1.6, ease }}
-              className="absolute inset-0 size-full object-cover object-[center_20%]"
-            />
-            <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgb(18_13_38/0.55))]" />
-            <div className="absolute right-6 bottom-6 left-6 flex flex-wrap items-end justify-between gap-4">
-              <motion.div
-                initial={{ opacity: 0, y: 24, rotate: -9 }}
-                animate={{ opacity: 1, y: 0, rotate: -3 }}
-                transition={{ delay: 0.45, type: 'spring', stiffness: 120, damping: 14 }}
-                className="stamp px-[18px] pt-3.5 pb-3"
-              >
-                <div className="eyebrow text-[10.5px]">Greetings from</div>
-                <div className="display text-[34px] text-[var(--stamp-ink)]">LEONIDA</div>
-              </motion.div>
-              <span className="rounded-full bg-[rgb(18_13_38/0.62)] px-3 py-2 text-[12px] text-[#fff3ea] backdrop-blur">Story mode saves · PS5 · no jailbreak</span>
-            </div>
-          </motion.div>
-
-          {/* The words. */}
-          <div className="flex min-w-0 flex-1 flex-col justify-center gap-[clamp(12px,2.4vh,24px)] py-2 sm:px-2 lg:px-8 xl:px-12">
-            {setupDone ? (
-              <>
-                <motion.span {...rise(0.1)} className="eyebrow text-sun">Welcome back</motion.span>
-                <motion.h1 {...rise(0.16)} className="display text-[clamp(30px,min(4.2vw,7vh),60px)]">
-                  Ready when
-                  <br />
-                  you are.
-                </motion.h1>
-                <motion.p {...rise(0.22)} className="max-w-[520px] text-[15.5px] leading-relaxed lg:text-[17px] text-muted-foreground">
-                  {state?.hasSession
-                    ? 'Your saves are copied. Pick up where you left off: choose a save, change what you like, send it back.'
-                    : 'Your PS5 is paired. Copy your saves, change what you like, and send them back.'}
-                </motion.p>
-                <motion.ol {...rise(0.28)} className="flex flex-wrap items-center gap-3" aria-label="Every session">
-                  {['Copy from PS5', 'Edit', 'Send back'].map((t, i) => (
-                    <li key={t} className="flex items-center gap-3">
-                      <span className="flex items-center gap-2.5 rounded-full bg-tint/[0.06] py-1.5 pr-4 pl-1.5 text-[14px] font-semibold">
-                        <span className={cn('grid size-7 place-items-center rounded-full font-heading text-[13px] font-extrabold', i === 0 ? 'bg-primary text-primary-foreground' : 'bg-tint/[0.08]')}>{i + 1}</span>
-                        {t}
-                      </span>
-                      {i < 2 && <span aria-hidden="true" className="h-[3px] w-6 rounded-full bg-tint/[0.12]" />}
-                    </li>
-                  ))}
-                </motion.ol>
-                <Health />
-              </>
-            ) : (
-              <>
-                <motion.span {...rise(0.1)} className="eyebrow text-sun">Welcome</motion.span>
-                <motion.h1 {...rise(0.16)} className="display text-[clamp(30px,min(4.2vw,7vh),60px)]">
-                  Your story save,
-                  <br />
-                  your rules.
-                </motion.h1>
-                <motion.p {...rise(0.22)} className="max-w-[540px] text-[15.5px] leading-relaxed lg:text-[17px] text-muted-foreground">
-                  Copy your GTA VI save from your PS5, change what you like, and send it back. First, a short setup you only ever do once.
-                </motion.p>
-                <ol className="flex max-w-[560px] flex-col gap-2">
-                  {setup.map((s, i) => (
-                    <motion.li key={s.title} {...rise(0.28 + i * 0.07)} className="flex items-center gap-4 rounded-[18px] bg-panel/80 px-4 py-[clamp(8px,1.4vh,14px)] shadow-[var(--lift-1)] backdrop-blur">
-                      <span className={cn('display w-9 text-[22px]', s.done ? 'text-ok' : 'text-primary')}>{s.done ? <Check className="size-6" strokeWidth={3} /> : `0${i + 1}`}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[15.5px] font-semibold">{s.title}</div>
-                        <div className="text-[13px] leading-snug text-muted-foreground">{s.text}</div>
-                      </div>
-                      <s.icon className="size-5 shrink-0 text-muted-foreground" />
-                    </motion.li>
-                  ))}
-                </ol>
-              </>
-            )}
-
-            <motion.div {...rise(0.5)} className="flex flex-wrap items-center gap-5">
-              <button
-                type="button"
-                onClick={onStart}
-                disabled={!state && !offline}
-                className="group inline-flex h-[clamp(46px,6.5vh,56px)] items-center gap-3 rounded-2xl bg-primary px-7 font-heading text-[16px] font-bold text-primary-foreground [font-stretch:112%] shadow-[0_14px_34px_-14px_var(--glow)] transition-[transform,box-shadow,filter] duration-200 hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-14px_var(--glow)] hover:brightness-105 active:translate-y-0 disabled:opacity-40"
-              >
-                {!state && !offline ? 'Starting…' : setupDone ? (state?.hasSession ? 'Pick up where I left off' : 'Copy my saves') : setup.some((s) => s.done) ? 'Continue setup' : 'Start setup'}
-                <ArrowRight className="size-[18px] transition-transform duration-200 group-hover:translate-x-1" strokeWidth={2.4} />
-              </button>
-              {state?.paired && (
-                <button type="button" onClick={onSaves} className="inline-flex items-center gap-1.5 text-[14.5px] font-medium text-primary underline-offset-4 hover:underline">
-                  <FolderOpen className="size-4" />
-                  My saves
-                </button>
-              )}
-              <button type="button" onClick={openHelp} className="text-[14.5px] font-medium text-primary underline-offset-4 hover:underline">
-                What does this app change on my PC?
-              </button>
-            </motion.div>
-            <motion.p {...rise(0.56)} className="flex items-center gap-2.5 text-[13.5px] text-muted-foreground">
-              <ShieldCheck className="size-[18px] shrink-0 text-ok" />
-              Your original save is always kept on this PC. Nothing is ever deleted.
-            </motion.p>
-          </div>
-        </div>
-
-        {/* What you can change. */}
-        <div className="mx-auto w-full max-w-[1320px] shrink-0 px-4 pb-[clamp(12px,2.5vh,24px)] sm:px-6">
-          <motion.ul {...rise(0.62)} className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
-            {EDITS.map((e, i) => (
-              <motion.li
-                key={e.key}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.66 + i * 0.05, duration: 0.5, ease }}
-                className="group relative h-[clamp(56px,10vh,96px)] min-w-[130px] flex-1 overflow-hidden rounded-[18px] bg-raised"
-              >
-                <img src={e.img} alt="" draggable={false} className="absolute inset-0 size-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105" />
-                <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_20%,rgb(18_13_38/0.78))]" />
-                <span className="absolute bottom-2.5 left-3 flex items-center gap-2 text-[13.5px] font-semibold text-[#fff3ea]">
-                  <e.icon className="size-4" />
-                  {e.label}
+      {setupDone ? (
+        <Section title="Every session" action={<span className="text-[12.5px] text-muted-foreground">Three moves, about five minutes</span>}>
+          <motion.div variants={rise} className="grid gap-3 md:grid-cols-3">
+            {[
+              { icon: Download, title: 'Copy from PS5', text: 'Your saves come over and are backed up here first.', now: !state?.hasSession, done: !!state?.hasSession },
+              { icon: PenLine, title: 'Change what you like', text: 'Money, cars, outfits, 100%… on a spare save.', now: !!state?.hasSession && !state.readyToUpload, done: !!state?.readyToUpload },
+              { icon: Send, title: 'Send it back', text: 'Locked first, so nothing is lost if anything stops.', now: !!state?.readyToUpload, done: false },
+            ].map((m, i) => (
+              <Card key={m.title} onClick={onStart} active={m.now} className="flex flex-col gap-4 p-5">
+                <span className="flex items-center justify-between">
+                  <span className={cn('grid size-10 place-items-center rounded-xl border', m.now ? 'border-primary/20 bg-select-soft text-select' : 'border-line bg-subtle text-muted-foreground')}>
+                    <m.icon className="size-[18px]" strokeWidth={1.75} />
+                  </span>
+                  {m.done ? <Chip tone="ok" icon={Check}>Done</Chip> : m.now ? <Chip>Next</Chip> : <span className="font-mono text-[11.5px] text-faint">0{i + 1}</span>}
                 </span>
-              </motion.li>
+                <span className="flex flex-col gap-1">
+                  <span className="text-[15px] font-semibold">{m.title}</span>
+                  <span className="text-[13px] leading-snug text-muted-foreground">{m.text}</span>
+                </span>
+              </Card>
             ))}
-          </motion.ul>
-        </div>
-      </div>
-    </div>
+          </motion.div>
+        </Section>
+      ) : (
+        <Section title="Set up, once" action={<span className="tabular text-[12.5px] text-muted-foreground">{doneCount} of 3 done</span>}>
+          <Card className="flex flex-col gap-1 p-2">
+            <div className="px-3 pt-2 pb-3">
+              <Bar value={doneCount / 3} done={doneCount === 3} />
+            </div>
+            {setup.map((s, i) => {
+              const now = s === nextSetup;
+              return (
+                <motion.button
+                  key={s.key}
+                  type="button"
+                  variants={rise}
+                  onClick={onStart}
+                  className={cn('group flex items-center gap-4 rounded-xl px-3 py-3 text-left transition-colors duration-300 hover:bg-tint/[0.035]', now && 'bg-select-soft/60 hover:bg-select-soft')}
+                >
+                  <span
+                    className={cn(
+                      'grid size-9 shrink-0 place-items-center rounded-full border text-[13px] font-semibold',
+                      s.done ? 'border-transparent bg-ok text-white' : now ? 'border-primary bg-panel text-primary' : 'border-line-strong text-faint',
+                    )}
+                  >
+                    {s.done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className={cn('text-[14.5px] font-medium', s.done && 'text-muted-foreground line-through decoration-line-strong')}>{s.title}</span>
+                    <span className="truncate text-[13px] text-muted-foreground">{s.text}</span>
+                  </span>
+                  <s.icon className="size-[18px] shrink-0 text-faint transition-colors group-hover:text-muted-foreground" strokeWidth={1.75} />
+                </motion.button>
+              );
+            })}
+          </Card>
+        </Section>
+      )}
+
+      <motion.div variants={rise} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-subtle/60 px-4 py-3">
+        <span className="flex items-center gap-2.5 text-[13.5px] text-muted-foreground">
+          <ShieldCheck className="size-[18px] shrink-0 text-ok" />
+          Your real save is never touched: you edit a spare, and every original stays backed up on this PC.
+        </span>
+        <button type="button" onClick={openHelp} className="text-[13px] font-medium text-select hover:underline">
+          What does this app change on my PC?
+        </button>
+      </motion.div>
+    </Page>
   );
 }
 
-/** GarlicSaves right now: the app-wide status (a light check of our own plus what the engine has seen). */
-function Health() {
-  const g = onlineOrDown(useGarlic());
-  if (!g) return null;
-  const t = { tone: g.level === 'ok' ? ('ok' as const) : ('bad' as const), text: g.title };
+function Stat({ icon: Icon, label, value, chip }: { icon: LucideIcon; label: string; value: string; chip: React.ReactNode }) {
   return (
-    <motion.div {...rise(0.34)}>
-      <Tag tone={t.tone}>{t.text}</Tag>
-    </motion.div>
+    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-panel p-4 shadow-[var(--glass-shadow)]">
+      <span className="flex items-center justify-between">
+        <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+          <Icon className="size-4" strokeWidth={1.75} />
+          {label}
+        </span>
+        {chip}
+      </span>
+      <span className="truncate text-[17px] font-semibold tracking-[-0.01em]">{value}</span>
+    </div>
   );
 }

@@ -1,13 +1,17 @@
-import { FlaskConical, Gauge } from 'lucide-react';
+import { Car, Check, CircleDot, Dumbbell, Flag, FlaskConical, Flower2, Gauge, Gem, Landmark, ListChecks, Map as MapIcon, PawPrint, Sparkles, Target, Trophy, type LucideIcon } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Spinner, Tag } from '../../components/ui';
+import { Tag } from '../../components/ui';
+import { Callout } from '../../kit/Page';
+import { Ring } from '../../kit/Loader';
+import { pop, rise, stagger } from '../../kit/motion';
 import { cn } from '../../lib/cn';
 import type { Draft } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
-import { CompletionStory, type StoryParts } from './CompletionStory';
+import { CompletionStory, Toggle, type StoryParts } from './CompletionStory';
 import { CompletionRepairs, type RepairData } from './CompletionRepairs';
 import { api, errorText, q } from '../../lib/sg';
-import { Explain, Loading, PickRow, Section, Unavailable, Why, type TabProps } from './common';
+import { ExperimentalTag, Explain, Group, List, ListRow, Loading, MoreOptions, QuickCard, QuickPicks, Unavailable, Why, type TabProps } from './common';
 
 type Line = { key: string; label: string; section?: string; value: number; of: number | null; percent: number; done: boolean };
 type After = { key: string; value: number; of: number | null; percent: number; done: boolean };
@@ -235,147 +239,261 @@ export function Completion({ slot, draft, setDraft, safe }: TabProps) {
   const cheats = C.cheats && !C.cheats.problem ? C.cheats : null;
   const cheatsUnlocked = cheats ? (cheats.unlocked ?? cheats.cheats.filter((c) => c.unlocked).length) : 0;
 
+  // What sits under "More options", and how many picks were made in there.
+  const live = (x: { problem?: string | null } | null | undefined) => !!x && !x.problem;
+  const story = C as StoryParts;
+  const hasStory = (live(story.missedEvents) && !!story.missedEvents!.events.length) || (live(story.storyFixes) && !!story.storyFixes!.fixes.length) || (live(story.heistPrep) && !!story.heistPrep!.heists.length);
+  const rd = C as RepairData;
+  const hasRepairs =
+    !!rd.collectibles?.categories?.find((c) => c.key === 'cards')?.setsBack?.teams.some((t) => t.status === 'ready') ||
+    !!rd.collectibles?.repairs?.wymanShells?.swept.length ||
+    !!rd.collectibles?.repairs?.hideoutWatches?.stuck.length ||
+    (live(rd.hideoutWatches) && !!rd.hideoutWatches!.locations.length);
+  const moreGroups = [!!cheats, hasStory, hasRepairs, lines.length > 0].filter(Boolean).length;
+  const morePicked = ['cheats', 'missedEvents', 'storyFixes', 'heistPrep', 'hideoutWatches'].filter((k) => draft.completion[k] != null).length + (draft.collRepair?.repair.length ?? 0);
+  const doneLines = lines.length - open.length;
+
+  // "Max out everything" is on once every part it sets is picked (and every open stunt jump group).
+  const maxParts = [...avail.map((p) => p.key), ...(exp ? expAvail.map((p) => p.key) : [])];
+  const canMax = maxParts.length > 0 || openStunts.length > 0;
+  const maxedOut = canMax && maxParts.every((k) => draft.completion[k] != null) && (!openStunts.length || !!draft.completion.stuntDiscovery);
+  // taking it back unpicks what it picked (the parts and the stunt jumps), as Clear picks does, and leaves the rest
+  const unMax = () =>
+    setDraft((d) => {
+      const completion = { ...d.completion };
+      for (const k of maxParts) delete completion[k];
+      delete completion.stuntDiscovery;
+      const stats = Object.fromEntries(Object.entries(d.stats ?? {}).filter(([k]) => !/^(jumps|base|bridges|stunt)/.test(k)));
+      return { ...d, completion, stats, statsLabel: undefined };
+    });
+
+  /** A line's value in words: "74 of 100", or its percentage when the game counts no total. */
+  const amount = (ls: { value: number; of: number | null; percent: number }[]) => {
+    if (!ls.length) return undefined;
+    if (ls.every((l) => l.of != null)) {
+      const v = ls.reduce((a, l) => a + Math.round(l.value), 0);
+      const o = ls.reduce((a, l) => a + (l.of ?? 0), 0);
+      return `${v.toLocaleString('en-US')} of ${o.toLocaleString('en-US')}`;
+    }
+    return `${Math.round(ls.reduce((a, l) => a + Math.min(100, l.percent), 0) / ls.length)}%`;
+  };
+  /** The checklist lines a part fills, now and after the picks (the engine's preview). */
+  const partValue = (k: string) => {
+    const ls = lines.filter((l) => COVER[l.key]?.part === k && (!COVER[l.key]?.exp || exp));
+    const nowText = amount(ls);
+    const as = ls.map((l) => after?.lines[l.key]).filter((a): a is After => !!a);
+    const afterText = draft.completion[k] != null && ls.length && as.length === ls.length ? amount(as) : undefined;
+    return { now: nowText, after: afterText !== nowText ? afterText : undefined, done: ls.length > 0 && ls.every((l) => l.done) };
+  };
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div className="flex flex-wrap items-end gap-10">
-          <div className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted-foreground">100% completion now</span>
-            <span className="tabular font-heading text-[40px] leading-none font-semibold tracking-[-0.03em]">{fmt(now)}</span>
-          </div>
-          {after?.overall != null && (
-            <div className="flex flex-col gap-1">
-              <span className="text-[13px] text-muted-foreground">After your picks</span>
-              <span className="tabular font-heading text-[40px] leading-none font-semibold tracking-[-0.03em] text-ok">{fmt(after.overall)}</span>
-            </div>
+    <motion.div variants={stagger(0.06)} initial="initial" animate="enter" className="flex max-w-[880px] flex-col gap-8">
+      <motion.section variants={rise} className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <span className="text-[14px] text-muted-foreground">100% completion</span>
+          <span className="tabular flex flex-wrap items-baseline gap-x-4 text-[44px] leading-none font-semibold tracking-[-0.035em]">
+            <span className={cn('transition-colors duration-300', after?.overall != null ? 'text-muted-foreground' : 'text-foreground')}>{fmt(now)}</span>
+            <AnimatePresence initial={false}>
+              {after?.overall != null && (
+                <motion.span key="after" variants={pop} initial="initial" animate="enter" exit="exit" className="flex items-baseline gap-x-4">
+                  <span className="text-[30px] text-faint" aria-hidden="true">
+                    →
+                  </span>
+                  <span className="text-select">{fmt(after.overall)}</span>
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </span>
+          {lines.length > 0 && (
+            <p className="text-[14px] leading-relaxed text-muted-foreground">
+              {doneLines} of {lines.length} checklist lines done.{playOnly.length ? ` ${playOnly.length} can only be played in the game.` : ''}
+              {anyPicked && (
+                <>
+                  {' '}
+                  <button type="button" onClick={clearAll} className="font-medium text-foreground underline decoration-line-strong underline-offset-4 hover:decoration-foreground">
+                    Clear picks
+                  </button>
+                </>
+              )}
+            </p>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          {anyPicked && (
-            <Button variant="ghost" size="sm" onClick={clearAll}>
-              Clear picks
-            </Button>
+        <QuickPicks className="sm:grid-cols-1">
+          <QuickCard
+            icon={Gauge}
+            title={exp ? 'Max out everything' : 'Max out everything tested'}
+            tag={busy ? <Ring className="size-4 text-select" /> : undefined}
+            now={fmt(now)}
+            after={after?.overall != null ? fmt(after.overall) : 'Working it out…'}
+            note={
+              exp
+                ? 'Every part below and every stunt jump, plus the experimental counters and collectibles.'
+                : 'Every part below that’s been confirmed on a PS5, and every stunt jump. The story itself you play in the game.'
+            }
+            on={maxedOut}
+            onToggle={maxedOut ? unMax : () => void maxAll()}
+            disabled={busy || (!canMax && !maxedOut)}
+            why="Nothing on the checklist can be completed in this save yet."
+          />
+        </QuickPicks>
+      </motion.section>
+
+      {err && (
+        <motion.div variants={rise}>
+          <Callout tone="bad" title="Couldn’t work that out">
+            {err}
+          </Callout>
+        </motion.div>
+      )}
+
+      <motion.div variants={rise}>
+        <Group title="Parts to complete" note="Pick only the parts you want. Each is written the way a save that really finished it looks.">
+          {avail.length === 0 && expAvail.length === 0 ? (
+            <Unavailable why="Nothing on the checklist can be completed in this save yet." />
+          ) : (
+            <List>
+              {avail.map((p) => {
+                const on = !!draft.completion[p.key];
+                const v = partValue(p.key);
+                return (
+                  <ListRow
+                    key={p.key}
+                    icon={on ? Check : PART_ICON[p.key] ?? ListChecks}
+                    title={p.label}
+                    note={p.key === 'collectibles' && exp ? 'Every collectible type, including book swaps, magazine styles, cocaine flamingos, WAiNK and underwater scan targets, Kenton’s treasures and the extras.' : p.note}
+                    tag={p.key === 'collectibles' && exp ? <ExperimentalTag /> : undefined}
+                    now={v.now}
+                    after={v.after}
+                    picked={on}
+                    right={<Toggle on={on} label={p.label} onChange={() => set(p.key, p.label, on ? undefined : p.choice(C, exp))} />}
+                  />
+                );
+              })}
+              {exp &&
+                expAvail.map((p) => {
+                  const on = !!draft.completion[p.key];
+                  const v = partValue(p.key);
+                  return (
+                    <ListRow
+                      key={p.key}
+                      icon={on ? Check : FlaskConical}
+                      title={p.label}
+                      tag={<ExperimentalTag />}
+                      note={p.note}
+                      now={v.now}
+                      after={v.after}
+                      picked={on}
+                      right={<Toggle on={on} label={p.label} onChange={() => set(p.key, `${p.label} (experimental)`, on ? undefined : p.choice)} />}
+                    />
+                  );
+                })}
+            </List>
           )}
-          <Button onClick={() => void maxAll()} disabled={busy}>
-            {busy ? <Spinner className="size-4" /> : <Gauge className="size-4" />}
-            {exp ? 'Max out everything' : 'Max out everything tested'}
-          </Button>
-        </div>
-      </div>
-      {err && <p className="rounded-xl bg-bad-soft px-4 py-3 text-[14px] text-bad">{err}</p>}
+          {exp && collExp == null && draft.completion.collectibles != null && (
+            <Why tone="warn">Collectibles is set to the tested types only. Switch it off and on again to include the experimental types too.</Why>
+          )}
+        </Group>
+      </motion.div>
 
       {safe && needExp.length > 0 && (
-        <div className="flex gap-3 rounded-xl border border-warn/30 bg-warn-soft/40 p-4">
-          <FlaskConical className="mt-0.5 size-4 shrink-0 text-warn" />
-          <span className="flex flex-col gap-1 text-[13.5px] leading-relaxed">
-            <span className="font-medium">
-              {needExp.length} more line{needExp.length === 1 ? '' : 's'} can be filled with Experimental features
-            </span>
-            <span className="text-muted-foreground">
-              {needExp.map((l) => sentence(l.label)).join(', ')}. Turn on Experimental features at the top: these are written the way the 100%
-              saves hold them, but haven’t been confirmed on a PS5 yet. Your original saves stay backed up.
-            </span>
-          </span>
-        </div>
+        <motion.div variants={rise}>
+          <Callout tone="warn" icon={FlaskConical} title={`${needExp.length} more line${needExp.length === 1 ? '' : 's'} can be filled with Experimental features`}>
+            {needExp.map((l) => sentence(l.label)).join(', ')}. Turn on Experimental features at the top: these are written the way the 100% saves hold them, but haven’t been
+            confirmed on a PS5 yet. Your original saves stay backed up.
+          </Callout>
+        </motion.div>
       )}
 
-      <Section title="Parts to complete" note="Each part is written the way a save that really finished it looks.">
-        {avail.length === 0 && expAvail.length === 0 ? (
-          <Unavailable why="Nothing on the checklist can be completed in this save yet." />
-        ) : (
-          <div className="flex flex-col">
-            {avail.map((p) => (
-              <PickRow
-                key={p.key}
-                title={p.label}
-                note={p.key === 'collectibles' && exp ? 'Every collectible type, including book swaps, magazine styles, cocaine flamingos, WAiNK and underwater scan targets, Kenton’s treasures and the extras.' : p.note}
-                tag={p.key === 'collectibles' && exp ? <Tag tone="warn">Experimental</Tag> : undefined}
-                on={!!draft.completion[p.key]}
-                onToggle={() => set(p.key, p.label, draft.completion[p.key] ? undefined : p.choice(C, exp))}
-              />
-            ))}
-            {exp &&
-              expAvail.map((p) => (
-                <PickRow
-                  key={p.key}
-                  title={p.label}
-                  tag={<Tag tone="warn">Experimental</Tag>}
-                  note={p.note}
-                  on={!!draft.completion[p.key]}
-                  onToggle={() => set(p.key, `${p.label} (experimental)`, draft.completion[p.key] ? undefined : p.choice)}
-                />
-              ))}
-            {exp && collExp == null && draft.completion.collectibles != null && (
-              <Why tone="warn">Collectibles is set to the tested types only. Switch it off and on again to include the experimental types too.</Why>
+      <motion.div variants={rise}>
+        <MoreOptions id="completion" count={moreGroups} picked={morePicked}>
+          <div className="flex flex-col gap-10">
+            {cheats && (
+              <Group title="Cheats" note="Unlocks them the way the game does when you meet each condition. Using a cheat turns off trophies and saving for that session.">
+                <List>
+                  <ListRow
+                    icon={draft.completion.cheats ? Check : Trophy}
+                    title={`Unlock all ${cheats.cheats.length} cheats`}
+                    note={
+                      cheatsUnlocked >= cheats.cheats.length ? 'Every cheat is already unlocked in this save.' : 'In the game: phone up, then hold L1 + R1 and enter the D-pad code.'
+                    }
+                    now={`${cheatsUnlocked} of ${cheats.cheats.length} unlocked`}
+                    after={draft.completion.cheats ? `${cheats.cheats.length} of ${cheats.cheats.length}` : undefined}
+                    picked={!!draft.completion.cheats}
+                    right={
+                      <Toggle
+                        on={!!draft.completion.cheats}
+                        disabled={cheatsUnlocked >= cheats.cheats.length}
+                        label="Unlock all cheats"
+                        onChange={() => set('cheats', 'Unlock all cheats', draft.completion.cheats ? undefined : { cheats: 'all', story_flag: !cheats.storyFlag?.set })}
+                      />
+                    }
+                  />
+                </List>
+              </Group>
+            )}
+
+            <CompletionStory data={C as StoryParts} picks={draft.completion} set={set} safe={safe} />
+
+            <CompletionRepairs data={C as RepairData} draft={draft} setDraft={setDraft} safe={safe} />
+
+            {lines.length > 0 && (
+              <Group
+                title="The game’s 100% checklist"
+                count={`${doneLines} of ${lines.length} done`}
+                note={`Every line as the save has it now, and where your picks take it.${playOnly.length ? ` ${playOnly.length} can only be played in the game.` : ''}`}
+              >
+                <List>
+                  {lines.map((l) => {
+                    const a = after?.lines[l.key];
+                    const cov = covered(l.key);
+                    const c = COVER[l.key];
+                    const status = l.done
+                      ? { tone: 'ok' as const, text: 'Done' }
+                      : cov
+                        ? { tone: 'select' as const, text: 'Will be completed' }
+                        : !c
+                          ? { tone: 'neutral' as const, text: 'Play it', why: PLAY_WHY[l.key] ?? 'Only playing it in the game fills this line.' }
+                          : c.exp && safe
+                            ? { tone: 'warn' as const, text: 'Experimental', why: 'Turn on Experimental features at the top to fill this line.' }
+                            : { tone: 'neutral' as const, text: 'Not picked' };
+                    const nowText = amount([l]);
+                    const afterText = a && cov && a.value !== l.value ? amount([a]) : undefined;
+                    return (
+                      <ListRow
+                        key={l.key}
+                        title={sentence(l.label)}
+                        now={nowText}
+                        after={afterText}
+                        picked={cov && !l.done}
+                        right={
+                          <Explain why={'why' in status ? status.why : undefined} className="rounded-md">
+                            <Tag tone={status.tone}>{status.text}</Tag>
+                          </Explain>
+                        }
+                      />
+                    );
+                  })}
+                </List>
+              </Group>
             )}
           </div>
-        )}
-      </Section>
-
-      {cheats && (
-        <Section title="Cheats" note="Unlocks them the way the game does when you meet each condition. Using a cheat turns off trophies and saving for that session.">
-          <PickRow
-            title={`Unlock all ${cheats.cheats.length} cheats`}
-            tag={cheatsUnlocked > 0 ? <Tag>{cheatsUnlocked} unlocked now</Tag> : undefined}
-            note="Phone up, then hold L1 + R1 and enter the D-pad code."
-            on={!!draft.completion.cheats}
-            disabled={cheatsUnlocked >= cheats.cheats.length}
-            why="Every cheat is already unlocked in this save."
-            onToggle={() => set('cheats', 'Unlock all cheats', draft.completion.cheats ? undefined : { cheats: 'all', story_flag: !cheats.storyFlag?.set })}
-          />
-        </Section>
-      )}
-
-      <CompletionStory data={C as StoryParts} picks={draft.completion} set={set} safe={safe} />
-
-      <CompletionRepairs data={C as RepairData} draft={draft} setDraft={setDraft} safe={safe} />
-
-      {lines.length > 0 && (
-        <Section
-          title="The game’s 100% checklist"
-          note={`${lines.length - open.length} of ${lines.length} lines done.${playOnly.length ? ` ${playOnly.length} can only be played.` : ''} The bars show the save now; a green tick shows where your picks take it.`}
-        >
-          <ul className="grid gap-x-10 gap-y-4 sm:grid-cols-2">
-            {lines.map((l) => {
-              const a = after?.lines[l.key];
-              const cov = covered(l.key);
-              const c = COVER[l.key];
-              const status = l.done
-                ? null
-                : cov
-                  ? { tone: 'ok' as const, text: 'Will be completed' }
-                  : !c
-                    ? { tone: 'neutral' as const, text: 'Play it', why: PLAY_WHY[l.key] ?? 'Only playing it in the game fills this line.' }
-                    : c.exp && safe
-                      ? { tone: 'warn' as const, text: 'Experimental', why: 'Turn on Experimental features at the top to fill this line.' }
-                      : { tone: 'neutral' as const, text: 'Not picked' };
-              const shownPct = Math.min(100, a && cov ? a.percent : l.percent);
-              return (
-                <li key={l.key} className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-3 text-[14px]">
-                    <span className="min-w-0 truncate">{sentence(l.label)}</span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      {status && (
-                        <Explain why={status.why}>
-                          <Tag tone={status.tone}>{status.text}</Tag>
-                        </Explain>
-                      )}
-                      <span className="tabular font-mono text-[12px] text-muted-foreground">
-                        {l.of != null ? `${l.value} / ${l.of}` : `${Math.round(l.percent)}%`}
-                        {a && cov && a.value !== l.value && <span className="text-ok"> → {a.of != null ? a.value : `${Math.round(a.percent)}%`}</span>}
-                      </span>
-                    </span>
-                  </div>
-                  <div className="relative h-1 overflow-hidden rounded-full bg-subtle">
-                    {cov && <div className="absolute inset-y-0 left-0 bg-ok/35" style={{ width: `${shownPct}%` }} />}
-                    <div className={cn('absolute inset-y-0 left-0', l.done ? 'bg-ok' : 'bg-ink/60')} style={{ width: `${Math.min(100, l.percent)}%` }} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </Section>
-      )}
-    </div>
+        </MoreOptions>
+      </motion.div>
+    </motion.div>
   );
 }
+
+/** Each part's mark in the list. */
+const PART_ICON: Record<string, LucideIcon> = {
+  robberies: Landmark,
+  activities2: Flag,
+  fencing: Gem,
+  collectibles: Sparkles,
+  compendium: PawPrint,
+  discovery: MapIcon,
+  challenges: Target,
+  gyms: Dumbbell,
+  activities: Flower2,
+  hoops: CircleDot,
+  vehicles: Car,
+};

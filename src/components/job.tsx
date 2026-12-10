@@ -92,15 +92,15 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
       {/* Where we are: the stage in words, the real clock, and a percentage only when the engine counts files. */}
       <div className="flex items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <span className={cn('eyebrow', failed ? 'text-bad' : done ? 'text-ok' : 'text-sun')}>
+          <span className={cn('eyebrow', failed ? 'text-bad' : done ? 'text-ok' : 'text-select')}>
             {done ? 'Done' : failed ? 'Stopped' : `Step ${Math.max(1, at + 1)} of ${stages.length}`}
           </span>
-          <span className="truncate font-heading text-[19px] font-bold [font-stretch:112%]">{stageText(job.stage)}</span>
+          <span className="truncate text-[18px] font-semibold tracking-[-0.02em]">{stageText(job.stage)}</span>
         </div>
         <div className="flex shrink-0 items-baseline gap-3">
           {elapsed !== null && <span className="tabular font-mono text-[13px] text-muted-foreground">{clock(elapsed)}</span>}
           {ratio !== null && running && (
-            <span className="display text-[30px]">
+            <span className="tabular text-[28px] font-semibold tracking-[-0.03em]">
               <CountUp value={Math.round(ratio * 100)} />
               <span className="text-[15px] text-muted-foreground">%</span>
             </span>
@@ -121,9 +121,9 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
                 layout
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex items-center gap-3 rounded-2xl bg-tint/[0.045] px-4 py-3"
+                className="flex items-center gap-3 rounded-xl border border-line bg-panel px-3 py-2.5"
               >
-                <span className={cn('relative grid size-8 shrink-0 place-items-center rounded-full', w.tone === 'busy' ? 'bg-warn-soft text-warn' : w.tone === 'wait' ? 'bg-sun-soft text-sun' : 'bg-select-soft text-primary')}>
+                <span className={cn('relative grid size-8 shrink-0 place-items-center rounded-full', w.tone === 'busy' ? 'bg-warn-soft text-warn' : w.tone === 'wait' ? 'bg-tint/[0.06] text-muted-foreground' : 'bg-select-soft text-primary')}>
                   {w.tone === 'work' ? <Spinner className="size-4" /> : <span className="soft-pulse size-2 rounded-full bg-current" />}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -137,7 +137,7 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
         </ul>
       )}
       {running && queuedLong && (
-        <p className={cn('rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed', queuedVeryLong ? 'bg-warn-soft text-warn' : 'bg-sun-soft text-foreground')}>
+        <p className={cn('rounded-xl border px-4 py-3 text-[13.5px] leading-relaxed', queuedVeryLong ? 'border-warn/25 bg-warn-soft text-warn' : 'border-line bg-subtle text-foreground')}>
           {queuedVeryLong
             ? 'GarlicSaves has had this save in its queue for over 5 minutes. That’s their side being busy, not your PC or PS5. It will move on by itself; you can also stop and try again later. Your save is safe either way.'
             : 'GarlicSaves is busy right now, so your save is waiting in their queue. It moves on by itself; nothing is wrong on your side.'}
@@ -161,56 +161,39 @@ export function JobLine({ job, stages }: { job: Job | null | undefined; stages: 
       )}
 
       {running && job.hint && <p className="text-[14px] leading-relaxed text-warn">{hintText(job.hint.code)}</p>}
-      {failed && <p className="rounded-2xl bg-bad-soft px-4 py-3 text-[14px] leading-relaxed text-bad">{errorText(job.error?.code, job.error?.detail, job.log)}</p>}
+      {failed && <p className="rounded-xl border border-bad/25 bg-bad-soft px-4 py-3 text-[13.5px] leading-relaxed text-bad">{errorText(job.error?.code, job.error?.detail, job.log)}</p>}
       {failed && entries.length > 0 && <JobDetails entries={entries} />}
     </div>
   );
 }
 
-/** The stages as a GPS route: done stops in mint, the current one pink with a flowing line to it, the rest hollow. */
+/** The stages as segments of one thin bar: done ones filled green, the current one filling in blue (by the files
+ * count when the engine has one, else a soft flowing fill), the rest empty. Their names sit under them. */
 function Route({ stages, at, running, failed, done, ratio }: { stages: string[]; at: number; running: boolean; failed: boolean; done: boolean; ratio: number | null }) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center" role="progressbar" aria-valuemin={0} aria-valuemax={stages.length} aria-valuenow={done ? stages.length : Math.max(0, at)} aria-label="Progress">
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-1" role="progressbar" aria-valuemin={0} aria-valuemax={stages.length} aria-valuenow={done ? stages.length : Math.max(0, at)} aria-label="Progress">
         {stages.map((s, i) => {
           const passed = done || at > i;
           const now = !done && at === i;
-          const last = i === stages.length - 1;
           return (
-            <div key={s} className={cn('flex items-center', !last && 'flex-1')}>
-              <motion.span
-                initial={false}
-                animate={{ scale: now ? 1 : 0.86 }}
-                className={cn(
-                  'relative grid size-3.5 shrink-0 place-items-center rounded-full',
-                  passed && 'bg-ok',
-                  now && (failed ? 'bg-bad' : 'bg-primary shadow-[0_0_0_5px_var(--select-soft)]'),
-                  !passed && !now && 'border-2 border-line-strong',
-                )}
-                title={stageText(s)}
-              >
-                {now && running && <span className="absolute inset-[-6px] animate-ping rounded-full bg-primary/25" />}
-              </motion.span>
-              {!last && (
-                <span className="relative mx-1.5 h-[3px] flex-1 overflow-hidden rounded-full bg-tint/[0.09]">
-                  {passed && <span className="absolute inset-0 rounded-full bg-ok/70" />}
-                  {now && running && (
-                    <motion.span
-                      className="route-flow absolute inset-y-0 left-0 rounded-full text-primary"
-                      initial={false}
-                      animate={{ width: ratio !== null ? `${Math.max(8, Math.round(ratio * 100))}%` : '100%' }}
-                      style={{ opacity: ratio !== null ? 1 : 0.55 }}
-                    />
-                  )}
-                </span>
+            <span key={s} title={stageText(s)} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-tint/[0.08]">
+              {passed && <motion.span initial={{ width: 0 }} animate={{ width: '100%' }} transition={{ duration: 0.5 }} className="absolute inset-y-0 left-0 rounded-full bg-ok" />}
+              {now && failed && <span className="absolute inset-0 rounded-full bg-bad" />}
+              {now && running && (
+                <motion.span
+                  className={cn('absolute inset-y-0 left-0 rounded-full bg-primary', ratio === null && 'bar-flow')}
+                  initial={false}
+                  animate={{ width: ratio !== null ? `${Math.max(6, Math.round(ratio * 100))}%` : '45%' }}
+                />
               )}
-            </div>
+            </span>
           );
         })}
       </div>
-      <div className="hidden justify-between gap-2 text-[11.5px] text-muted-foreground sm:flex">
+      <div className="hidden justify-between gap-2 text-[11.5px] text-faint sm:flex">
         {stages.map((s, i) => (
-          <span key={s} className={cn('max-w-[9rem] truncate', i === at && !done && 'font-semibold text-foreground', i > 0 && i < stages.length - 1 && 'text-center', i === stages.length - 1 && 'text-right')}>
+          <span key={s} className={cn('flex-1 truncate', i === at && !done && 'font-medium text-foreground', (done || at > i) && 'text-muted-foreground')}>
             {stageText(s)}
           </span>
         ))}
@@ -226,7 +209,7 @@ function JobDetails({ entries }: { entries: LogEntry[] }) {
     .map((e) => e.m ?? JSON.stringify(e))
     .join('\n');
   return (
-    <details className="group rounded-xl border border-line bg-tint/[0.03] text-[12.5px]">
+    <details className="group rounded-xl border border-line bg-subtle text-[12.5px]">
       <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-muted-foreground hover:text-foreground">
         Details from the engine
         <button

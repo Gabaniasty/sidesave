@@ -5,12 +5,16 @@ import { Toaster } from '@/components/ui/sonner';
 import { Boot } from './components/Boot';
 import { DemoPanel } from './components/DemoPanel';
 import { SavesWaitingBanner } from './components/SavesWaiting';
-import { type NavItem } from './components/AppSidebar';
 import { Intro } from './components/Intro';
 import { MusicProvider } from './components/MusicPlayer';
-import { SceneBackdrop } from './components/SceneBackdrop';
 import { StepCtx } from './components/layout';
-import { TopBar } from './components/TopBar';
+import { openHelp } from './components/HelpCenter';
+import { openLogs } from './lib/logsPanel';
+import { Assistant } from './shell/Assistant';
+import { EditorTabs, type EditorTab } from './shell/EditorTabs';
+import { Rail, type RailItem } from './shell/Rail';
+import { openChangelog, TopBar } from './shell/TopBar';
+import { useNotifySources } from './shell/useNotifySources';
 import { UpdateNotice } from './components/UpdateNotice';
 import { WhatsNew } from './components/WhatsNew';
 import { emptyDraft, lines, type Draft } from './lib/draft';
@@ -181,28 +185,31 @@ function Flow() {
   const editing = screen === 'edit' && !!slot;
   const [editTab, setEditTab] = useState('overview');
 
-  // The sidebar: the editor's sections while editing, else the seven steps.
-  const navItems: NavItem[] = editing
-    ? EDIT_NAV.map((t) => ({ id: t.id, label: t.label, icon: t.icon, count: groupCount(lines(draft), t.id) }))
-    : steps.map((s) => ({
-        id: s.id,
-        label: s.label,
-        icon: s.icon,
-        hint: s.failed ? 'Stopped. Open it to see why' : s.detail,
-        state: s.failed ? 'failed' : s.busy ? 'busy' : s.done ? 'done' : null,
-        disabled: locked || !s.open || s.id === 'send',
-      }));
+  // The rail: the eight steps (the editor's sections have their own bar above the editor).
+  const railItems: RailItem[] = steps.map((s) => ({
+    id: s.id,
+    label: s.label,
+    icon: s.icon,
+    detail: s.failed ? 'Stopped. Open it to see why' : s.detail,
+    state: s.failed ? 'failed' : s.busy ? 'busy' : s.done ? 'done' : null,
+    disabled: locked || !s.open || s.id === 'send',
+  }));
+  const editorTabs: EditorTab[] = EDIT_NAV.map((t) => ({ id: t.id, label: t.label, icon: t.icon, desc: t.desc, count: groupCount(lines(draft), t.id) }));
+  useNotifySources();
+  const openWhere = (to: string) => {
+    if (to === 'saves') setScreen('saves');
+    else if (to === 'help') openHelp();
+    else if (to === 'logs') openLogs();
+    else if (to === 'changelog') openChangelog();
+    else if (to === 'check') setScreen('check');
+    else if (to === 'copy') setScreen('copy');
+    else if (to === 'send' && state?.readyToUpload) setScreen('send');
+  };
 
   return (
-    <div className="relative isolate flex h-full bg-chrome">
-      {/* The window's own ground: a violet glow low on the left under the sidebar and one at the top right. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_420px_520px_at_0%_100%,var(--chrome-glow),transparent_70%),radial-gradient(ellipse_520px_200px_at_100%_0%,var(--chrome-glow),transparent_75%)]"
-      />
+    <div className="grain relative isolate flex h-full flex-col p-2">
       <Boot ready={ready} />
       <RecoveryBanner engine={engineHealth} />
-      <SavesWaitingBanner hidden={screen !== 'welcome'} onOpen={() => setScreen('saves')} />
       <Intro />
       {/* Only on the owner's ?demo address, not in the demo players can open from the "engine not running" screen. */}
       {isDemo() && new URLSearchParams(location.search).has('demo') && (
@@ -216,61 +223,56 @@ function Flow() {
           }}
         />
       )}
-      {screen === 'welcome' ? (
-        <motion.div
-          key="launcher"
-          className="relative flex h-full w-full flex-col"
-          initial={{ opacity: 0 }}
-          animate={ready ? { opacity: 1 } : undefined}
-          transition={{ duration: 0.5 }}
-        >
-          <Welcome onStart={resume} onSaves={() => setScreen('saves')} />
-        </motion.div>
-      ) : (
-        <div className="relative flex h-full w-full flex-col p-2 sm:p-3">
-          <SceneBackdrop />
-          <motion.div
-            className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[26px] border border-line bg-[var(--panel-glass)] shadow-[var(--panel-shadow)] backdrop-blur-2xl"
-            initial={{ opacity: 0, y: 14 }}
-            animate={ready ? { opacity: 1, y: 0 } : undefined}
-            transition={{ duration: 0.5, ease: [0.2, 0.7, 0.2, 1] }}
-          >
-            <TopBar
-              items={navItems}
-              active={editing ? editTab : current}
-              onPick={(id) => (editing ? setEditTab(id) : go(id as StepId))}
-              editing={editing}
-              right={
-                editing ? (
-                  <ExperimentalSwitch on={!safe} onChange={(v) => setSafe(!v)} />
-                ) : slot && ['choose', 'send', 'restore', 'done'].includes(screen) ? (
-                  <span className="hidden min-w-0 items-center gap-2 rounded-full bg-tint/[0.06] px-3 py-1.5 text-[12.5px] sm:flex">
-                    <span className="font-semibold text-primary">{slotTitle(slot)}</span>
-                    <span className="truncate text-muted-foreground">{missionName(slot)}</span>
-                  </span>
-                ) : undefined
-              }
-            />
-            <SavesWaitingBanner inline hidden={['send', 'restore', 'restoreAll', 'saves', 'offline'].includes(screen)} onOpen={() => setScreen('saves')} />
-            <StepCtx.Provider value={{ n, total: ORDER.length, label: HEAD[screen][1] }}>
-              <main className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={screen}
-                    className="relative flex min-h-0 flex-1 flex-col"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.18 }}
-                  >
-                    {screens()}
-                  </motion.div>
-                </AnimatePresence>
-              </main>
-            </StepCtx.Provider>
-          </motion.div>
+      <motion.div
+        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[18px] border border-line bg-panel shadow-[var(--panel-shadow)]"
+        initial={{ opacity: 0, y: 8, scale: 0.995 }}
+        animate={ready ? { opacity: 1, y: 0, scale: 1 } : undefined}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <TopBar
+          onSaves={() => setScreen('saves')}
+          onNote={openWhere}
+          middle={
+            slot && ['choose', 'edit', 'send', 'restore', 'done'].includes(screen) ? (
+              <span className="no-drag hidden min-w-0 items-center gap-2 rounded-full border border-line bg-subtle px-3 py-1 text-[12.5px] md:flex">
+                <span className="size-1.5 rounded-full bg-primary" />
+                <span className="font-medium">{slotTitle(slot)}</span>
+                <span className="truncate text-muted-foreground">{missionName(slot)}</span>
+              </span>
+            ) : undefined
+          }
+        />
+        <SavesWaitingBanner inline hidden={['send', 'restore', 'restoreAll', 'saves', 'offline'].includes(screen)} onOpen={() => setScreen('saves')} />
+        <div className="flex min-h-0 flex-1">
+          <Rail
+            items={railItems}
+            active={current}
+            onPick={(id) => go(id as StepId)}
+            onHome={() => setScreen('welcome')}
+            onSaves={() => setScreen('saves')}
+            onHelp={openHelp}
+            home={screen === 'welcome'}
+            saves={screen === 'saves'}
+          />
+          <StepCtx.Provider value={{ n, total: ORDER.length, label: HEAD[screen][1] }}>
+            <main className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+              {editing && <EditorTabs tabs={editorTabs} active={editTab} onPick={setEditTab} right={<ExperimentalSwitch on={!safe} onChange={(v) => setSafe(!v)} />} />}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={screen}
+                  className="relative flex min-h-0 flex-1 flex-col"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                >
+                  {screens()}
+                </motion.div>
+              </AnimatePresence>
+            </main>
+          </StepCtx.Provider>
+          {screen !== 'edit' && <Assistant screen={screen} onAction={openWhere} />}
         </div>
-      )}
+      </motion.div>
     </div>
   );
 

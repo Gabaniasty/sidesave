@@ -61,7 +61,7 @@ export function DemoPanel({ screen, onOpen }: { screen: string; onOpen: (s: Demo
   return (
     <>
       <ChangelogDialog open={news} onClose={() => setNews(false)} entries={ALL.slice(0, 1)} title={`What's new in ${ALL[0]?.version ?? ''}`} subtitle="GTA 6 Unlocks updated itself. Here's what changed." />
-      <div className="no-drag fixed bottom-3 left-3 z-[60] flex flex-col items-start gap-2">
+      <div className="no-drag fixed bottom-3 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2">
         {open && (
           <div className="flex max-h-[min(78vh,720px)] w-[300px] flex-col overflow-hidden rounded-2xl border border-line bg-[var(--panel)] shadow-[var(--lift-2)]">
             <div className="flex items-center gap-2 border-b border-line px-4 py-3">

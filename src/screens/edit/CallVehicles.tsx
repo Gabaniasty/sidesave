@@ -2,9 +2,9 @@ import { Check, Plane, Plus, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '../../components/ui';
 import { vehiclePic, type ArtMap } from '../../lib/art';
-import { cn } from '../../lib/cn';
+import { Chip } from '../../kit/Page';
 import type { Draft } from '../../lib/draft';
-import { Chips, ExperimentalTag, Explain, Section, Why } from './common';
+import { Chips, ExperimentalTag, Explain, Group, List, ListRow, Why } from './common';
 import type { Spot, Standout } from './Standouts';
 
 type Model = { model: string; name: string; label: string; class: string; callable?: boolean; slotCar?: boolean; armed?: { config: number; weapons: string[] } | null; crashWarn?: boolean };
@@ -85,99 +85,102 @@ export function CallVehicles({
     setDraft((d) => ({ ...d, garageCalls: (d.garageCalls ?? []).map((x) => (x.id === id ? f(x) : x)) }));
 
   return (
-    <Section
+    <Group
       title="Aircraft and military vehicles"
-      note="Planes, helicopters, tanks and the game’s aircraft standouts, parked in a garage spot under a road car’s name and called with the ScooterBrothers app on the phone."
       action={<ExperimentalTag label="Experimental" />}
+      note="Planes, helicopters, tanks and the game’s aircraft standouts, parked in a garage spot under a road car’s name and called with the ScooterBrothers app on the phone."
     >
       {safe ? (
         <Why>This is experimental. Turn on Experimental features at the top to call aircraft and military vehicles.</Why>
       ) : (
         <>
-          <div className="flex flex-col gap-1.5 rounded-xl bg-warn-soft px-4 py-3 text-[12.5px] leading-relaxed text-warn">
+          <div className="flex flex-col gap-2 rounded-xl border border-warn/25 bg-warn-soft px-4 py-3.5 text-[13.5px] leading-relaxed text-warn">
             <p>{HOW}</p>
             <p className="text-foreground/80">{TESTED}</p>
             {crashWarn && <p>{crashWarn}</p>}
           </div>
+
+          {picks.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h4 className="text-[15px] font-semibold">Picked</h4>
+              <List>
+                {picks.map((p) => {
+                  const m = byModel.get(p.model);
+                  return (
+                    <div key={p.id} className="flex flex-col gap-3 border-b border-line bg-select-soft/50 px-5 py-4 last:border-b-0">
+                      <div className="flex items-center gap-4">
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="text-[15px] font-medium">{p.label}</span>
+                          <span className="text-[13px] text-muted-foreground">Into {p.spotLabel}</span>
+                        </span>
+                        <Button variant="secondary" size="sm" onClick={() => setDraft((d) => ({ ...d, garageCalls: (d.garageCalls ?? []).filter((x) => x.id !== p.id) }))}>
+                          <X className="size-3.5" /> Remove
+                        </Button>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                        <label className="flex items-center gap-2.5 text-[13.5px] text-muted-foreground">
+                          Road car’s slot
+                          <select
+                            value={p.slotModel}
+                            onChange={(e) => change(p.id, (x) => ({ ...x, slotModel: e.target.value, slotLabel: slotName(e.target.value) }))}
+                            className="h-9 max-w-[14rem] rounded-lg border border-line-strong bg-panel px-2.5 text-[13.5px] text-foreground outline-none focus:border-primary/60 focus:ring-4 focus:ring-select-soft"
+                          >
+                            {slotCars.map((sc) => (
+                              <option key={sc.model} value={sc.model}>
+                                {sc.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {!p.standout && m?.armed && (
+                          <label className="flex items-center gap-2.5 text-[13.5px]" title="The game’s configuration of this model with the most weapon mounts. Not tested on a PS5.">
+                            <input type="checkbox" checked={!!p.armed} onChange={(e) => change(p.id, (x) => ({ ...x, armed: e.target.checked || undefined }))} className="size-4 accent-[var(--color-primary)]" />
+                            Armed build <span className="text-muted-foreground">(not tested on a PS5)</span>
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </List>
+              <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                <Check className="size-3.5" /> In ScooterBrothers each one shows under its road car’s name.
+              </p>
+            </div>
+          )}
+
           <Chips
             label="Kind"
             value={filter}
             onChange={(v) => setFilter(v as Filter)}
             options={(['All', 'Aircraft', 'Military', 'Standouts'] as Filter[]).map((f) => ({ value: f, label: f === 'Standouts' ? 'Aircraft standouts' : f, count: counts(f) }))}
           />
-          {filter === 'Standouts' && <p className="text-[12.5px] text-muted-foreground">{STANDOUT}</p>}
-          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {filter === 'Standouts' && <p className="text-[13.5px] leading-relaxed text-muted-foreground">{STANDOUT}</p>}
+          <List>
             {shown.map((c) => {
               const n = picks.filter((p) => p.model === c.model && (p.standout ?? '') === (c.standout ?? '')).length;
               return (
-                <li key={c.key} className={cn('flex items-center gap-3 rounded-xl border p-2', n ? 'border-select bg-select-soft' : 'border-line bg-surface')}>
-                  <span className="thumb-bg grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded-lg">
-                    {c.pic ? <img src={c.pic} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Plane className="size-5 text-white/60" strokeWidth={1.5} />}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-[13.5px] font-medium" title={c.title}>{c.title}</span>
-                    <span className="truncate text-[11.5px] text-muted-foreground">
-                      {c.standout ? `Standout · ${c.base}` : c.cls}
-                      {c.armed ? ' · armed build available' : ''}
-                      {n ? ` · ${n} picked` : ''}
-                    </span>
-                  </span>
-                  <Explain why={full ?? undefined}>
-                    <Button variant="secondary" size="sm" disabled={!!full || !def} onClick={() => add(c)} aria-label={`Add ${c.title}`}>
-                      <Plus className="size-3.5" /> Add
-                    </Button>
-                  </Explain>
-                </li>
+                <ListRow
+                  key={c.key}
+                  picture={c.pic}
+                  icon={Plane}
+                  picked={n > 0}
+                  title={c.title}
+                  tag={n > 0 ? <Chip tone="select">{n} picked</Chip> : undefined}
+                  note={`${c.standout ? `Standout · ${c.base}` : c.cls}${c.armed ? ' · armed build available' : ''}`}
+                  right={
+                    <Explain why={full ?? undefined}>
+                      <Button variant="secondary" size="sm" disabled={!!full || !def} onClick={() => add(c)} aria-label={`Add ${c.title}`}>
+                        <Plus className="size-3.5" /> Add
+                      </Button>
+                    </Explain>
+                  }
+                />
               );
             })}
-          </ul>
-
-          {picks.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <h4 className="text-[13.5px] font-semibold">Picked</h4>
-              <ul className="flex flex-col gap-2">
-                {picks.map((p) => {
-                  const m = byModel.get(p.model);
-                  return (
-                    <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-primary/30 bg-select-soft px-3 py-2 text-[13px]">
-                      <span className="flex min-w-0 flex-col">
-                        <span className="font-medium">{p.label}</span>
-                        <span className="text-[11.5px] text-muted-foreground">Into {p.spotLabel}</span>
-                      </span>
-                      <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                        Road car’s slot
-                        <select
-                          value={p.slotModel}
-                          onChange={(e) => change(p.id, (x) => ({ ...x, slotModel: e.target.value, slotLabel: slotName(e.target.value) }))}
-                          className="max-w-[12rem] rounded-md border border-line bg-surface px-1.5 py-1 text-[12.5px] text-foreground"
-                        >
-                          {slotCars.map((sc) => (
-                            <option key={sc.model} value={sc.model}>
-                              {sc.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      {!p.standout && m?.armed && (
-                        <label className="flex items-center gap-1.5 text-[12px]" title="The game’s configuration of this model with the most weapon mounts. Not tested on a PS5.">
-                          <input type="checkbox" checked={!!p.armed} onChange={(e) => change(p.id, (x) => ({ ...x, armed: e.target.checked || undefined }))} className="size-4 accent-[var(--color-primary)]" />
-                          Armed build <span className="text-muted-foreground">(not tested on a PS5)</span>
-                        </label>
-                      )}
-                      <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setDraft((d) => ({ ...d, garageCalls: (d.garageCalls ?? []).filter((x) => x.id !== p.id) }))}>
-                        <X className="size-3.5" /> Remove
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                <Check className="size-3.5" /> In ScooterBrothers each one shows under its road car’s name.
-              </p>
-            </div>
-          )}
+          </List>
         </>
       )}
-    </Section>
+    </Group>
   );
 }

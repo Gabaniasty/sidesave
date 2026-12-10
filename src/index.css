@@ -1,154 +1,154 @@
 @import "tailwindcss";
-@import "@fontsource-variable/archivo/wdth.css";
-@import "@fontsource-variable/instrument-sans/wdth.css";
+@import "@fontsource-variable/inter";
 @import "@fontsource-variable/geist-mono";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* Leonida — GTA 6 Unlocks' own design system (v0.3.0). Colours from the game's sunset and night: ink-violet grounds,
-   one Vice-pink accent for what you act on, sun-peach for highlights, and mint / amber / red only ever for fine /
-   needs you / stopped (always with words, never colour alone). Archivo, expanded, for headings and numbers; Instrument
-   Sans for everything you read. Light ("day") is :root, dark ("night") is .dark. `tint` is the theme's ink for soft
-   overlays (hover, wells, hairlines). `chrome` is the window's outer ground and must match electron/main.cjs. */
+/* Calm — GTA 6 Unlocks' design system (0.5.0). Quiet and minimal: an off-white grey ground, white cards with hairline
+   borders and soft wide shadows, Inter for everything, one blue accent for what's selected or moving, and dark ink pills
+   for the one thing to do next. Green / amber / red only ever for fine / needs you / stopped, always with words.
+   Light is :root, dark is .dark (the same layout on a deep blue-grey). `tint` is the theme's ink for soft overlays
+   (hover, wells). `chrome` is the window's outer ground and must match electron/main.cjs. */
 :root {
   color-scheme: light;
 
-  --background: #fff4ec;
-  --foreground: #1a0f2e;
+  --background: #f2f4f7;
+  --foreground: #101828;
   --card: #ffffff;
-  --card-foreground: #1a0f2e;
+  --card-foreground: #101828;
   --popover: #ffffff;
-  --popover-foreground: #1a0f2e;
-  --primary: #d42a62;
+  --popover-foreground: #101828;
+  --primary: #155eef;
   --primary-foreground: #ffffff;
-  --secondary: #ffe8da;
-  --secondary-foreground: #1a0f2e;
-  --muted: #ffe8da;
-  --muted-foreground: #5e5475;
-  --accent: #ffe1cf;
-  --accent-foreground: #1a0f2e;
-  --destructive: #d33a4e;
-  --border: rgb(26 15 46 / 0.1);
-  --input: rgb(26 15 46 / 0.16);
-  --ring: #d42a62;
-  --radius: 1rem;
+  --secondary: #f2f4f7;
+  --secondary-foreground: #101828;
+  --muted: #f2f4f7;
+  --muted-foreground: #475467;
+  --accent: #eff4ff;
+  --accent-foreground: #101828;
+  --destructive: #d92d20;
+  --border: #eaecf0;
+  --input: #d0d5dd;
+  --ring: #155eef;
+  --radius: 0.75rem;
 
-  --tint: #1a0f2e;
+  --tint: #101828;
   --bg: var(--background);
-  --chrome: #fff4ec;
+  --chrome: #f2f4f7;
   --panel: #ffffff;
-  --panel-glass: rgb(255 250 246 / 0.86);
-  --surface: #fff0e6;
-  --raised: #ffe8da;
-  --subtle: rgb(26 15 46 / 0.04);
-  --line: rgb(26 15 46 / 0.09);
-  --line-strong: rgb(26 15 46 / 0.17);
+  --panel-glass: #ffffff;
+  --surface: #f9fafb;
+  --raised: #f2f4f7;
+  --subtle: #f9fafb;
+  --line: #eaecf0;
+  --line-strong: #d0d5dd;
   --ink: var(--foreground);
+  --ink-button: #101828;
+  --ink-button-fg: #ffffff;
+  --faint: #98a2b3;
   --on-primary: var(--primary-foreground);
-  --select: #c21f56;
-  --select-soft: rgb(212 42 98 / 0.1);
-  --sun: #e2763f;
-  --sun-soft: rgb(226 118 63 / 0.13);
-  --ok: #18a66e;
-  --ok-soft: rgb(24 166 110 / 0.11);
-  --warn: #b7741a;
-  --warn-soft: rgb(230 160 40 / 0.16);
-  --bad: #d33a4e;
-  --bad-soft: rgb(211 58 78 / 0.1);
-  --glow: rgb(212 42 98 / 0.35);
-  --frost: rgb(255 250 246 / 0.82);
-  --art-opacity: 0.5;
-  --art-glow: rgb(255 140 110 / 0.2);
-  --art-glow-2: rgb(212 42 98 / 0.1);
-  --chrome-glow: rgb(255 150 110 / 0.22);
-  --glass-shadow: 0 1px 2px rgb(26 15 46 / 0.05);
-  --panel-shadow: 0 1px 3px rgb(26 15 46 / 0.06), 0 18px 50px -24px rgb(120 40 60 / 0.25);
+  --select: #155eef;
+  --select-soft: #eff4ff;
+  --sun: #6938ef;
+  --sun-soft: #f4f3ff;
+  --ok: #079455;
+  --ok-soft: #ecfdf3;
+  --warn: #dc6803;
+  --warn-soft: #fffaeb;
+  --bad: #d92d20;
+  --bad-soft: #fef3f2;
+  --glow: rgb(21 94 239 / 0.25);
+  --frost: #ffffff;
+  --art-opacity: 1;
+  --art-glow: transparent;
+  --art-glow-2: transparent;
+  --chrome-glow: transparent;
+  --glass-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+  --panel-shadow: 0 4px 40px rgb(16 24 40 / 0.08);
 
-  --loader-a: #d42a62;
-  --loader-b: #e2763f;
-  --loader-glow: rgb(212 42 98 / 0.3);
-  --accent-red: #d33a4e;
-  --accent-red-soft: rgb(211 58 78 / 0.1);
-  --accent-gold: #b7741a;
-  --accent-gold-soft: rgb(230 160 40 / 0.14);
-  --lift-1: 0 1px 3px rgb(26 15 46 / 0.07), 0 12px 28px -18px rgb(120 40 60 / 0.28);
-  --lift-2: 0 4px 12px rgb(26 15 46 / 0.08), 0 26px 52px -24px rgb(120 40 60 / 0.36);
-  --stamp: #1a0f2e;
-  --stamp-ink: #d42a62;
-  --stamp-paper: #fffaf5;
+  --loader-a: #155eef;
+  --loader-b: #84adff;
+  --loader-glow: transparent;
+  --accent-red: #d92d20;
+  --accent-red-soft: #fef3f2;
+  --accent-gold: #dc6803;
+  --accent-gold-soft: #fffaeb;
+  --lift-1: 0 1px 2px rgb(16 24 40 / 0.05);
+  --lift-2: 0 4px 40px rgb(16 24 40 / 0.08);
+  --stamp: #101828;
+  --stamp-ink: #155eef;
+  --stamp-paper: #ffffff;
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: #120d26;
-  --foreground: #fff3ea;
-  --card: #1b1538;
-  --card-foreground: #fff3ea;
-  --popover: #221a44;
-  --popover-foreground: #fff3ea;
-  --primary: #ff6b9a;
-  --primary-foreground: #1a0f2e;
-  --secondary: #251d4a;
-  --secondary-foreground: #fff3ea;
-  --muted: #221a44;
-  --muted-foreground: #b9aed6;
-  --accent: #2a2152;
-  --accent-foreground: #fff3ea;
-  --destructive: #ff5a6e;
-  --border: rgb(255 243 234 / 0.08);
-  --input: rgb(255 243 234 / 0.14);
-  --ring: #ff6b9a;
+  --background: #0c111d;
+  --foreground: #f5f5f6;
+  --card: #161b26;
+  --card-foreground: #f5f5f6;
+  --popover: #161b26;
+  --popover-foreground: #f5f5f6;
+  --primary: #528bff;
+  --primary-foreground: #ffffff;
+  --secondary: #1f242f;
+  --secondary-foreground: #f5f5f6;
+  --muted: #1f242f;
+  --muted-foreground: #94969c;
+  --accent: #172244;
+  --accent-foreground: #f5f5f6;
+  --destructive: #f97066;
+  --border: #1f242f;
+  --input: #333741;
+  --ring: #528bff;
 
-  --tint: #fff3ea;
-  --chrome: #120d26;
-  --panel: #1b1538;
-  --panel-glass: rgb(24 18 50 / 0.84);
-  --surface: #221a44;
-  --raised: #251d4a;
-  --subtle: rgb(255 243 234 / 0.04);
-  --line: rgb(255 243 234 / 0.08);
-  --line-strong: rgb(255 243 234 / 0.16);
-  --select: #ff8fb3;
-  --select-soft: rgb(255 107 154 / 0.15);
-  --sun: #ffb088;
-  --sun-soft: rgb(255 176 136 / 0.14);
-  --ok: #5ee6b0;
-  --ok-soft: rgb(94 230 176 / 0.12);
-  --warn: #ffc15e;
-  --warn-soft: rgb(255 193 94 / 0.14);
-  --bad: #ff5a6e;
-  --bad-soft: rgb(255 90 110 / 0.14);
-  --glow: rgb(255 107 154 / 0.45);
-  --frost: rgb(34 26 68 / 0.66);
-  --art-opacity: 0.62;
-  --art-glow: rgb(255 107 154 / 0.2);
-  --art-glow-2: rgb(255 176 136 / 0.12);
-  --chrome-glow: rgb(255 107 154 / 0.16);
+  --tint: #f5f5f6;
+  --chrome: #0c111d;
+  --panel: #161b26;
+  --panel-glass: #161b26;
+  --surface: #13161b;
+  --raised: #1f242f;
+  --subtle: #13161b;
+  --line: #1f242f;
+  --line-strong: #333741;
+  --ink-button: #f5f5f6;
+  --ink-button-fg: #0c111d;
+  --faint: #61646c;
+  --select: #84adff;
+  --select-soft: rgb(82 139 255 / 0.14);
+  --sun: #9b8afb;
+  --sun-soft: rgb(155 138 251 / 0.14);
+  --ok: #47cd89;
+  --ok-soft: rgb(71 205 137 / 0.12);
+  --warn: #fdb022;
+  --warn-soft: rgb(253 176 34 / 0.12);
+  --bad: #f97066;
+  --bad-soft: rgb(249 112 102 / 0.12);
+  --glow: rgb(82 139 255 / 0.3);
+  --frost: #161b26;
   --glass-shadow: none;
-  --panel-shadow: 0 0 0 1px rgb(255 243 234 / 0.04), 0 40px 120px -30px rgb(6 3 16 / 0.9);
+  --panel-shadow: 0 0 0 1px rgb(255 255 255 / 0.03), 0 24px 60px -20px rgb(0 0 0 / 0.6);
 
-  --loader-a: #ff6b9a;
-  --loader-b: #ffb088;
-  --loader-glow: rgb(255 107 154 / 0.45);
-  --accent-red: #ff5a6e;
-  --accent-red-soft: rgb(255 90 110 / 0.14);
-  --accent-gold: #ffc15e;
-  --accent-gold-soft: rgb(255 193 94 / 0.14);
-  --lift-1: 0 2px 6px rgb(6 3 16 / 0.4), 0 12px 30px -14px rgb(6 3 16 / 0.6);
-  --lift-2: 0 8px 22px rgb(6 3 16 / 0.5), 0 30px 64px -22px rgb(6 3 16 / 0.72);
-  --stamp: #fff3ea;
-  --stamp-ink: #e0336b;
-  --stamp-paper: #fff3ea;
+  --loader-a: #528bff;
+  --loader-b: #84adff;
+  --accent-red: #f97066;
+  --accent-red-soft: rgb(249 112 102 / 0.12);
+  --accent-gold: #fdb022;
+  --accent-gold-soft: rgb(253 176 34 / 0.12);
+  --lift-1: 0 1px 2px rgb(0 0 0 / 0.3);
+  --lift-2: 0 12px 40px -12px rgb(0 0 0 / 0.6);
+  --stamp: #f5f5f6;
+  --stamp-ink: #528bff;
+  --stamp-paper: #161b26;
 }
 
 @theme inline {
-  --font-sans: "Instrument Sans Variable", "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Mono", monospace;
-  --font-heading: "Archivo Variable", "Segoe UI Variable Display", ui-sans-serif, sans-serif;
-  --font-display: "Archivo Variable", "Segoe UI Black", ui-sans-serif, sans-serif;
+  --font-heading: "Inter Variable", "Segoe UI Variable Display", ui-sans-serif, sans-serif;
+  --font-display: "Inter Variable", "Segoe UI Variable Display", ui-sans-serif, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -196,6 +196,9 @@
   --color-sun: var(--sun);
   --color-sun-soft: var(--sun-soft);
   --color-raised: var(--raised);
+  --color-faint: var(--faint);
+  --color-ink-button: var(--ink-button);
+  --color-ink-button-fg: var(--ink-button-fg);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -216,20 +219,20 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
-    font-size: 15px;
+    font-size: 14px;
     letter-spacing: 0;
+    font-feature-settings: "cv11", "ss01";
   }
   h1,
   h2,
   h3 {
     font-family: var(--font-heading);
-    font-stretch: 118%;
-    font-weight: 750;
+    font-weight: 600;
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
   .font-display {
-    font-stretch: 125%;
+    font-weight: 600;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -276,18 +279,16 @@ dialog *,
 
 /* A section inside the panel: frosted, so the artwork behind the panel shows through softly. */
 .glass {
-  background: var(--frost);
+  background: var(--panel);
   border: 1px solid var(--line);
-  box-shadow: var(--glass-shadow), var(--lift-1);
-  backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: var(--glass-shadow);
   transition:
     box-shadow 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
     transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
     border-color 0.3s ease;
 }
 .frost {
-  background: var(--frost);
-  backdrop-filter: blur(18px) saturate(1.25);
+  background: var(--panel);
 }
 
 /* The artwork behind the content panel (PanelArt): fades out to the left and downwards into the panel. */
@@ -463,18 +464,33 @@ dialog *,
 /* Display type: Archivo at its widest. */
 .display {
   font-family: var(--font-display);
-  font-stretch: 125%;
-  font-weight: 850;
-  letter-spacing: -0.03em;
-  line-height: 1;
-}
-.eyebrow {
-  font-family: var(--font-heading);
-  font-stretch: 112%;
   font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+/* Small labels in mono, the quiet "system" voice. */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-weight: 500;
   font-size: 11.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* The window's ground: a fine grain over the grey, as on paper. */
+.grain {
+  background-color: var(--background);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* A list of links where the one under the pointer stands out and the others step back (the top bar, menus). */
+.dim-others:hover > * {
+  opacity: 0.5;
+}
+.dim-others > * {
+  transition: opacity 0.2s ease, background-color 0.3s ease, color 0.2s ease;
+}
+.dim-others:hover > *:hover {
+  opacity: 1;
 }
 
 /* Thin scrollbars inside the panels (in the base layer, so a utility like [scrollbar-width:none] still wins) */

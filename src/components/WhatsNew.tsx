@@ -124,7 +124,7 @@ export function ChangelogDialog({
             animate={{ y: 0, scale: 1 }}
             exit={{ y: 8, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-            className="glass flex max-h-[80vh] w-[min(600px,100%)] flex-col overflow-hidden rounded-3xl"
+            className="glass flex max-h-[80vh] w-[min(600px,100%)] flex-col overflow-hidden rounded-[20px] shadow-[var(--lift-2)]"
           >
             <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
               <div className="flex items-center gap-3">

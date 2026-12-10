@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('sidesave', {
   version: () => ipcRenderer.invoke('app:version'),
+  pcName: () => ipcRenderer.invoke('app:host'),
   onUpdate: (cb) => {
     const fn = (_e, info) => cb(info);
     ipcRenderer.on('update:status', fn);

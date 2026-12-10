@@ -60,10 +60,10 @@ export function LeonidaMap({ pins, here, target, onPick }: { pins: MapPin[]; her
   const keep = `scale(${1 / view.z})`; // dots keep their size when zoomed
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-3">
       <div
         ref={box}
-        className={cn('relative mx-auto w-full touch-none overflow-hidden rounded-2xl border border-line bg-[#2fb7d4] select-none', view.z > 1 && 'cursor-grab')}
+        className={cn('relative mx-auto w-full touch-none overflow-hidden rounded-2xl border border-line bg-[#2fb7d4] shadow-[var(--glass-shadow)] select-none', view.z > 1 && 'cursor-grab')}
         style={{ aspectRatio: `${MAP_SIZE.w} / ${MAP_SIZE.h}`, maxWidth: `calc(74vh * ${MAP_SIZE.w / MAP_SIZE.h})` }}
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest('button')) return;
@@ -107,27 +107,27 @@ export function LeonidaMap({ pins, here, target, onPick }: { pins: MapPin[]; her
           {t && target && (
             <span className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full" style={{ left: `${t.x}%`, top: `${t.y}%` }}>
               <span className="flex flex-col items-center" style={{ transform: keep, transformOrigin: '50% 100%' }}>
-                <span className="mb-1 rounded-md bg-primary px-2 py-0.5 text-[12px] font-medium whitespace-nowrap text-primary-foreground shadow-lg">{target.name}</span>
+                <span className="mb-1 rounded-md bg-primary px-2 py-0.5 text-[12px] font-medium whitespace-nowrap text-primary-foreground shadow-[var(--lift-2)]">{target.name}</span>
                 <span className="-mb-[7px] size-3.5 rounded-full bg-primary ring-[3px] ring-white" />
               </span>
             </span>
           )}
         </div>
-        <div className="absolute top-2.5 right-2.5 flex flex-col overflow-hidden rounded-xl border border-black/10 bg-white/90 text-black shadow-md backdrop-blur">
-          <button type="button" aria-label="Zoom in" onClick={() => zoomAt(1.5)} className="grid size-8 place-items-center hover:bg-black/5">
+        <div className="absolute top-2.5 right-2.5 flex flex-col overflow-hidden rounded-xl border border-line bg-panel/95 text-foreground shadow-[var(--lift-2)] backdrop-blur">
+          <button type="button" aria-label="Zoom in" onClick={() => zoomAt(1.5)} className="grid size-8 place-items-center text-muted-foreground transition-colors hover:bg-tint/[0.05] hover:text-foreground">
             <Plus className="size-4" />
           </button>
-          <button type="button" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.5)} className="grid size-8 place-items-center border-t border-black/10 hover:bg-black/5">
+          <button type="button" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.5)} className="grid size-8 place-items-center border-t border-line text-muted-foreground transition-colors hover:bg-tint/[0.05] hover:text-foreground">
             <Minus className="size-4" />
           </button>
           {view.z > 1 && (
-            <button type="button" aria-label="Show all of Leonida" onClick={() => setView({ z: 1, x: 0, y: 0 })} className="grid size-8 place-items-center border-t border-black/10 hover:bg-black/5">
+            <button type="button" aria-label="Show all of Leonida" onClick={() => setView({ z: 1, x: 0, y: 0 })} className="grid size-8 place-items-center border-t border-line text-muted-foreground transition-colors hover:bg-tint/[0.05] hover:text-foreground">
               <RotateCcw className="size-3.5" />
             </button>
           )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-muted-foreground">
         <Key className="border-[2.5px] border-ok bg-ok/25" label="You now" />
         <Key className="bg-primary ring-2 ring-white" label="Your pick" />
         <Key className="bg-[#f5c542] ring-1 ring-black/60" label="Bank" />

@@ -1,11 +1,12 @@
-import { AlertTriangle, Check, Copy, Download, FileUp, Loader2, Plus, Search, Send, X } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Download, FileUp, Plus, Search, Send, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/cn';
+import { Ring } from '../../kit/Loader';
 import type { Draft } from '../../lib/draft';
 import { copyText, download } from '../../lib/outfitShare';
 import { api } from '../../lib/sg';
-import { ExperimentalTag, Section, Why } from './common';
+import { ExperimentalTag, Group, List, ListRow, Why } from './common';
 import type { Spot } from './Standouts';
 
 // engine vehicleshare.py's refusals, in plain words (upstream ui/app.js vsErr)
@@ -65,27 +66,27 @@ export function ShareCar({ file, carKey, label, can, why }: { file: string; carK
   };
   if (!can)
     return (
-      <span className="text-[11.5px] text-muted-foreground" title={why ? vsSay(why) : undefined}>
+      <span className="text-[13px] text-muted-foreground" title={why ? vsSay(why) : undefined}>
         Can’t be shared{why ? `: ${vsSay(why).replace(/\.$/, '')}` : ''}.
       </span>
     );
   return (
-    <span className="relative self-start">
-      <Button variant="ghost" size="sm" onClick={make} aria-expanded={open}>
-        <Send className="size-3.5" /> Share
+    <span className="flex flex-col items-end gap-2">
+      <Button variant="secondary" size="sm" onClick={make} aria-expanded={open}>
+        <Send className="size-3.5" /> {open ? 'Hide code' : 'Share'}
       </Button>
       {open && (
-        <span role="group" aria-label={`Share ${label}`} className="absolute bottom-full left-0 z-20 mb-1 flex w-72 flex-col gap-1.5 rounded-xl border border-line bg-surface p-2 shadow-lg">
+        <span role="group" aria-label={`Share ${label}`} className="flex w-72 flex-col gap-2 rounded-xl border border-line bg-subtle p-3 text-left">
           {!r && (
-            <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" /> Making the code…
+            <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+              <Ring className="size-3.5" /> Making the code…
             </span>
           )}
-          {r?.err && <span className="text-[12px] text-warn">{vsSay(r.err)}</span>}
+          {r?.err && <span className="text-[13px] leading-relaxed text-warn">{vsSay(r.err)}</span>}
           {r?.code && (
             <>
-              <code className="max-h-16 overflow-hidden rounded-md bg-tint/[0.05] px-1.5 py-1 font-mono text-[10.5px] break-all text-muted-foreground">{r.code}</code>
-              <span className="flex gap-1">
+              <code className="max-h-20 overflow-hidden rounded-lg border border-line bg-panel px-2 py-1.5 font-mono text-[12px] leading-snug break-all text-muted-foreground">{r.code}</code>
+              <span className="flex flex-wrap gap-1.5">
                 <Button variant="secondary" size="sm" onClick={async () => setMsg((await copyText(r.code!)) ? 'Code copied.' : 'Couldn’t copy the code. Use Download file instead.')}>
                   <Copy className="size-3.5" /> Copy code
                 </Button>
@@ -95,10 +96,10 @@ export function ShareCar({ file, carKey, label, can, why }: { file: string; carK
                   </Button>
                 )}
               </span>
-              <span className="text-[11px] leading-snug text-muted-foreground">{r.length?.toLocaleString('en-US')} characters. Its plate and phone name go with it; its trunk’s contents don’t.</span>
+              <span className="text-[12.5px] leading-relaxed text-muted-foreground">{r.length?.toLocaleString('en-US')} characters. Its plate and phone name go with it; its trunk’s contents don’t.</span>
             </>
           )}
-          {msg && <span role="status" className="text-[11.5px] text-ok">{msg}</span>}
+          {msg && <span role="status" className="text-[12.5px] text-ok">{msg}</span>}
         </span>
       )}
     </span>
@@ -216,16 +217,18 @@ export function ImportSharedCar({
     setPlate('');
   };
 
+  const field = 'flex flex-col gap-1.5 text-[13.5px] font-medium text-foreground';
+  const input = 'h-9 rounded-lg border border-line-strong bg-panel px-2.5 text-[13.5px] font-normal text-foreground outline-none focus:border-primary/60 focus:ring-4 focus:ring-select-soft';
   return (
-    <Section
+    <Group
       title="Import a shared car"
-      note="Paste a vehicle code someone shared (it starts with SGV1-), or open a vehicle file (.sgvehicle.json). It goes into a free garage spot or in place of one of your cars, with its parts, paint and upgrades."
       action={<ExperimentalTag label="Experimental" />}
+      note="Paste a vehicle code someone shared (it starts with SGV1-), or open a vehicle file (.sgvehicle.json). It goes into a free garage spot or in place of one of your cars, with its parts, paint and upgrades."
     >
       {safe ? (
         <Why>Importing a shared car is experimental: two shared cars have loaded on one PS5. Turn on Experimental features at the top to use it.</Why>
       ) : (
-        <>
+        <div className="flex flex-col gap-4 rounded-2xl border border-line bg-panel p-5 shadow-[var(--glass-shadow)]">
           <textarea
             aria-label="Vehicle code"
             rows={2}
@@ -234,13 +237,13 @@ export function ImportSharedCar({
             placeholder="SGV1-…"
             spellCheck={false}
             autoComplete="off"
-            className="w-full rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] text-foreground"
+            className="w-full rounded-lg border border-line-strong bg-panel px-3 py-2 font-mono text-[13px] text-foreground outline-none focus:border-primary/60 focus:ring-4 focus:ring-select-soft"
           />
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => read({ code: text })} disabled={busy || !text.trim()}>
+            <Button variant="secondary" size="sm" onClick={() => read({ code: text })} disabled={busy || !text.trim()}>
               <Search className="size-3.5" /> Read the code
             </Button>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 text-[12.5px] hover:border-line-strong">
+            <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-line-strong bg-panel px-3.5 text-[13px] font-medium hover:bg-subtle">
               <FileUp className="size-3.5" /> Open vehicle file
               <input
                 type="file"
@@ -256,19 +259,23 @@ export function ImportSharedCar({
               />
             </label>
           </div>
-          {busy && <p className="text-[12.5px] text-muted-foreground" role="status">Reading…</p>}
+          {busy && (
+            <p className="flex items-center gap-2 text-[13.5px] text-muted-foreground" role="status">
+              <Ring className="size-3.5" /> Reading…
+            </p>
+          )}
           {err && (
-            <p role="alert" className="flex items-start gap-2 rounded-lg bg-bad/10 px-3 py-2 text-[12.5px] text-bad">
+            <p role="alert" className="flex items-start gap-2 rounded-xl bg-bad-soft px-4 py-3 text-[13.5px] text-bad">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {vsSay(err)}
             </p>
           )}
 
           {list && list.length > 1 && (
-            <fieldset className="flex flex-col gap-1">
-              <legend className="text-[12px] text-muted-foreground">Cars in this file</legend>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-[13.5px] font-medium">Cars in this file</legend>
               {list.map((x, i) => (
-                <label key={i} className="flex items-center gap-2 text-[12.5px]">
-                  <input type="radio" name="vs-pick" checked={pick === i} onChange={() => { setPick(i); setTrial(null); }} />
+                <label key={i} className="flex items-center gap-2.5 text-[14px]">
+                  <input type="radio" name="vs-pick" checked={pick === i} onChange={() => { setPick(i); setTrial(null); }} className="size-4 accent-[var(--color-primary)]" />
                   {x.check?.label ?? 'Car'} {x.summary.plate && <span className="font-mono text-muted-foreground">· {x.summary.plate.trim()}</span>}
                 </label>
               ))}
@@ -276,12 +283,12 @@ export function ImportSharedCar({
           )}
 
           {c && (
-            <div className="flex flex-col gap-3 rounded-xl border border-line bg-tint/[0.02] p-3">
+            <div className="flex flex-col gap-4 rounded-xl border border-line bg-subtle/60 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h5 className="font-heading text-[15px] font-semibold">{c.check?.label ?? 'Unknown car'}</h5>
-                <span className="text-[12px] text-muted-foreground">{[c.check?.class, c.check?.variant && 'standout or look'].filter(Boolean).join(' · ')}</span>
+                <h5 className="text-[16px] font-semibold tracking-[-0.01em]">{c.check?.label ?? 'Unknown car'}</h5>
+                <span className="text-[13px] text-muted-foreground">{[c.check?.class, c.check?.variant && 'standout or look'].filter(Boolean).join(' · ')}</span>
               </div>
-              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-muted-foreground">
+              <ul className="flex flex-col gap-1 text-[13.5px] text-muted-foreground">
                 <li>Plate: <span className="font-mono text-foreground">{c.summary.placeholder || !c.summary.plate ? 'picked by the game' : c.summary.plate.trim().replace(/\s+/g, ' ')}</span></li>
                 {c.summary.appName && <li>Phone name: <span className="text-foreground">{c.summary.appName}</span></li>}
                 <li>{c.summary.parts?.length ?? 0} mod slots fitted</li>
@@ -290,19 +297,15 @@ export function ImportSharedCar({
                 {c.summary.trunk != null && <li>Trunk (empty)</li>}
               </ul>
               {c.refused ? (
-                <p role="alert" className="flex items-start gap-2 rounded-lg bg-bad/10 px-3 py-2 text-[12.5px] text-bad">
+                <p role="alert" className="flex items-start gap-2 rounded-xl bg-bad-soft px-4 py-3 text-[13.5px] text-bad">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {vsSay(c.refused)}
                 </p>
               ) : (
                 <>
                   <div className="flex flex-wrap items-end gap-3">
-                    <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+                    <label className={field}>
                       Goes into
-                      <select
-                        value={where}
-                        onChange={(e) => { setWhere(e.target.value); setTrial(null); }}
-                        className="max-w-[22rem] rounded-md border border-line bg-surface px-2 py-1.5 text-[13px] text-foreground"
-                      >
+                      <select value={where} onChange={(e) => { setWhere(e.target.value); setTrial(null); }} className={cn(input, 'max-w-[22rem]')}>
                         <option value="">Choose a spot or a car to replace</option>
                         {spots.length > 0 && (
                           <optgroup label={room > 0 ? 'A free garage spot' : 'A free spot (your picks already fill them)'}>
@@ -324,27 +327,27 @@ export function ImportSharedCar({
                         )}
                       </select>
                     </label>
-                    <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+                    <label className={field}>
                       Plate (optional)
                       <input
                         value={plate}
                         onChange={(e) => { setPlate(e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 7)); setTrial(null); }}
                         placeholder="ABC 123"
-                        className="w-28 rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-[13px] text-foreground uppercase"
+                        className={cn(input, 'w-32 font-mono uppercase')}
                       />
                     </label>
                     <Button size="sm" variant="secondary" disabled={!target || trial?.busy} onClick={tryIt}>
-                      {trial?.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Try it on this save
+                      {trial?.busy ? <Ring className="size-3.5" /> : <Check className="size-3.5" />} Try it on this save
                     </Button>
                   </div>
                   {adds > 0 && target?.spot && (
                     <Why>
-                      The cars picked under Add vehicles take the first free spots. If one of them lands in this spot, the engine refuses the whole save and writes
+                      The cars picked under Add a car take the first free spots. If one of them lands in this spot, the engine refuses the whole save and writes
                       nothing: then pick a car to replace instead.
                     </Why>
                   )}
                   {trial && !trial.busy && (
-                    <p role="status" className={cn('flex items-start gap-2 text-[12.5px]', trial.ok ? 'text-ok' : 'text-bad')}>
+                    <p role="status" className={cn('flex items-start gap-2 text-[13.5px]', trial.ok ? 'text-ok' : 'text-bad')}>
                       {trial.ok ? <Check className="mt-0.5 size-4 shrink-0" /> : <X className="mt-0.5 size-4 shrink-0" />}
                       {trial.ok ? `The engine tried it on this save: ${trial.label ?? 'it fits'}. Nothing is kept until you send the edits.` : vsSay(trial.why ?? '')}
                     </p>
@@ -352,7 +355,7 @@ export function ImportSharedCar({
                   <Button size="sm" className="self-start" disabled={!trial?.ok} onClick={add}>
                     <Plus className="size-3.5" /> Add to changes
                   </Button>
-                  <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                  <p className="text-[13px] leading-relaxed text-muted-foreground">
                     Experimental: two shared cars have loaded on one PS5. It gets its own identities in this save, as any added car does, and the engine reads it back
                     exactly before keeping it. Keep a backup of the save.
                   </p>
@@ -360,24 +363,27 @@ export function ImportSharedCar({
               )}
             </div>
           )}
-
-          {picks.length > 0 && (
-            <ul className="flex flex-col gap-1.5">
-              {picks.map((x) => (
-                <li key={x.id} className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-select-soft px-3 py-2 text-[13px]">
-                  <span>
-                    {x.label} → {x.where}
-                    {x.plate && <span className="ml-1 font-mono text-muted-foreground">· {x.plate}</span>}
-                  </span>
-                  <Button variant="ghost" size="sm" onClick={() => setDraft((d) => ({ ...d, garageShared: (d.garageShared ?? []).filter((y) => y.id !== x.id) }))}>
-                    Remove
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+        </div>
       )}
-    </Section>
+
+      {picks.length > 0 && (
+        <List>
+          {picks.map((x) => (
+            <ListRow
+              key={x.id}
+              picked
+              icon={FileUp}
+              title={x.label}
+              note={`${x.where.startsWith('in place of') ? 'I' + x.where.slice(1) : `Into ${x.where}`}${x.plate ? ` · plate ${x.plate}` : ''}`}
+              right={
+                <Button variant="secondary" size="sm" onClick={() => setDraft((d) => ({ ...d, garageShared: (d.garageShared ?? []).filter((y) => y.id !== x.id) }))}>
+                  Remove
+                </Button>
+              }
+            />
+          ))}
+        </List>
+      )}
+    </Group>
   );
 }

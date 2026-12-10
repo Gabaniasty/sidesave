@@ -1,12 +1,13 @@
-import { ArrowRight, Box, Car, Gauge, Lock, Palette, Sparkles, Tag, Undo2, Wrench, type LucideIcon } from 'lucide-react';
+import { Box, Car, Gauge, Lock, Palette, Sparkles, Tag, Undo2, Wrench, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Car3D } from '../../components/Car3D';
 import { Button } from '../../components/ui';
+import { Callout, Chip } from '../../kit/Page';
 import { cn } from '../../lib/cn';
 import type { Draft } from '../../lib/draft';
 import { use3D } from '../../lib/models3d';
 import { api } from '../../lib/sg';
-import { ExperimentalTag, Explain, Section } from './common';
+import { ExperimentalTag, Explain, Group, NowAfter } from './common';
 import { PartSwap } from './PartSwap';
 
 /** One mod slot of a model (engine garage.py _mod_catalogue): parts as 8 hex, `stock` the configurations' own. */
@@ -281,25 +282,25 @@ export function ModShop({
     const id = `ms-${i}-${sl.slot}`;
     const changed = has(sl.slot);
     return (
-      <div key={sl.slot} className={cn('flex flex-col gap-1.5 rounded-xl border px-3 py-2.5', changed ? 'border-primary/50 bg-select-soft' : 'border-line bg-tint/[0.02]')}>
+      <div key={sl.slot} className={cn('flex flex-col gap-2 rounded-xl border px-3.5 py-3 transition-colors duration-300', changed ? 'border-primary/40 bg-select-soft/60' : 'border-line bg-panel')}>
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={id} className="text-[13.5px] font-medium">
+          <label htmlFor={id} className="text-[14px] font-medium">
             {sl.label}
           </label>
           {sl.new && !groupNew && <ExperimentalTag label="New, not tested on a PS5" />}
-          {changed && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">{writes(car) ? 'Will be changed' : 'Tried on'}</span>}
+          {changed && <Chip tone="select">{writes(car) ? 'Will be changed' : 'Tried on'}</Chip>}
           {locked && (
             <Explain why="The game keeps this slot locked on this car, so it is left as it is.">
-              <span className="inline-flex items-center gap-1 text-[11.5px] text-muted-foreground">
-                <Lock className="size-3" /> Locked
+              <span className="inline-flex items-center gap-1 text-[12.5px] text-muted-foreground">
+                <Lock className="size-3.5" /> Locked
               </span>
             </Explain>
           )}
         </div>
         {types.length > 1 && (
-          <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+          <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
             Wheel type
-            <select value={type} onChange={(e) => setWt((w) => ({ ...w, [wk]: e.target.value }))} className="min-w-0 flex-1 rounded-md border border-line bg-surface px-1.5 py-1 text-[12.5px] text-foreground">
+            <select value={type} onChange={(e) => setWt((w) => ({ ...w, [wk]: e.target.value }))} className="h-8 min-w-0 flex-1 rounded-lg border border-line-strong bg-panel px-2 text-[13px] text-foreground">
               <option value="">All wheel types</option>
               {types.map(([k, n]) => (
                 <option key={k} value={k}>
@@ -314,7 +315,7 @@ export function ModShop({
           value={cur ?? ''}
           disabled={locked}
           onChange={(e) => pick(sl, e.target.value || null)}
-          className="w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-[13px] text-foreground disabled:opacity-50"
+          className="h-9 w-full rounded-lg border border-line-strong bg-panel px-2.5 text-[13.5px] text-foreground outline-none focus:border-primary/60 focus:ring-4 focus:ring-select-soft disabled:opacity-50"
         >
           {(sl.nullable !== false || forced) && <option value="">{sl.nullable === false ? 'Stock (forced: this model has no stock part here)' : 'Stock'}</option>}
           {typed && !type
@@ -329,18 +330,14 @@ export function ModShop({
             : shown.map((o) => <option key={o.p} value={o.p}>{label(o)}</option>)}
           {cur != null && !sl.options.includes(cur) && <option value={cur}>{partName(sl, cur)}</option>}
         </select>
-        {swapped[sl.slot] && !changed && <p className="text-[12px] font-medium text-primary">A part from another car goes here (Parts from other cars, below).</p>}
+        {swapped[sl.slot] && !changed && <p className="text-[13px] font-medium text-select">A part from another car goes here (Parts from other cars, below).</p>}
         {mostLack && (
-          <p className="text-[11.5px] leading-snug text-muted-foreground">
+          <p className="text-[12.5px] leading-relaxed text-muted-foreground">
             Most of these have no 3D model yet, so the car is shown without them.{writes(car) ? ' They are still fitted when you save.' : ''}
           </p>
         )}
         {changed && (
-          <p className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
-            <span>{partName(sl, nowOf(sl.slot))}</span>
-            <ArrowRight className="size-3.5" aria-label="becomes" />
-            <span className="font-medium text-foreground">{partName(sl, cur)}</span>
-          </p>
+          <NowAfter now={partName(sl, nowOf(sl.slot))} after={partName(sl, cur)} className="text-[13px]" />
         )}
       </div>
     );
@@ -352,25 +349,17 @@ export function ModShop({
   const groups: [string, ModSlot[], LucideIcon][] = [...GROUPS.map(([n, , ic], k) => [n, parts.filter((s) => groupOfSlot(s) === k), ic] as [string, ModSlot[], LucideIcon]), ['Other parts', parts.filter((s) => groupOfSlot(s) < 0), Wrench]];
 
   return (
-    <Section
-      title="3D editor: mods and livery"
-      note="Look at any of your cars in 3D, try parts on, and pick one part per slot from the game’s own parts for that model."
-      action={<ExperimentalTag label="Experimental, not tested on a PS5" />}
-    >
-      <p className="rounded-xl bg-warn-soft px-4 py-3 text-[13.5px] leading-relaxed text-warn">{EXP}</p>
-      {safe && (
-        <p className="rounded-xl border border-line bg-tint/[0.03] px-4 py-3 text-[13.5px] leading-relaxed">
-          Mods and liveries aren’t written while Experimental is off. Turn on Experimental at the top to write them. You can try them on in 3D without it.
-        </p>
-      )}
+    <Group title="Mods and livery in 3D" action={<ExperimentalTag label="Experimental, not tested on a PS5" />} note="Look at any of your cars in 3D, try parts on, and pick one part per slot from the game’s own parts for that model.">
+      <Callout tone="warn">{EXP}</Callout>
+      {safe && <Callout tone="neutral">Mods and liveries aren’t written while Experimental is off. Turn on Experimental at the top to write them. You can try them on in 3D without it.</Callout>}
 
-      <div className="flex flex-col gap-1.5">
-        <h4 className="text-[13px] font-medium text-muted-foreground">Your cars</h4>
-        <ul className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2" aria-label="Your cars">
+      <div className="flex flex-col gap-2">
+        <h4 className="text-[14px] font-medium">Pick a car</h4>
+        <ul className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pt-0.5 pb-2" aria-label="Your cars">
           {list.map((c, k) => {
             const n = Object.keys(picksOf(c, k)).length;
             return (
-              <li key={`${c.key ?? c.model}${k}`} className="w-44 shrink-0 snap-start">
+              <li key={`${c.key ?? c.model}${k}`} className="shrink-0 snap-start">
                 <button
                   type="button"
                   aria-pressed={k === i}
@@ -380,15 +369,16 @@ export function ModShop({
                   }}
                   title={`${c.label} · ${whereText(c)}`}
                   className={cn(
-                    'flex w-full flex-col gap-1.5 rounded-xl border p-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring',
-                    k === i ? 'border-primary/60 bg-select-soft' : 'border-line bg-tint/[0.03] hover:border-line-strong',
+                    'flex w-60 items-center gap-3 rounded-xl border p-2 pr-3 text-left transition-[border-color,background-color] duration-200 focus-visible:outline-2 focus-visible:outline-ring',
+                    k === i ? 'border-primary/60 bg-select-soft/60' : 'border-line bg-panel hover:border-line-strong',
                   )}
                 >
                   {thumb(c)}
-                  <span className="flex flex-col px-1 pb-0.5">
-                    <span className="truncate text-[13px] font-medium">{c.label}</span>
-                    <span className="truncate text-[11.5px] text-muted-foreground">{whereText(c)}</span>
-                    {n > 0 && <span className="text-[11.5px] font-medium text-primary">{writes(c) ? `${n} change${n === 1 ? '' : 's'}` : `${n} tried on`}</span>}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[14px] font-medium">{c.label}</span>
+                    <span className={cn('truncate text-[12.5px]', n > 0 ? 'font-medium text-select' : 'text-muted-foreground')}>
+                      {n > 0 ? (writes(c) ? `${n} change${n === 1 ? '' : 's'}` : `${n} tried on`) : whereText(c)}
+                    </span>
                   </span>
                 </button>
               </li>
@@ -411,10 +401,11 @@ export function ModShop({
                 onMissing={setMissing}
               />
             ) : (
-              <div className="grid aspect-[16/10] w-full place-items-center rounded-2xl border border-line bg-[radial-gradient(120%_90%_at_50%_15%,#3b3f4d_0%,#16181f_72%)] p-6 text-center">
+              <div className="grid aspect-[16/10] w-full place-items-center rounded-xl border border-line bg-subtle p-6 text-center">
                 <div className="flex flex-col items-center gap-3">
-                  <Box className="size-8 text-white/70" strokeWidth={1.5} />
+                  <Box className="size-8 text-faint" strokeWidth={1.5} />
                   <Button
+                    variant="secondary"
                     onClick={() => {
                       opened = true;
                       setShow3d(true);
@@ -422,14 +413,14 @@ export function ModShop({
                   >
                     Load the 3D view
                   </Button>
-                  <p className="max-w-[44ch] text-[12px] leading-relaxed text-white/70">
+                  <p className="max-w-[44ch] text-[13px] leading-relaxed text-muted-foreground">
                     Downloads Save Garage’s 3D models list (about 24 MB) and then each car, a few MB each, from savegarage.dev.
                   </p>
                 </div>
               </div>
             )}
             {pickedMissing.length > 0 && (
-              <p className="text-[12px] leading-snug text-muted-foreground">
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
                 Some parts picked have no 3D model yet, so the car is shown without them.{writes(car) ? ' They will still be fitted when you save.' : ''}
               </p>
             )}
@@ -437,7 +428,7 @@ export function ModShop({
 
           <div className="@container flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-[15px] font-medium">Mods and livery · {car.label}</h4>
+              <h4 className="text-[16px] font-semibold tracking-[-0.01em]">{car.label}</h4>
               {nPicked > 0 && (
                 <Button variant="secondary" size="sm" onClick={undo}>
                   <Undo2 className="size-4" />
@@ -446,31 +437,31 @@ export function ModShop({
               )}
             </div>
             {why && (
-              <p className="rounded-xl border border-line bg-tint/[0.03] px-3 py-2.5 text-[13px] leading-relaxed">
+              <p className="rounded-xl border border-line bg-subtle px-4 py-3 text-[13.5px] leading-relaxed">
                 {why}
                 {car.modWhy !== 'no_slots' && ' You can still try parts on it in 3D here, but they won’t be written.'}
               </p>
             )}
-            {!why && safe && <p className="text-[12.5px] text-muted-foreground">Tried on in 3D only: turn on Experimental to write these into the save.</p>}
-            {!!slots?.length && <p className="text-[12.5px] text-muted-foreground">One part per slot, from the game’s own parts for this model.</p>}
+            {!why && safe && <p className="text-[13px] text-muted-foreground">Tried on in 3D only: turn on Experimental to write these into the save.</p>}
+            {!!slots?.length && <p className="text-[13px] text-muted-foreground">One part per slot, from the game’s own parts for this model.</p>}
             {!slots ? (
-              <p className="text-[13px] text-muted-foreground">Looking up this car’s mod slots…</p>
+              <p className="text-[13.5px] text-muted-foreground">Looking up this car’s mod slots…</p>
             ) : !slots.length ? (
               car.modWhy !== 'no_slots' && <p className="text-[13px] text-muted-foreground">The game has no mod slots for this model.</p>
             ) : (
               <>
                 {livery.length > 0 && (
                   <section className="flex flex-col gap-2">
-                    <h5 className="flex items-center gap-1.5 text-[13.5px] font-semibold">
+                    <h5 className="flex items-center gap-2 text-[15px] font-semibold">
                       <Sparkles className="size-4 text-muted-foreground" /> Livery
                     </h5>
                     {livery.map((s) => slotRow(s, false))}
                   </section>
                 )}
-                {parts.length > 0 && <h5 className="mt-1 text-[13.5px] font-semibold">Parts</h5>}
+                {parts.length > 0 && <h5 className="mt-2 text-[15px] font-semibold">Parts</h5>}
                 {writes(car) && (
-                  <section className="flex flex-col gap-1.5 rounded-xl border border-bad/40 bg-bad/5 px-3 py-2.5">
-                    <label className="flex items-start gap-2 text-[13px]">
+                  <section className="flex flex-col gap-2 rounded-xl border border-bad/30 bg-bad-soft/60 px-4 py-3">
+                    <label className="flex items-start gap-2.5 text-[13.5px] leading-relaxed">
                       <input type="checkbox" checked={forced} onChange={(e) => setForce(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-primary)]" />
                       <span>
                         <b className="font-medium">Force any part</b> <span className="text-muted-foreground">(experimental)</span>: write the parts picked for this car even where the
@@ -478,7 +469,7 @@ export function ModShop({
                       </span>
                     </label>
                     {forced && (
-                      <p className="text-[12px] leading-relaxed text-bad">
+                      <p className="text-[13px] leading-relaxed text-bad">
                         The game can crash, put the car back as it was, or just not show the part. Play offline when you try it, and keep a backup of the save. Trackers are never
                         written, forced or not.
                       </p>
@@ -490,11 +481,11 @@ export function ModShop({
                   const allNew = l.every((s) => s.new);
                   return (
                     <section key={name} className="flex flex-col gap-2">
-                      <h6 className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
+                      <h6 className="flex flex-wrap items-center gap-2 text-[14px] font-medium text-muted-foreground">
                         <Icon className="size-4" /> {name}
                         {allNew && <ExperimentalTag label="New, not tested on a PS5" />}
                       </h6>
-                      {allNew && catalogue?.newNote && <p className="text-[11.5px] leading-snug text-muted-foreground">{catalogue.newNote}</p>}
+                      {allNew && catalogue?.newNote && <p className="text-[12.5px] leading-relaxed text-muted-foreground">{catalogue.newNote}</p>}
                       <div className="grid gap-2 @lg:grid-cols-2">{l.map((s) => slotRow(s, allNew))}</div>
                     </section>
                   );
@@ -502,13 +493,13 @@ export function ModShop({
                 {car.model && car.modEdit && (writes(car) ? (
                   <PartSwap model={car.model} label={car.label} picked={swapped} onPick={swapPick} />
                 ) : (
-                  <p className="text-[12.5px] text-muted-foreground">Parts from other cars: turn on Experimental at the top to fit a part of another model on this car.</p>
+                  <p className="text-[13px] text-muted-foreground">Parts from other cars: turn on Experimental at the top to fit a part of another model on this car.</p>
                 ))}
               </>
             )}
           </div>
         </div>
       </div>
-    </Section>
+    </Group>
   );
 }

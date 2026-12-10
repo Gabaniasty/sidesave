@@ -91,12 +91,12 @@ export function PresetDialog({ open, target, onClose, onApplied }: { open: boole
       }}
       onClick={(e) => e.target === ref.current && close()}
       aria-labelledby="preset-title"
-      className="no-drag m-auto max-h-[min(860px,calc(100vh-32px))] w-[min(1040px,calc(100vw-32px))] overflow-hidden rounded-[28px] bg-panel p-0 text-foreground shadow-[var(--lift-2)] backdrop:bg-[rgb(10_6_24/0.6)] backdrop:backdrop-blur-sm"
+      className="no-drag m-auto max-h-[min(860px,calc(100vh-32px))] w-[min(1040px,calc(100vw-32px))] overflow-hidden rounded-[20px] border border-line bg-panel p-0 text-foreground shadow-[var(--lift-2)] backdrop:bg-[rgb(16_24_40/0.45)] backdrop:backdrop-blur-sm"
     >
       <div className="flex max-h-[inherit] flex-col">
         <header className="flex items-start justify-between gap-4 px-7 pt-6 pb-4">
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="eyebrow text-sun">Ready-made saves</span>
+            <span className="eyebrow text-muted-foreground">Ready-made saves</span>
             <h2 id="preset-title" className="text-[24px] leading-tight">
               Start from a save with progress
             </h2>

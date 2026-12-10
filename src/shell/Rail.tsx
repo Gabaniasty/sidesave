@@ -93,12 +93,12 @@ function RailButton({
           {on && <motion.span layoutId="rail-on" className="absolute inset-0 rounded-xl bg-select-soft" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
           {state === 'busy' ? <Ring className="relative size-[18px]" /> : <Icon className="relative size-[19px]" strokeWidth={1.75} />}
           {state === 'done' && !on && (
-            <span className="absolute right-1 bottom-1 grid size-3.5 place-items-center rounded-full bg-ok text-white ring-2 ring-[var(--panel)]">
+            <span className="absolute right-1 bottom-1 grid size-3.5 place-items-center rounded-full bg-ok text-on-status ring-2 ring-[var(--panel)]">
               <Check className="size-2" strokeWidth={4} />
             </span>
           )}
           {state === 'failed' && (
-            <span className="absolute right-0.5 bottom-0.5 grid size-3.5 place-items-center rounded-full bg-bad text-white ring-2 ring-[var(--panel)]">
+            <span className="absolute right-0.5 bottom-0.5 grid size-3.5 place-items-center rounded-full bg-bad text-on-status ring-2 ring-[var(--panel)]">
               <AlertTriangle className="size-2" strokeWidth={3} />
             </span>
           )}

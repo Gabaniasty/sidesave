@@ -59,6 +59,8 @@
   --warn-soft: #fffaeb;
   --bad: #d92d20;
   --bad-soft: #fef3f2;
+  /* Ink on a solid green / red / amber dot (a done step's tick): white here, the dark ground in the dark theme. */
+  --on-status: #ffffff;
   --glow: rgb(21 94 239 / 0.25);
   --frost: #ffffff;
   --art-opacity: 1;
@@ -100,8 +102,8 @@
   --accent: #172244;
   --accent-foreground: #f5f5f6;
   --destructive: #f97066;
-  --border: #1f242f;
-  --input: #333741;
+  --border: #262b36;
+  --input: #373c47;
   --ring: #528bff;
 
   --tint: #f5f5f6;
@@ -111,11 +113,11 @@
   --surface: #13161b;
   --raised: #1f242f;
   --subtle: #13161b;
-  --line: #1f242f;
-  --line-strong: #333741;
+  --line: #262b36;
+  --line-strong: #373c47;
   --ink-button: #f5f5f6;
   --ink-button-fg: #0c111d;
-  --faint: #61646c;
+  --faint: #757984;
   --select: #84adff;
   --select-soft: rgb(82 139 255 / 0.14);
   --sun: #9b8afb;
@@ -126,6 +128,7 @@
   --warn-soft: rgb(253 176 34 / 0.12);
   --bad: #f97066;
   --bad-soft: rgb(249 112 102 / 0.12);
+  --on-status: #0c111d;
   --glow: rgb(82 139 255 / 0.3);
   --frost: #161b26;
   --glass-shadow: none;
@@ -189,6 +192,7 @@
   --color-warn-soft: var(--warn-soft);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
+  --color-on-status: var(--on-status);
   --color-accent-red: var(--accent-red);
   --color-accent-red-soft: var(--accent-red-soft);
   --color-accent-gold: var(--accent-gold);

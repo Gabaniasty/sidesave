@@ -571,7 +571,7 @@ function Task({
           <span
             className={cn(
               'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border transition-colors duration-300',
-              done ? 'border-transparent bg-ok text-white' : 'border-line-strong bg-panel',
+              done ? 'border-transparent bg-ok text-on-status' : 'border-line-strong bg-panel',
             )}
           >
             {done && <Check className="size-3" strokeWidth={3} />}

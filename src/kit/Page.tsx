@@ -218,7 +218,7 @@ export function Stepper({
             <span
               className={cn(
                 'relative z-10 grid size-7 shrink-0 place-items-center rounded-full border text-[12px] font-semibold transition-colors duration-300',
-                s.state === 'done' && 'border-transparent bg-ok text-white',
+                s.state === 'done' && 'border-transparent bg-ok text-on-status',
                 s.state === 'now' && 'border-primary bg-panel text-primary ring-4 ring-select-soft',
                 s.state === 'next' && 'border-line-strong bg-panel text-faint',
                 s.state === 'blocked' && 'border-warn/40 bg-warn-soft text-warn',

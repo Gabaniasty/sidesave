@@ -136,7 +136,7 @@ export function Welcome({ onStart, onSaves }: { onStart: () => void; onSaves: ()
                   <span
                     className={cn(
                       'grid size-9 shrink-0 place-items-center rounded-full border text-[13px] font-semibold',
-                      s.done ? 'border-transparent bg-ok text-white' : now ? 'border-primary bg-panel text-primary' : 'border-line-strong text-faint',
+                      s.done ? 'border-transparent bg-ok text-on-status' : now ? 'border-primary bg-panel text-primary' : 'border-line-strong text-faint',
                     )}
                   >
                     {s.done ? <Check className="size-4" strokeWidth={3} /> : i + 1}

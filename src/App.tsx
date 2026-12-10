@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
 import { Boot } from './components/Boot';
+import { DemoPanel } from './components/DemoPanel';
+import { SavesWaitingBanner } from './components/SavesWaiting';
 import { type NavItem } from './components/AppSidebar';
 import { Intro } from './components/Intro';
 import { MusicProvider } from './components/MusicPlayer';
@@ -23,6 +25,8 @@ import { Connect } from './screens/Connect';
 import { CopySaves } from './screens/CopySaves';
 import { Done } from './screens/Done';
 import { EDIT_NAV, Edit, ExperimentalSwitch, groupCount } from './screens/Edit';
+import { MySaves } from './screens/MySaves';
+import { onOpenMySaves } from './lib/safety';
 import { Offline } from './screens/Offline';
 import { Pair } from './screens/Pair';
 import { Send } from './screens/Send';
@@ -31,7 +35,7 @@ import { Welcome } from './screens/Welcome';
 
 const DRAFTS_KEY = 'sidesave-drafts-v1';
 
-type Screen = 'welcome' | 'offline' | 'check' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'done';
+type Screen = 'welcome' | 'offline' | 'check' | 'connect' | 'signin' | 'pair' | 'copy' | 'choose' | 'edit' | 'send' | 'restore' | 'restoreAll' | 'saves' | 'done';
 const STEP_OF: Partial<Record<Screen, StepId>> = {
   check: 'check',
   connect: 'connect',
@@ -42,6 +46,7 @@ const STEP_OF: Partial<Record<Screen, StepId>> = {
   edit: 'edit',
   send: 'send',
   restore: 'send',
+  restoreAll: 'send',
 };
 const ORDER: StepId[] = ['check', 'connect', 'signin', 'pair', 'copy', 'choose', 'edit', 'send'];
 
@@ -58,6 +63,8 @@ const HEAD: Record<Screen, [string, string]> = {
   edit: ['Edit', 'Pick your changes, then review and send'],
   send: ['Send', 'Back to your PS5'],
   restore: ['Restore', 'Put your original saves back'],
+  restoreAll: ['Restore', 'Put all your original saves back'],
+  saves: ['My saves', 'Where your saves are, and the way back'],
   done: ['Done', 'Load it from the game’s menu'],
 };
 
@@ -125,9 +132,12 @@ function Flow() {
     setScreen('choose');
   }, [offline, state, checked]);
 
+  // The Help centre's My saves button.
+  useEffect(() => onOpenMySaves(() => setScreen('saves')), []);
+
   // Leave the "start the engine" screen by itself once the engine answers.
   useEffect(() => {
-    if (screen === 'offline' && !offline && state) resume();
+    if (screen === 'offline' && !offline && state && !isDemo()) resume(); // the demo's engine always answers: the owner panel opens this screen on purpose
   }, [screen, offline, state, resume]);
 
   // Picks survive a crash, a restart or an update: kept on this PC per copied-saves session (selectionId),
@@ -192,7 +202,20 @@ function Flow() {
       />
       <Boot ready={ready} />
       <RecoveryBanner engine={engineHealth} />
+      <SavesWaitingBanner hidden={screen !== 'welcome'} onOpen={() => setScreen('saves')} />
       <Intro />
+      {/* Only on the owner's ?demo address, not in the demo players can open from the "engine not running" screen. */}
+      {isDemo() && new URLSearchParams(location.search).has('demo') && (
+        <DemoPanel
+          screen={screen}
+          onOpen={async (s, f, tab) => {
+            await refresh();
+            if (f) setFile(f);
+            setEditTab(tab ?? 'overview');
+            setScreen(s);
+          }}
+        />
+      )}
       {screen === 'welcome' ? (
         <motion.div
           key="launcher"
@@ -201,7 +224,7 @@ function Flow() {
           animate={ready ? { opacity: 1 } : undefined}
           transition={{ duration: 0.5 }}
         >
-          <Welcome onStart={resume} />
+          <Welcome onStart={resume} onSaves={() => setScreen('saves')} />
         </motion.div>
       ) : (
         <div className="relative flex h-full w-full flex-col p-2 sm:p-3">
@@ -228,6 +251,7 @@ function Flow() {
                 ) : undefined
               }
             />
+            <SavesWaitingBanner inline hidden={['send', 'restore', 'restoreAll', 'saves', 'offline'].includes(screen)} onOpen={() => setScreen('saves')} />
             <StepCtx.Provider value={{ n, total: ORDER.length, label: HEAD[screen][1] }}>
               <main className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden">
                 <AnimatePresence mode="wait" initial={false}>
@@ -253,7 +277,7 @@ function Flow() {
   function screens() {
     return (
       <>
-        {screen === 'welcome' && <Welcome onStart={resume} />}
+        {screen === 'welcome' && <Welcome onStart={resume} onSaves={() => setScreen('saves')} />}
         {screen === 'offline' && (
           <Offline
             onBack={() => setScreen('welcome')}
@@ -275,7 +299,7 @@ function Flow() {
         {screen === 'connect' && <Connect onBack={() => setScreen('check')} onNext={() => setScreen(state?.garlic?.signedIn ? 'pair' : 'signin')} />}
         {screen === 'signin' && <SignIn onBack={() => setScreen('connect')} onNext={() => setScreen(state?.paired ? 'copy' : 'pair')} />}
         {screen === 'pair' && <Pair onBack={() => setScreen('signin')} onNext={() => setScreen('copy')} />}
-        {screen === 'copy' && <CopySaves onBack={() => setScreen('pair')} onNext={() => setScreen('choose')} />}
+        {screen === 'copy' && <CopySaves onBack={() => setScreen('pair')} onNext={() => setScreen('choose')} onSaves={() => setScreen('saves')} />}
         {screen === 'choose' && <ChooseSave
             file={file}
             onFile={setFile}
@@ -305,21 +329,40 @@ function Flow() {
             onNext={() => setScreen('send')}
           />
         )}
-        {(screen === 'send' || screen === 'restore') && slot && (
+        {screen === 'saves' && (
+          <MySaves
+            onBack={() => setScreen('welcome')}
+            onSend={() => {
+              // the edited save waiting in the copy open now
+              const ready = state?.slots.find((s) => s.modified) ?? state?.slots[0];
+              if (ready) setFile(ready.file);
+              setScreen('send');
+            }}
+            onRestoreAll={() => {
+              if (!slot && state?.slots[0]) setFile(state.slots[0].file);
+              setScreen('restoreAll');
+            }}
+            onOpened={() => setScreen('choose')}
+            onCopy={() => setScreen('copy')}
+          />
+        )}
+        {(screen === 'send' || screen === 'restore' || screen === 'restoreAll') && slot && (
           <Send
             key={screen}
-            mode={screen === 'send' ? 'edits' : 'restore'}
+            mode={screen === 'send' ? 'edits' : screen === 'restoreAll' ? 'restoreAll' : 'restore'}
+            onSaves={() => setScreen('saves')}
             slot={slot}
             draft={draft}
-            onBack={() => setScreen(screen === 'send' ? 'edit' : 'done')}
+            onBack={() => setScreen(screen === 'send' ? 'edit' : screen === 'restoreAll' ? 'saves' : 'done')}
             onFix={(fn) => {
               setDraft(fn);
               setScreen('edit');
             }}
             onDone={() => {
-              setRestored(screen === 'restore');
+              setRestored(screen !== 'send');
               // The original is back, so the picks that made the edit go too: they'd only send the same edit again.
               if (screen === 'restore') setDrafts((all) => Object.fromEntries(Object.entries(all).filter(([f]) => f !== slot.file)));
+              if (screen === 'restoreAll') setDrafts({});
               setScreen('done');
             }}
           />

@@ -216,4 +216,43 @@ if edit_app.count(OLD_NET) != 1:
     raise SystemExit('patch-engine: expected one /api/network state line in app.py')
 app.write_text(edit_app.replace(OLD_NET, "                    STATE['network'] = {'ok': ok, 'proxy': bool(G.proxy), 'mode': garlic.Garlic.net_mode}"),
                encoding='utf-8')
+# 5. Lock the edited saves BEFORE the player deletes the save on the PS5 (GTA 6 Unlocks 0.4.2).
+#    Engine 1.56.0 encrypts the edited saves at the start of the send-back, after the player has already deleted the
+#    game's saves on the PS5. When GarlicSaves goes down right then, the PS5 is left with no save and the player thinks
+#    it's lost. POST /api/prepare-send runs that same encrypt step on its own (encrypt_pending, after the same backup
+#    check), so the app does it first and only then asks for the delete. The send-back then finds nothing left to
+#    encrypt and needs GarlicSaves only for the transfer keys, which the app checks just before the delete step.
+app_text = app.read_text(encoding='utf-8')
+
+
+def aedit(old, new):
+    global app_text
+    n = app_text.count(old)
+    if n != 1:
+        raise SystemExit('patch-engine: expected one match in app.py, found %d, for:\n%s' % (n, old))
+    app_text = app_text.replace(old, new)
+
+
+aedit("def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):", '''def job_prepare_send():
+    """GTA 6 Unlocks: encrypt the edited saves now, before the player deletes the PS5 save (see job_upload)."""
+    sess = Path(STATE['session'])
+    todo = pending_encrypts(sess)
+    stage('encrypting' if todo else 'preparing', encrypts=len(todo))
+    if todo:
+        if not backup_ready(sess, STATE['user']['id'], STATE['title'], STATE['entryId'], originals_only=True):
+            raise Fail('incomplete_backup')
+        encrypt_pending(sess)
+    stage('preparing', slotFile=None, slotIndex=None, slotCount=None)
+
+
+def job_upload(target=None, ipv4=False, global_ipv6=False, overwrite=False):''')
+aedit("            if path == '/api/upload':\n                to = body.get('to')", """            if path == '/api/prepare-send':          # GTA 6 Unlocks: lock the edits before the PS5 save is deleted
+                if not STATE['session'] or not STATE['readyToUpload']:
+                    raise Fail('nothing_to_upload')
+                return self._send(200, {'job': start_job('prepare', job_prepare_send)})
+            if path == '/api/upload':
+                to = body.get('to')""")
+aedit("NEEDS_SIGNIN = ('/api/pair',", "NEEDS_SIGNIN = ('/api/prepare-send', '/api/pair',")
+app.write_text(app_text, encoding='utf-8')
+
 print('patch-engine: engine copied and patched at', eng)

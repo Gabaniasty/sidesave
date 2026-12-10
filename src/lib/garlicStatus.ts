@@ -27,9 +27,23 @@ export type GarlicStatus = {
 
 type Probe = { ok: boolean | null; at: number | null; fails: number; checking: boolean };
 
-// Demo: ?demo&garlic=down|busy|limited|slow shows that state for the first 90 s, then GarlicSaves "comes back".
+// Demo: ?demo&garlic=down|busy|limited|slow shows that state for the first 90 s, then GarlicSaves "comes back". The
+// owner's demo panel sets one by hand (setDemoGarlic), kept until changed.
 const LOADED = Date.now();
-const demoMode = () => (isDemo() && Date.now() - LOADED < 90_000 ? new URLSearchParams(location.search).get('garlic') : null);
+let demoPick: string | null | undefined; // undefined: the panel hasn't picked, so the address decides
+const demoMode = () => {
+  if (!isDemo()) return null;
+  if (demoPick !== undefined) return demoPick;
+  return Date.now() - LOADED < 90_000 ? new URLSearchParams(location.search).get('garlic') : null;
+};
+/** Demo only: make GarlicSaves look online (null), down, busy or limiting. */
+/** The demo's GarlicSaves switch, for the pretend engine (fake.ts): 'down' fails a lock or a send. */
+export const demoGarlicNow = () => demoMode();
+
+export function setDemoGarlic(v: 'down' | 'busy' | 'limited' | null) {
+  demoPick = v;
+  set({ ok: true, at: Date.now(), fails: 0 });
+}
 const EVERY = () => (isDemo() ? 20_000 : 180_000 + Math.random() * 60_000);
 const CONFIRM = 20_000; // a second look after one missed check, before saying "down"
 const WHILE_DOWN = () => (isDemo() ? 10_000 : 60_000 + Math.random() * 30_000);

@@ -54,6 +54,9 @@ declare global {
       /** The engine log, for the in-app console and the support copy. */
       readLog?: () => Promise<{ appVersion: string; dir: string; current: string; previous: string; platform: string }>;
       openLogFolder?: () => void;
+      /** The engine's data folder (every copy and its backup), and opening it in the file manager. */
+      savesFolder?: () => Promise<string>;
+      openSavesFolder?: () => void;
       saveLog?: () => Promise<string | null>;
       saveErrorLog?: (info: { code?: string | null; stage?: string; kind?: string; message?: string }) => Promise<string | null>;
       saveEditLog?: (info: {

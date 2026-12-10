@@ -1,4 +1,4 @@
-import { ArrowRight, Car, Check, Crosshair, Gamepad2, LogIn, MapPin, ShieldCheck, Shirt, Target, User, Wallet, Wifi, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Car, Check, Crosshair, FolderOpen, Gamepad2, LogIn, MapPin, ShieldCheck, Shirt, Target, User, Wallet, Wifi, type LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { GarlicPill, onlineOrDown, useGarlic } from '../components/GarlicStatus';
@@ -31,7 +31,7 @@ const rise = (d: number) => ({ initial: { opacity: 0, y: 14 }, animate: { opacit
  * in to GarlicSaves, pair the PS5 — each ticked from the engine's real state. After that: "Ready when you are", the
  * three moves of every session (copy, edit, send) and how GarlicSaves is doing right now.
  */
-export function Welcome({ onStart }: { onStart: () => void }) {
+export function Welcome({ onStart, onSaves }: { onStart: () => void; onSaves: () => void }) {
   const { state, offline } = useEngine();
   const g = state?.garlic;
   const [checked] = useState(() => {
@@ -164,6 +164,12 @@ export function Welcome({ onStart }: { onStart: () => void }) {
                 {!state && !offline ? 'Starting…' : setupDone ? (state?.hasSession ? 'Pick up where I left off' : 'Copy my saves') : setup.some((s) => s.done) ? 'Continue setup' : 'Start setup'}
                 <ArrowRight className="size-[18px] transition-transform duration-200 group-hover:translate-x-1" strokeWidth={2.4} />
               </button>
+              {state?.paired && (
+                <button type="button" onClick={onSaves} className="inline-flex items-center gap-1.5 text-[14.5px] font-medium text-primary underline-offset-4 hover:underline">
+                  <FolderOpen className="size-4" />
+                  My saves
+                </button>
+              )}
               <button type="button" onClick={openHelp} className="text-[14.5px] font-medium text-primary underline-offset-4 hover:underline">
                 What does this app change on my PC?
               </button>

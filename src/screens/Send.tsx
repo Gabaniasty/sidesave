@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Gamepad2, Hourglass, Lock, RotateCw, Upload, X } from 'lucide-react';
+import { Check, ChevronDown, FolderOpen, Gamepad2, Hourglass, Lock, RotateCw, ShieldCheck, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CeTransferHelp } from '../components/CeTransferHelp';
 import { useGarlic } from '../components/GarlicStatus';
@@ -10,7 +10,8 @@ import { cn } from '../lib/cn';
 import { lines, toPatch, type Draft } from '../lib/draft';
 import { fixFor } from '../lib/fixes';
 import { useEngine } from '../lib/engine';
-import { api, errorText, slotTitle, type SgState, type Slot } from '../lib/sg';
+import { getWaiting, setWaiting } from '../lib/safety';
+import { api, errorText, slotTitle, type SgError, type SgState, type Slot } from '../lib/sg';
 import { shellLog } from '../lib/shell';
 
 /** What to do on the PS5 before pressing Send. */
@@ -39,24 +40,43 @@ export function Send({
   onBack,
   onDone,
   onFix,
+  onSaves,
 }: {
-  mode: 'edits' | 'restore';
+  /** restoreAll: every save's original goes back (My saves, after a send-back GarlicSaves cut short). */
+  mode: 'edits' | 'restore' | 'restoreAll';
   slot: Slot;
   draft: Draft;
   onBack: () => void;
   onDone: () => void;
   /** Apply a fix to the picks and go back to the editor. */
   onFix: (fn: (d: Draft) => Draft) => void;
+  /** Open My saves: where every save is kept, and the way back when a send-back stops. */
+  onSaves: () => void;
 }) {
-  const { state, act } = useEngine();
+  const { state, act, refresh } = useEngine();
   const [error, setError] = useState<string | null>(null);
-  const [ticks, setTicks] = useState<Record<string, boolean>>({});
+  // The PS5 save was already deleted for a send-back that didn't finish (safety.ts): those steps are done, so the
+  // player goes straight to Send instead of doing everything again.
+  const [ticks, setTicks] = useState<Record<string, boolean>>(() => (getWaiting() ? { sync: true, del: true } : ({} as Record<string, boolean>)));
+  // Ticking "I deleted it" remembers that the PS5 is waiting (unticking forgets it); a send-back that finishes clears it.
+  const delWas = useRef(!!ticks.del);
+  useEffect(() => {
+    if (!!ticks.del === delWas.current) return;
+    delWas.current = !!ticks.del;
+    setWaiting(ticks.del ? { at: Date.now(), mode, file: slot.file, selectionId: state?.selectionId } : null);
+  }, [ticks.del, mode, slot.file, state?.selectionId]);
   const [sending, setSending] = useState(false);
   const started = useRef(false);
 
   const runPatch = useCallback(async () => {
     if (!state) return;
-    setError(mode === 'edits' ? await act('/api/patch', toPatch(draft, slot, state.selectionId)) : await act('/api/restore', { slot: slot.file, selectionId: state.selectionId }));
+    setError(
+      mode === 'edits'
+        ? await act('/api/patch', toPatch(draft, slot, state.selectionId))
+        : mode === 'restoreAll'
+          ? await act('/api/restore', { selectionId: state.selectionId })
+          : await act('/api/restore', { slot: slot.file, selectionId: state.selectionId }),
+    );
   }, [state, act, draft, slot, mode]);
   // Save the changes into the spare (or put the originals back) as soon as this screen opens. A ready-made save with no
   // changes on top is already locked and in place (its recover job did that), so there is nothing to save.
@@ -110,8 +130,66 @@ export function Send({
   const choosing = waitingForPs5 && uploadJob?.stage === 'console_connected';
 
   useEffect(() => {
-    if (sending && sent) onDone();
+    if (sending && sent) {
+      setWaiting(null); // the PS5 has its saves again
+      onDone();
+    }
   }, [sending, sent, onDone]);
+
+  // 0.4.2 safety net: lock (encrypt) the edited save BEFORE the player deletes the save on the PS5. That is the step
+  // that needs GarlicSaves' consoles; when GarlicSaves is down it fails here, while the PS5 still has its save, instead
+  // of after the delete. The delete step stays held until it worked. An engine without /api/prepare-send (not_found)
+  // keeps the old order. Tried again by itself while it fails for GarlicSaves (nothing is touched until it works).
+  const prepJob = job?.kind === 'prepare' ? job : null;
+  const [prepUnsupported, setPrepUnsupported] = useState(false);
+  const [lockedOnce, setLockedOnce] = useState(false);
+  const prepStarted = useRef(false);
+  const [prepRetryAt, setPrepRetryAt] = useState<number | null>(null);
+  const startPrep = useCallback(async () => {
+    setPrepRetryAt(null);
+    try {
+      await api('/api/prepare-send', {});
+    } catch (e) {
+      const code = (e as SgError).code;
+      if (code === 'not_found') setPrepUnsupported(true);
+      else setError(errorText(code, (e as SgError).detail));
+    }
+    void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    if (patchJob?.status === 'running') {
+      prepStarted.current = false; // new edits: lock them again
+      setLockedOnce(false);
+    }
+  }, [patchJob?.status]);
+  useEffect(() => {
+    if (!saved || prepStarted.current || sending || uploadJob?.status === 'running') return;
+    prepStarted.current = true;
+    void startPrep();
+  }, [saved, sending, uploadJob?.status, startPrep]);
+  useEffect(() => {
+    if (prepJob?.status === 'done') setLockedOnce(true);
+  }, [prepJob?.status]);
+  const locked = prepUnsupported || lockedOnce;
+  const prepTries = useRef(0);
+  const prepFailedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!prepJob || prepJob.status !== 'error' || prepJob.id === prepFailedFor.current) return;
+    prepFailedFor.current = prepJob.id;
+    if (!RETRYABLE.has(prepJob.error?.code ?? '') && prepJob.error?.code !== 'key_service_busy') return;
+    // 30 s, then longer each time up to 3 min, with a random spread so held players don't all ask at once.
+    const wait = Math.min(180, 30 * 1.5 ** prepTries.current) + Math.random() * 15;
+    prepTries.current += 1;
+    setPrepRetryAt(Date.now() + wait * 1000);
+  }, [prepJob]);
+  useEffect(() => {
+    if (!prepRetryAt) return;
+    const t = setInterval(() => {
+      if (Date.now() >= prepRetryAt) void startPrep();
+      else tick((n) => n + 1);
+    }, 1000);
+    return () => clearInterval(t);
+  }, [prepRetryAt, startPrep]);
 
   // Always-on record: the moment an apply (or a restore) finishes — worked or failed — write a dated receipt to the PC
   // (logs\edits) with exactly what was changed and the request sent to the engine. So if something looks wrong in the
@@ -242,7 +320,7 @@ export function Send({
 
   return (
     <Step
-      title={mode === 'edits' ? 'Send it back to your PS5' : 'Put your original saves back'}
+      title={mode === 'edits' ? 'Send it back to your PS5' : mode === 'restoreAll' ? 'Put all your original saves back' : 'Put your original saves back'}
       lead={uploadJob?.status === 'running' ? undefined : 'Two things on your PS5 first, then press Send. The app tells you what to pick on the PS5 after that.'}
       onBack={uploadJob?.status === 'running' ? undefined : onBack}
       footerNote={
@@ -250,12 +328,14 @@ export function Send({
           ? 'Sending. Keep this window open.'
           : !saved
             ? 'Getting your changes ready…'
+            : !locked
+              ? 'Locking your save first. Don’t delete anything on your PS5 yet.'
             : !ready
               ? `Finish step ${BEFORE.map((s, i) => (ticks[s.id] ? null : i + 1)).filter(Boolean).join(' and ')} on your PS5 and press “I did this”. Then Send unlocks.`
               : 'Ready. Press Send, then pick Save Garage in Data Transfer on your PS5.'
       }
       primary={
-        <Button disabled={!saved || !ready || emptyPayload || keysBlocked || uploadJob?.status === 'running'} onClick={() => void send()}>
+        <Button disabled={!saved || !locked || !ready || emptyPayload || keysBlocked || uploadJob?.status === 'running'} onClick={() => void send()}>
           <Upload className="size-4" />
           Send to PS5
         </Button>
@@ -277,6 +357,8 @@ export function Send({
               <JobLine job={uploadJob} stages={STAGES.upload} />
             ) : patchJob ? (
               <JobLine job={patchJob} stages={STAGES.patch} />
+            ) : prepJob && prepJob.status !== 'done' ? (
+              <JobLine job={prepJob} stages={STAGES.prepare} />
             ) : saved ? (
               <span className="text-[14px] leading-relaxed"><strong className="font-medium text-ok">Your changes are saved and ready.</strong> Now do steps 1 and 2 on your PS5 (left), then press Send to PS5.</span>
             ) : (
@@ -348,7 +430,7 @@ export function Send({
           <FileList
             files={(state?.slots ?? []).map((s) => ({ key: s.file, title: slotTitle(s), edited: mode === 'edits' && s.file === slot.file }))}
             count={state?.fileCount}
-            restore={mode === 'restore'}
+            restore={mode !== 'edits'}
           />
         </div>
       }
@@ -357,10 +439,19 @@ export function Send({
         nowOnPs5
       ) : (
       <ol className="flex flex-col gap-[clamp(8px,1.4vh,12px)]">
+          {saved && !prepUnsupported && !ticks.del && (
+            <LockCard
+              locked={locked}
+              failed={prepJob?.status === 'error'}
+              retryIn={prepRetryAt ? Math.max(0, Math.ceil((prepRetryAt - Date.now()) / 1000)) : null}
+              onRetry={() => void startPrep()}
+            />
+          )}
+          {(uploadJob?.status === 'error' || (ticks.del && getWaiting() && !sending)) && <SafeCard failed={uploadJob?.status === 'error'} onSaves={onSaves} />}
           {keysBlocked && <KeyServiceCard keys={keys!} onCheck={() => void checkKeys()} />}
           {BEFORE.map((s, i) => {
             const done = !!ticks[s.id];
-            const hold = keysBlocked && s.id === 'del' && !done;
+            const hold = (keysBlocked || !locked) && s.id === 'del' && !done;
             return (
               <li key={s.id} className={cn('glass flex items-start gap-3 rounded-2xl px-4 py-[clamp(10px,1.8vh,16px)] transition-colors', done && 'border-ok/40')}>
                 <span className={cn('tabular grid size-7 shrink-0 place-items-center rounded-full font-mono text-[13px]', done ? 'bg-ok text-background' : 'bg-tint/[0.08]')}>
@@ -375,7 +466,7 @@ export function Send({
                       className="shrink-0"
                       onClick={() => setTicks((t) => ({ ...t, [s.id]: !t[s.id] }))}
                       disabled={hold}
-                      title={hold ? 'Wait until GarlicSaves can give transfer keys before you delete the save' : undefined}
+                      title={hold ? (locked ? 'Wait until GarlicSaves can give transfer keys before you delete the save' : 'Wait until your save is locked before you delete the save on your PS5') : undefined}
                     >
                       {done ? 'Done · undo' : (<><Check className="size-3.5" />I did this</>)}
                     </Button>
@@ -464,6 +555,59 @@ function KeyServiceCard({ keys, onCheck }: { keys: NonNullable<SgState['keyServi
           <RotateCw className="size-3.5" />
           Check again
         </Button>
+      </div>
+    </li>
+  );
+}
+
+/** Before the delete step: the edited save is locked (encrypted) first, so a GarlicSaves outage stops it here. */
+function LockCard({ locked, failed, retryIn, onRetry }: { locked: boolean; failed: boolean; retryIn: number | null; onRetry: () => void }) {
+  return (
+    <li className={cn('glass flex items-start gap-3 rounded-2xl px-4 py-[clamp(10px,1.8vh,16px)]', locked ? 'border-ok/40' : failed && 'border-warn/40')}>
+      <span className={cn('grid size-7 shrink-0 place-items-center rounded-full', locked ? 'bg-ok text-background' : 'bg-tint/[0.08]')}>
+        {locked ? <Check className="size-4" strokeWidth={3} /> : failed ? <Hourglass className="size-4 text-warn" /> : <RotateCw className="size-4 animate-spin" />}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="pt-0.5 text-[15.5px] font-medium">
+          {locked ? 'Your save is locked and ready' : failed ? 'GarlicSaves can’t lock your save right now' : 'Locking your save first…'}
+        </span>
+        <p className="text-[14px] leading-[1.5] text-muted-foreground">
+          {locked
+            ? 'The part that needs GarlicSaves’ consoles is done, so it’s safe to delete the save on your PS5 now.'
+            : failed
+              ? 'Nothing on your PS5 has changed. Don’t delete anything yet: the app keeps trying and unlocks the next step when it works.'
+              : 'GarlicSaves locks your edited save to your account before you delete anything on your PS5. Usually under a minute.'}
+        </p>
+        {failed && !locked && (
+          <span className="flex flex-wrap items-center gap-3 pt-1">
+            <Button size="sm" variant="secondary" onClick={onRetry}>
+              <RotateCw className="size-3.5" />
+              Try now{retryIn != null ? ` (auto in ${retryIn} s)` : ''}
+            </Button>
+          </span>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** After the PS5 save was deleted: the saves are on this computer, and My saves is the way back. */
+function SafeCard({ failed, onSaves }: { failed: boolean; onSaves: () => void }) {
+  return (
+    <li className="glass flex items-start gap-3 rounded-2xl border-ok/40 px-4 py-[clamp(10px,1.8vh,16px)]">
+      <ShieldCheck className="mt-0.5 size-6 shrink-0 text-ok" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="pt-0.5 text-[15.5px] font-medium">{failed ? 'It stopped, but your saves are safe' : 'Your PS5 is waiting for its saves'}</span>
+        <p className="text-[14px] leading-[1.5] text-muted-foreground">
+          Every save is kept on this computer, the edited one and your originals. Press Send again when GarlicSaves is up, or open My saves to put your
+          original saves back instead. You don’t have to copy anything again.
+        </p>
+        <span className="pt-1">
+          <Button size="sm" variant="secondary" onClick={onSaves}>
+            <FolderOpen className="size-3.5" />
+            My saves
+          </Button>
+        </span>
       </div>
     </li>
   );

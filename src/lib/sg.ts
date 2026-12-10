@@ -171,6 +171,8 @@ export type SgState = {
     };
   };
   backupReady?: boolean | null;
+  /** Which copy (download) is open: its folder name (YYYYMMDD-HHMMSS), and whether it was sent back already. */
+  snapshot?: { date: string; sent: boolean; older: boolean; recovery?: string };
   /**
    * Engine 1.56.0: whether transfer keys can come right now. The send-back is refused with key_service_busy while not
    * ready, so the app checks it before telling the player to delete the save on the PS5. seconds: what's left of a

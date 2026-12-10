@@ -44,6 +44,12 @@ const S: SgState = {
 
 let jobId = 0;
 let cryptoFile = '';
+/** The demo's edits were locked by /api/prepare-send, so the send-back has nothing left to encrypt (0.4.2). */
+let prepared = false;
+/** The demo's earlier copies, as the engine lists them (/api/local-history): the newest is the one open. */
+const HISTORY = ['20261209-201544', '20261204-183012', '20261128-121907'];
+const SENT = new Set(['20261128-121907']);
+
 function runJob(kind: string, steps: [string, number, boolean?][], onDone?: () => void) {
   const job: Job = { id: ++jobId, kind, status: 'running', stage: steps[0][0], progress: null };
   S.job = job;
@@ -86,6 +92,35 @@ function runJob(kind: string, steps: [string, number, boolean?][], onDone?: () =
 }
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+
+/**
+ * The owner's demo panel (DemoPanel): put the pretend engine straight into a stage, so any screen can be opened
+ * without clicking through the steps before it.
+ *  fresh   nothing done yet         setup   PS5 found, signed in, paired
+ *  copied  saves copied over        edited  a save edited and ready to send
+ */
+export function demoStage(stage: 'fresh' | 'setup' | 'copied' | 'edited') {
+  S.job = null;
+  S.readyToUpload = false;
+  prepared = false;
+  const setUp = stage !== 'fresh';
+  S.console = setUp ? { host: '192.168.1.42', name: 'PS5', hostId: 'A1B2C3D4E5F6', firmware: '14230000', sameSubnet: true } : null;
+  S.network = setUp ? { ok: true } : null;
+  S.paired = setUp;
+  S.garlic = setUp
+    ? { signedIn: true, username: 'demo-player', signin: { status: 'idle', code: null, link: null, expiresIn: null, error: null } }
+    : { signedIn: false, signin: { status: 'idle', code: null, link: null, expiresIn: null, error: null } };
+  const copied = stage === 'copied' || stage === 'edited';
+  S.hasSession = copied;
+  S.snapshot = copied ? { date: HISTORY[0], sent: false, older: false } : undefined;
+  S.slots = copied ? clone(SLOTS) : [];
+  S.fileCount = copied ? 11 : 0;
+  if (stage === 'edited' && S.slots[0]) {
+    S.slots[0].modified = true;
+    S.readyToUpload = true;
+  }
+  return S.slots[0]?.file ?? null;
+}
 
 export async function fakeApi(path: string, body?: any): Promise<unknown> {
   await wait(120);
@@ -163,11 +198,45 @@ export async function fakeApi(path: string, body?: any): Promise<unknown> {
       });
       return { job: clone(S.job) };
     }
+    case '/api/prepare-send': {
+      // 0.4.2: lock (encrypt) the edits before the player deletes the PS5 save. With the demo's GarlicSaves switched to
+      // down it fails as the engine does, before anything on the PS5 is touched.
+      if (!S.readyToUpload) throw Object.assign(new Error('nothing_to_upload'), { code: 'nothing_to_upload' });
+      cryptoFile = S.slots.find((s) => s.modified)?.file ?? '';
+      const { demoGarlicNow } = await import('./garlicStatus');
+      if (demoGarlicNow() === 'down') {
+        const job: Job = { id: ++jobId, kind: 'prepare', status: 'running', stage: 'encrypting', progress: null };
+        S.job = job;
+        setTimeout(() => S.job === job && Object.assign(job, { status: 'error', error: { code: 'garlic_unreachable', detail: 'demo' } }), 1800);
+        return { job: clone(job) };
+      }
+      const todo = S.slots.some((s) => s.modified) && !prepared;
+      runJob('prepare', todo ? [['encrypting', 4500], ['preparing', 300]] : [['preparing', 400]], () => (prepared = true));
+      return { job: clone(S.job) };
+    }
+    case '/api/local-history':
+      return { sessions: S.console ? HISTORY : [], recoveries: [], sent: HISTORY.filter((h) => SENT.has(h)) };
+    case '/api/open-history': {
+      if (!HISTORY.includes(body?.session)) throw Object.assign(new Error('bad_slot'), { code: 'bad_slot' });
+      S.hasSession = true;
+      S.slots = clone(SLOTS);
+      S.fileCount = 11;
+      S.readyToUpload = false;
+      S.selectionId = 'demo-' + body.session;
+      S.snapshot = { date: body.session, sent: SENT.has(body.session), older: body.session !== HISTORY[0] };
+      prepared = false;
+      return clone(S);
+    }
     case '/api/upload':
       cryptoFile = S.slots.find((s) => s.modified)?.file ?? '';
-      runJob('upload', [['encrypting', 6000], ['importing', 600], ['preparing', 900], ['waiting_console', 3500], ['console_connected', 800], ['transferring', 2000, true], ['uploaded', 200]], () => (S.readyToUpload = false));
+      runJob('upload', [...(prepared ? [] : ([['encrypting', 6000]] as [string, number][])), ['importing', 600], ['preparing', 900], ['waiting_console', 3500], ['console_connected', 800], ['transferring', 2000, true], ['uploaded', 200]], () => {
+        S.readyToUpload = false;
+        prepared = false;
+        SENT.add(HISTORY[0]);
+      });
       return clone(S);
     case '/api/restore':
+      prepared = false;
       for (const s of S.slots) {
         s.modified = false;
         s.changes = [];

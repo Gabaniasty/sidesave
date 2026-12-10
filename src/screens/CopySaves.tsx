@@ -15,7 +15,7 @@ const AUTO_WAIT = 20;
 /** The store region of a GTA VI copy, as the engine reads it from the PS5's catalogue (state.titleCopy, job.accounts). */
 const REGION: Record<string, string> = { americas: 'Americas copy', europe: 'Europe copy', japan: 'Japan copy', asia: 'Asia copy', korea: 'Korea copy' };
 
-export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
+export function CopySaves({ onBack, onNext, onSaves }: { onBack: () => void; onNext: () => void; onSaves: () => void }) {
   const { state, act } = useEngine();
   const [error, setError] = useState<string | null>(null);
   const job = state?.job?.kind === 'download' ? state.job : null;
@@ -68,6 +68,13 @@ export function CopySaves({ onBack, onNext }: { onBack: () => void; onNext: () =
       title="Copy your saves"
       lead="First make a spare save in the game. That spare is the one you'll edit, so your real save is never touched."
       onBack={running ? undefined : onBack}
+      footerNote={
+        running ? undefined : (
+          <button type="button" onClick={onSaves} className="text-left text-primary underline-offset-4 hover:underline">
+            Copied before? Your earlier saves are all kept on this computer: My saves
+          </button>
+        )
+      }
       primary={
         <Button disabled={!ready} onClick={onNext}>
           Continue

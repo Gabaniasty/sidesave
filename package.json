@@ -3,7 +3,7 @@
   "productName": "GTA 6 Unlocks",
   "description": "Edit your GTA VI story save on PS5 from a Windows PC, a Mac or a Linux computer, no jailbreak. Based on Save Garage by NotHGM.",
   "private": true,
-  "version": "0.4.1",
+  "version": "0.4.2",
   "license": "GPL-3.0-only",
   "repository": "github:Gabaniasty/sidesave",
   "author": "JTA2K",
@@ -11,6 +11,7 @@
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
+    "demo": "vite --open /?demo",
     "prebuild": "node scripts/sync-art.cjs",
     "build": "tsc && vite build",
     "preview": "vite preview",

@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.4.2",
+    "date": "2026-12-10",
+    "notes": [
+      "Your saves are safe when GarlicSaves goes down: the app now locks your edited save before you delete anything on your PS5. If GarlicSaves is down, it stops there, while your PS5 still has its save",
+      "New My saves screen: see where your saves are kept, open the folder, and open any earlier copy",
+      "Get them back in one press: send your edited save again or put all your original saves back, without copying from the PS5 again",
+      "If you already deleted the save on your PS5 and sending stopped, every screen tells you your saves are safe and takes you back. The PS5 steps you already did stay ticked",
+      "A notification when GarlicSaves comes back while your PS5 is waiting",
+      "Help centre: a new section, GarlicSaves went down? Your saves are safe"
+    ]
+  },
+  {
     "version": "0.4.1",
     "date": "2026-12-09",
     "notes": [

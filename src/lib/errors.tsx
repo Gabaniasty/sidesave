@@ -19,6 +19,8 @@ function titleFor(job: Job): string {
       return 'Pairing failed';
     case 'patch':
       return 'Saving your changes failed';
+    case 'prepare':
+      return 'Locking your save didn’t work yet';
     default:
       return 'Something went wrong';
   }
@@ -42,9 +44,12 @@ export function useJobErrorReports() {
     reported.current = job.id;
 
     const cause = errorText(job.error?.code, job.error?.detail, job.log);
-    const safe = WRITES_BACK.has(String(job.kind))
-      ? ' Your saves are safe: the originals are backed up on this PC and nothing on the PS5 was deleted. You can undo with “Put the original back”.'
-      : '';
+    const safe =
+      job.kind === 'prepare'
+        ? ' Nothing on your PS5 changed. Don’t delete the save on your PS5 yet: the app tries again, and tells you when it’s safe.'
+        : WRITES_BACK.has(String(job.kind))
+          ? ' Your saves are safe: every save is backed up on this PC. Open “My saves” to send them back or put your originals back.'
+          : '';
     const action = typeof window !== 'undefined' && window.sidesave?.readLog ? { label: 'View logs', onClick: () => openLogs() } : undefined;
     const show = (tail: string) => toast.error(titleFor(job), { description: cause + safe + tail, duration: Infinity, action });
 

@@ -49,6 +49,9 @@ contextBridge.exposeInMainWorld('sidesave', {
   // The engine log, for the in-app Logs console and for a user to send when something goes wrong.
   readLog: () => ipcRenderer.invoke('log:read'),
   openLogFolder: () => ipcRenderer.send('log:open'),
+  // Where every copy of the saves and its backup is kept on this computer (the My saves screen).
+  savesFolder: () => ipcRenderer.invoke('saves:folder'),
+  openSavesFolder: () => ipcRenderer.send('saves:open'),
   saveLog: () => ipcRenderer.invoke('log:save'),
   // Write a dated snapshot of the log for a task that just failed, under logs\errors; returns the path.
   saveErrorLog: (info) => ipcRenderer.invoke('log:saveError', info),

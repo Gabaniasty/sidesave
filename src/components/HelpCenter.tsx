@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, Download, FileText, FolderOpen, Info, Refr
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
+import { openMySaves } from '../lib/safety';
 import { isDemo } from '../lib/sg';
 import { shellLog, type NetCheck, type NetVerdict } from '../lib/shell';
 import { installWords, useUpdate } from '../lib/updates';
@@ -255,6 +256,32 @@ export function HelpCenter({ open, onClose, onLogs }: { open: boolean; onClose: 
               <UpdateFixes />
             </section>
           )}
+
+          <section className="flex flex-col gap-3">
+            <h3 className="text-[15px]">GarlicSaves went down? Your saves are safe</h3>
+            <p className="text-[13.5px] leading-relaxed text-muted-foreground">
+              Every copy keeps all your saves on this computer, exactly as they came off your PS5, plus your edits. If sending stopped after you deleted the
+              save on your PS5, nothing is lost: open My saves and press Send again when GarlicSaves is back, or put all your original saves back. No need to
+              copy again.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={() => {
+                  onClose();
+                  openMySaves();
+                }}
+              >
+                <ShieldCheck />
+                My saves
+              </Button>
+              {api?.openSavesFolder && (
+                <Button variant="ghost" onClick={() => api.openSavesFolder?.()}>
+                  <FolderOpen />
+                  Saves folder
+                </Button>
+              )}
+            </div>
+          </section>
 
           <section className="flex flex-col gap-3">
             <h3 className="text-[15px]">Something went wrong?</h3>

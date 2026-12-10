@@ -9,7 +9,7 @@ import { Button } from './ui';
 type Entry = { version: string; date: string; notes: string[] };
 const SEEN_KEY = 'sidesave-seen-version';
 /** The changelog's entries, skipping anything malformed (a bad entry must never take the app down). */
-const ALL: Entry[] = (Array.isArray(changelog) ? (changelog as unknown[]) : [])
+export const ALL: Entry[] = (Array.isArray(changelog) ? (changelog as unknown[]) : [])
   .filter((e): e is Entry => !!e && typeof (e as Entry).version === 'string')
   .map((e) => ({ ...e, notes: ([] as unknown[]).concat(e.notes ?? []).map(String) }));
 
@@ -83,7 +83,7 @@ export function Changelog({ open, onClose }: { open: boolean; onClose: () => voi
   );
 }
 
-function ChangelogDialog({
+export function ChangelogDialog({
   open,
   onClose,
   entries,

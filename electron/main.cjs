@@ -190,6 +190,23 @@ ipcMain.handle('log:read', () => ({
   current: readLogTail(LOG, 400 * 1024),
   previous: readLogTail(OLD_LOG(), 400 * 1024),
 }));
+// Where the engine keeps every copy of the saves and its backups: the engine's own rule (app.py, DATA). The "My saves"
+// screen shows it and opens it, so a player never has to wonder where their saves went when a send-back stops.
+function savesDir() {
+  const base =
+    process.platform === 'win32'
+      ? process.env.LOCALAPPDATA || os.homedir()
+      : MAC
+        ? path.join(os.homedir(), 'Library', 'Application Support')
+        : process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
+  return path.join(base, 'SaveGarage');
+}
+ipcMain.handle('saves:folder', () => savesDir());
+ipcMain.on('saves:open', () => {
+  const dir = savesDir();
+  const consoles = path.join(dir, 'consoles');
+  void shell.openPath(fs.existsSync(consoles) ? consoles : dir);
+});
 ipcMain.on('log:open', () => {
   void shell.openPath(LOG_DIR);
 });

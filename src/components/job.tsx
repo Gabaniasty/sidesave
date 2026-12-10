@@ -266,5 +266,7 @@ export const STAGES = {
   // with nothing to encrypt starts at preparing, so the first two stops show as passed.
   patch: ['patching', 'ready_to_upload'],
   recover: ['recover_check', 'ready_to_upload'],
+  // 0.4.2: the edits are locked (encrypted) before the PS5 save is deleted, so a GarlicSaves outage stops it there.
+  prepare: ['encrypting', 'preparing'],
   upload: ['encrypting', 'importing', 'preparing', 'waiting_console', 'console_connected', 'transferring', 'uploaded'],
 };

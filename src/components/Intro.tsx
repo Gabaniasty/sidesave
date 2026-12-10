@@ -1,32 +1,31 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, HardDriveDownload, PenLine, ShieldCheck, Wifi, type LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
-import { BlurText, Shine } from './fx';
-import { APP_NAME, AUTHOR, Wordmark } from './layout';
+import { LogoMark } from '../shell/Mark';
+import { APP_NAME, AUTHOR } from './layout';
+import { cn } from '../lib/cn';
 import { Button } from './ui';
-import { WindowControls } from './WindowControls';
 
 const KEY = 'gta6u-intro-v1';
-const HOLD = 6500;
 
-const SCENES = [
+const SCENES: { eyebrow: string; title: string; body: string; icons: LucideIcon[] }[] = [
   {
-    art: 'official/jl-rooftop-1920.webp',
-    eyebrow: APP_NAME,
-    title: 'Your story save, unlocked.',
-    body: 'Money, cars, outfits, weapons, skills and 100% completion for GTA VI story mode on PS5.',
+    eyebrow: 'Welcome',
+    title: 'Your story save, your rules.',
+    body: 'Money, cars, outfits, weapons and 100% completion for GTA VI story mode on PS5. No jailbreak.',
+    icons: [PenLine],
   },
   {
-    art: 'official/jl-beach-1920.webp',
     eyebrow: 'Safe by design',
     title: 'Your real save never changes.',
-    body: 'You make a spare save in the game. Only that copy is edited, and every save is backed up on this PC first.',
+    body: 'You make a spare save in the game and only that copy is edited. Every save is backed up on this PC first.',
+    icons: [ShieldCheck],
   },
   {
-    art: 'official/jl-lock-and-load-1920.webp',
     eyebrow: 'How it works',
-    title: 'No jailbreak. Just your home network.',
-    body: 'This PC copies your saves over, you pick your changes, and the spare goes back to your PS5. Nothing is installed on the console.',
+    title: 'Copy, change, send back.',
+    body: 'This PC copies your saves over your home network, you pick your changes, and the spare goes back to your PS5.',
+    icons: [Wifi, HardDriveDownload, PenLine],
   },
 ];
 
@@ -39,8 +38,8 @@ function seen() {
 }
 
 /**
- * The first launch opens on three full-window scenes before anything else: what the app does, why the real save is
- * safe, and how it works. Shown once; it moves on by itself, and Skip, Esc or the arrow keys work too.
+ * The first launch (0.5.0): one calm card over the app, three short pages (what it does, why your save is safe, how
+ * it works), each with a small drawing made of the app's own icons. Shown once; Skip, Esc and the arrow keys work.
  */
 export function Intro() {
   const [open, setOpen] = useState(() => !seen());
@@ -58,12 +57,6 @@ export function Intro() {
   const next = useCallback(() => (last ? close() : setI((v) => v + 1)), [last, close]);
 
   useEffect(() => {
-    if (!open || last) return;
-    const t = setTimeout(next, HOLD);
-    return () => clearTimeout(t);
-  }, [open, i, last, next]);
-
-  useEffect(() => {
     if (!open) return;
     const on = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close();
@@ -74,12 +67,6 @@ export function Intro() {
     return () => window.removeEventListener('keydown', on);
   }, [open, next, close]);
 
-  useEffect(() => {
-    if (!open) return;
-    window.sidesave?.setOverlay?.('light');
-    return () => window.sidesave?.setOverlay?.('theme');
-  }, [open]);
-
   const s = SCENES[i];
 
   return (
@@ -87,108 +74,76 @@ export function Intro() {
       {open && (
         <motion.div
           key="intro"
-          className="dark fixed inset-0 z-[60] overflow-hidden bg-[#050608] text-foreground"
-          initial={{ opacity: 1 }}
-          exit={{ opacity: 0, scale: 1.02, filter: 'blur(8px)', transition: { duration: 0.6, ease: 'easeInOut' } }}
+          className="fixed inset-0 z-[60] grid place-items-center bg-[rgb(16_24_40/0.35)] p-6 backdrop-blur-[6px]"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.3 } }}
           role="dialog"
           aria-label={`Welcome to ${APP_NAME}`}
         >
-          <AnimatePresence initial={false}>
-            <motion.div
-              key={s.art}
-              className="absolute inset-0"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 1.2, ease: 'easeOut' }}
-            >
-              <motion.img
-                src={`art/${s.art}`}
-                alt=""
-                className="absolute inset-0 size-full object-cover"
-                initial={{ scale: 1.06 }}
-                animate={{ scale: 1.16, x: '-1.5%' }}
-                transition={{ duration: HOLD / 1000 + 2, ease: 'linear' }}
-              />
-            </motion.div>
-          </AnimatePresence>
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(5_6_8/0.94)_0%,rgb(5_6_8/0.72)_45%,rgb(5_6_8/0.2)_100%)]" />
-          <div className="absolute inset-0 bg-[linear-gradient(0deg,rgb(5_6_8/0.95)_0%,transparent_45%)]" />
-          <div className="absolute inset-0 bg-[radial-gradient(70%_60%_at_0%_100%,rgb(123_92_255/0.28),transparent_70%)]" />
-
-          {/* The top strip drags the window; the app's own window buttons sit at its right end. */}
-          <div className="drag absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-4 pr-2 pl-6 sm:pl-14 lg:pl-20">
-            <Wordmark className="text-[15px] text-white" />
-            <WindowControls className="ml-auto" />
-          </div>
-
-          <div className="relative flex h-full flex-col justify-end px-6 pt-16 pb-8 sm:px-14 sm:pb-12 lg:px-20 lg:pb-16">
-            <AnimatePresence mode="wait">
-              <motion.div key={i} className="flex max-w-[880px] flex-col gap-6" exit={{ opacity: 0, y: -10, filter: 'blur(6px)', transition: { duration: 0.3 } }}>
-                <motion.span
-                  className="flex items-center gap-3 text-[13px] font-semibold tracking-[0.14em] text-white/90 uppercase"
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.5 }}
-                >
-                  <motion.span
-                    className="h-[3px] rounded-full bg-primary shadow-[0_0_12px_var(--primary)]"
-                    initial={{ width: 0 }}
-                    animate={{ width: 28 }}
-                    transition={{ duration: 0.6, ease: [0.2, 0.7, 0.2, 1] }}
-                  />
-                  {s.eyebrow}
-                </motion.span>
-                <h1 className="text-[clamp(40px,6.4vw,96px)] leading-[0.95] font-semibold tracking-[-0.045em] text-white">
-                  <BlurText text={s.title} delay={0.1} />
-                </h1>
-                <motion.p
-                  className="max-w-[52ch] text-[clamp(15px,1.3vw,19px)] leading-relaxed text-white/75"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.5, duration: 0.6 }}
-                >
-                  {s.body}
-                </motion.p>
-              </motion.div>
-            </AnimatePresence>
-
-            <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-5">
-              <div className="flex flex-1 items-center gap-2" aria-label={`Scene ${i + 1} of ${SCENES.length}`}>
-                {SCENES.map((_, k) => (
-                  <button key={k} type="button" aria-label={`Scene ${k + 1}`} onClick={() => setI(k)} className="group py-3">
-                    <span className="block h-[3px] w-14 overflow-hidden rounded-full bg-white/15 sm:w-20">
+          <motion.div
+            className="flex w-[min(480px,100%)] flex-col overflow-hidden rounded-[24px] border border-line bg-panel shadow-[var(--lift-2)]"
+            initial={{ opacity: 0, y: 16, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+          >
+            {/* The drawing: the app's icons on a soft dotted ground. */}
+            <div className="relative grid h-[200px] place-items-center overflow-hidden border-b border-line bg-subtle [background-image:radial-gradient(var(--line-strong)_1px,transparent_1px)] [background-size:16px_16px]">
+              <AnimatePresence mode="wait">
+                <motion.div key={i} className="flex items-center gap-3" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35 }}>
+                  {i === 0 && <LogoMark className="size-16 drop-shadow-[0_12px_24px_rgb(21_94_239/0.35)]" />}
+                  {i > 0 &&
+                    s.icons.map((Icon, k) => (
                       <motion.span
-                        key={k === i ? `on-${i}` : `off-${k}`}
-                        className="block h-full rounded-full bg-white"
-                        initial={{ width: k < i ? '100%' : '0%' }}
-                        animate={{ width: k < i ? '100%' : k === i ? '100%' : '0%' }}
-                        transition={k === i ? { duration: last ? 0.6 : HOLD / 1000, ease: 'linear' } : { duration: 0 }}
-                      />
-                    </span>
+                        key={k}
+                        initial={{ opacity: 0, scale: 0.6 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: 0.1 + k * 0.12, type: 'spring', stiffness: 320, damping: 20 }}
+                        className="flex items-center gap-3"
+                      >
+                        {k > 0 && <span className="h-px w-6 bg-line-strong" />}
+                        <span className="grid size-14 place-items-center rounded-2xl border border-line bg-panel text-select shadow-[var(--lift-1)]">
+                          <Icon className="size-6" strokeWidth={1.75} />
+                        </span>
+                      </motion.span>
+                    ))}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            <div className="flex flex-col gap-2 px-7 pt-6 pb-2">
+              <AnimatePresence mode="wait">
+                <motion.div key={i} className="flex flex-col gap-2" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.25 }}>
+                  <span className="eyebrow text-select">{s.eyebrow}</span>
+                  <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.025em]">{s.title}</h1>
+                  <p className="text-[14px] leading-relaxed text-muted-foreground">{s.body}</p>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 px-7 pt-4 pb-6">
+              <div className="flex items-center gap-1.5" aria-label={`Page ${i + 1} of ${SCENES.length}`}>
+                {SCENES.map((_, k) => (
+                  <button key={k} type="button" aria-label={`Page ${k + 1}`} onClick={() => setI(k)} className="py-2">
+                    <motion.span animate={{ width: k === i ? 20 : 6 }} className={cn('block h-1.5 rounded-full', k === i ? 'bg-foreground' : 'bg-line-strong')} />
                   </button>
                 ))}
-                <span className="tabular ml-3 font-mono text-[12px] text-white/50">
-                  {String(i + 1).padStart(2, '0')} / {String(SCENES.length).padStart(2, '0')}
-                </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1">
                 {!last && (
-                  <Button variant="ghost" onClick={close} className="text-white/60 hover:text-white">
+                  <Button variant="ghost" size="md" onClick={close}>
                     Skip
                   </Button>
                 )}
-                <Button size="lg" onClick={next} className="relative overflow-hidden px-7">
-                  {last && <Shine every={2.5} />}
+                <Button size="md" onClick={next}>
                   {last ? 'Get started' : 'Next'}
                   <ArrowRight className="size-4" />
                 </Button>
               </div>
             </div>
-            <span className="mt-6 text-[11.5px] text-white/35">
-              by {AUTHOR} · Not affiliated with Rockstar Games or Sony Interactive Entertainment.
-            </span>
-          </div>
+            <span className="border-t border-line px-7 py-3 text-[11px] text-faint">by {AUTHOR} · Not affiliated with Rockstar Games or Sony Interactive Entertainment.</span>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>

@@ -1,11 +1,12 @@
-import { Crosshair, Expand, Minus, Plus, ScanEye } from 'lucide-react';
+import { Crosshair, Expand, MapPinned, Minus, Plus, ScanEye } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { TpData, TpGround, TpMap } from '@sg-ui/teleport-map.js';
-import { Button, Spinner, Tag } from '../../components/ui';
+import { Tag } from '../../components/ui';
+import { Ring } from '../../kit/Loader';
 import { cn } from '../../lib/cn';
 import type { Draft } from '../../lib/draft';
 import { withPick } from '../../lib/teleport';
-import { ExperimentalTag, Section, Why } from './common';
+import { ExperimentalTag, Group, Why } from './common';
 import './teleportMap.css';
 
 /** GET /api/world's teleport (engine teleport.py read()). */
@@ -179,11 +180,17 @@ export function TeleportMap({ tp, draft, setDraft }: { tp: TeleportRead; draft: 
       : 'Click or tap the map to place the marker. Drag to move the map, drag with the right mouse button or two fingers to turn it, and use the mouse wheel or pinch to zoom. With the keyboard: the arrow keys move the marker (with Shift, further), plus and minus zoom, T looks straight down and 0 shows the whole map.';
 
   return (
-    <Section
-      title="Place a marker on the map"
+    <Group
+      title={
+        <>
+          <MapPinned className="size-[18px] text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+          Place a marker on the map
+        </>
+      }
       note="Anywhere in Leonida: the save loads you in there, on the ground the game’s own height map has at that spot."
       action={<ExperimentalTag label="Experimental, not fully working in the game yet" />}
     >
+      <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Map view">
           {VIEWS.map(([k, n]) => {
@@ -201,8 +208,8 @@ export function TeleportMap({ tp, draft, setDraft }: { tp: TeleportRead; draft: 
                   localStorage.setItem(VIEW_KEY, k);
                 }}
                 className={cn(
-                  'h-8 rounded-lg px-3 text-[13px] transition-colors disabled:opacity-40',
-                  view === k ? 'bg-primary text-primary-foreground' : 'bg-tint/[0.05] text-muted-foreground hover:text-foreground',
+                  'h-8 rounded-full border px-3 text-[13px] transition-colors duration-200 disabled:opacity-40',
+                  view === k ? 'border-transparent bg-select-soft font-medium text-select' : 'border-line text-muted-foreground hover:border-line-strong hover:text-foreground',
                 )}
               >
                 {n}
@@ -210,25 +217,25 @@ export function TeleportMap({ tp, draft, setDraft }: { tp: TeleportRead; draft: 
             );
           })}
         </div>
-        <div className="ml-auto flex gap-1">
-          <Button size="sm" variant="secondary" aria-label="Zoom in" onClick={() => map.current?.zoom(1.5)}>
-            <Plus className="size-4" />
-          </Button>
-          <Button size="sm" variant="secondary" aria-label="Zoom out" onClick={() => map.current?.zoom(1 / 1.5)}>
-            <Minus className="size-4" />
-          </Button>
-          <Button size="sm" variant="secondary" aria-label="Show the whole map" onClick={() => map.current?.view('all')}>
-            <Expand className="size-4" />
-          </Button>
+        <div className="ml-auto flex overflow-hidden rounded-full border border-line-strong bg-panel shadow-[var(--lift-1)]">
+          <MapTool label="Zoom in" onClick={() => map.current?.zoom(1.5)}>
+            <Plus />
+          </MapTool>
+          <MapTool label="Zoom out" onClick={() => map.current?.zoom(1 / 1.5)}>
+            <Minus />
+          </MapTool>
+          <MapTool label="Show the whole map" onClick={() => map.current?.view('all')}>
+            <Expand />
+          </MapTool>
           {(mode === 'game3d' || mode === '3d') && (
-            <Button size="sm" variant="secondary" aria-label="Look straight down" onClick={() => map.current?.view('top')}>
-              <ScanEye className="size-4" />
-            </Button>
+            <MapTool label="Look straight down" onClick={() => map.current?.view('top')}>
+              <ScanEye />
+            </MapTool>
           )}
           {tp.position && (
-            <Button size="sm" variant="secondary" aria-label="Go to where the save loads in now" onClick={() => map.current?.view('now')}>
-              <Crosshair className="size-4" />
-            </Button>
+            <MapTool label="Go to where the save loads in now" onClick={() => map.current?.view('now')}>
+              <Crosshair />
+            </MapTool>
           )}
         </div>
       </div>
@@ -237,19 +244,19 @@ export function TeleportMap({ tp, draft, setDraft }: { tp: TeleportRead; draft: 
         {!mode && !err && (
           <div className="absolute inset-0 grid place-items-center text-[13px] text-white/70">
             <span className="flex items-center gap-2">
-              <Spinner className="size-4" /> Loading the map…
+              <Ring className="size-4 text-white/80" /> Loading the map…
             </span>
           </div>
         )}
         {err && <p className="absolute inset-x-3 bottom-3 rounded-xl bg-bad-soft px-3 py-2 text-[13px] text-bad">{err}</p>}
       </div>
-      <p id="tpm-help" className="text-[12.5px] leading-relaxed text-muted-foreground">
+      <p id="tpm-help" className="text-[13px] leading-relaxed text-muted-foreground">
         {help}
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
+        <label className="flex items-center gap-2 text-[14px] text-muted-foreground">
           Height
-          <select value={level} onChange={(e) => setLv(e.target.value as Level)} className="rounded-md border border-line bg-surface px-2 py-1 text-[13px] text-foreground">
+          <select value={level} onChange={(e) => setLv(e.target.value as Level)} className="h-9 rounded-full border border-line-strong bg-panel px-3.5 text-[13.5px] text-foreground outline-none focus:border-primary/60">
             {LEVELS.map(([k, n]) => (
               <option key={k} value={k}>
                 {n}
@@ -257,18 +264,18 @@ export function TeleportMap({ tp, draft, setDraft }: { tp: TeleportRead; draft: 
             ))}
           </select>
         </label>
-        <span aria-live="polite" className="flex flex-wrap items-center gap-2 text-[13px]">
+        <span aria-live="polite" className="flex flex-wrap items-center gap-2 text-[14px]">
           {pick?.kind === 'spot' ? (
             <>
-              <Tag tone="select">Named spot</Tag> {pick.label} · height {f1(pick.z)} m
+              <Tag tone="select">Named spot</Tag> {pick.label}, {f1(pick.z)} m high
             </>
           ) : marker && res?.problem ? (
             <span className="text-bad">{PROBLEM[res.problem] ?? 'Nothing can be placed there.'}</span>
           ) : ok && marker ? (
             <>
               {conf && <Tag tone={conf[1]}>{conf[0]}</Tag>}
-              <span className="tabular font-mono text-[12.5px]">
-                x {f1(marker.x)}, y {f1(marker.y)}, height {f1(ok.z)} m
+              <span className="tabular">
+                X {f1(marker.x)}, Y {f1(marker.y)}, {f1(ok.z)} m high
               </span>
               {level !== 'street' && ok.same && <span className="text-muted-foreground">No other level here, so street level.</span>}
             </>
@@ -281,6 +288,21 @@ export function TeleportMap({ tp, draft, setDraft }: { tp: TeleportRead; draft: 
         The height is the walkable surface the game’s height map has in that 8 m square, plus 1.5 m so you land on your feet. Inside a building or on a mission-only
         area the game may move you. Both copies of the position the save keeps are written, the player’s and the one the game loads you in at.
       </Why>
-    </Section>
+      </div>
+    </Group>
+  );
+}
+
+function MapTool({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="grid size-8 place-items-center border-l border-line text-muted-foreground transition-colors first:border-l-0 hover:bg-tint/[0.05] hover:text-foreground [&_svg]:size-4"
+    >
+      {children}
+    </button>
   );
 }

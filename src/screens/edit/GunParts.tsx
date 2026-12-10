@@ -1,9 +1,10 @@
 import { Check, ChevronDown, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '../../components/ui';
+import { Chip } from '../../kit/Page';
 import { cn } from '../../lib/cn';
 import { whoName, type Draft, type Who } from '../../lib/draft';
-import { Section, Why } from './common';
+import { ExperimentalTag, Group, List, Why } from './common';
 
 type CatItem = { id: string; k: string; c?: string; s?: string; tg?: string[]; n?: string; t?: string; g?: string[]; b?: number };
 export type GunCatalog = { items: CatItem[] };
@@ -109,11 +110,13 @@ export function GunParts({
   const allOn = all.length > 0 && all.every((x) => draft.items[key(x.gun, x.i.id)]);
 
   return (
-    <Section
+    <Group
       title="Attachments, camos and kits"
       note={`For the guns ${whoName(who)} owns, added the way the game adds one you buy. A kit goes in the weapon locker; a part goes with the gun but isn't fitted, so the part on it now stays. Pieces only ever seen in edited saves may be removed by the game. Experimental: not tested on a PS5 yet.`}
       action={
-        all.length > 0 ? (
+        <span className="flex items-center gap-2">
+          <ExperimentalTag />
+          {all.length > 0 && (
           <Button
             variant="secondary"
             size="sm"
@@ -131,7 +134,8 @@ export function GunParts({
           >
             {allOn ? 'Remove all' : `Add all ${all.length}`}
           </Button>
-        ) : undefined
+          )}
+        </span>
       }
     >
       {byGun.out.length === 0 ? (
@@ -141,19 +145,19 @@ export function GunParts({
             : `Nothing more to add for ${whoName(who)}'s guns.`}
         </Why>
       ) : (
-        <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line">
+        <List>
           {sorted.map(({ gun, items }) => {
             const picked = items.filter((x) => draft.items[key(gun, x.i.id)]).length;
             const isOpen = open === gun;
             return (
-              <li key={gun} className="flex flex-col">
-                <button type="button" onClick={() => setOpen(isOpen ? null : gun)} className="flex h-12 items-center gap-3 px-4 text-left text-[14.5px] hover:bg-tint/[0.03]">
+              <div key={gun} className={cn('flex flex-col border-b border-line transition-colors duration-300 last:border-b-0', picked > 0 && 'bg-select-soft/40')}>
+                <button type="button" onClick={() => setOpen(isOpen ? null : gun)} aria-expanded={isOpen} className="flex h-14 items-center gap-3 px-5 text-left text-[15px] transition-colors duration-200 hover:bg-tint/[0.025]">
                   <span className="min-w-0 flex-1 truncate font-medium">{gunName(gun)}</span>
-                  <span className="text-[13px] text-muted-foreground">{picked ? `${picked} of ${items.length} picked` : `${items.length} to add`}</span>
-                  <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
+                  {picked ? <Chip tone="select">{picked} of {items.length} picked</Chip> : <span className="text-[13.5px] text-muted-foreground">{items.length} to add</span>}
+                  <ChevronDown className={cn('size-4 text-muted-foreground transition-transform duration-300', isOpen && 'rotate-180')} />
                 </button>
                 {isOpen && (
-                  <div className="flex flex-col gap-3 px-4 pb-4">
+                  <div className="flex flex-col gap-3 px-5 pb-5">
                     <div className="flex flex-wrap gap-1.5">
                       {items.map(({ i, name }) => {
                         const on = !!draft.items[key(gun, i.id)];
@@ -164,13 +168,13 @@ export function GunParts({
                             aria-pressed={on}
                             onClick={() => set(gun, [{ i, name }], !on)}
                             className={cn(
-                              'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition-colors',
-                              on ? 'border-select bg-select-soft' : 'border-line bg-surface hover:border-line-strong',
+                              'inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] transition-colors',
+                              on ? 'border-transparent bg-select-soft font-medium text-select' : 'border-line bg-panel hover:border-line-strong',
                             )}
                           >
                             {on ? <Check className="size-3.5 text-select" strokeWidth={2.5} /> : <Plus className="size-3.5 text-muted-foreground" />}
                             {name}
-                            <span className="text-[11.5px] text-muted-foreground">{KIND[i.k]}</span>
+                            <span className="text-[12.5px] font-normal text-muted-foreground">{KIND[i.k]}</span>
                           </button>
                         );
                       })}
@@ -180,11 +184,11 @@ export function GunParts({
                     </Button>
                   </div>
                 )}
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </List>
       )}
-    </Section>
+    </Group>
   );
 }

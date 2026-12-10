@@ -44,14 +44,14 @@ export function ShareOutfit({ who, target, name, pieceName }: { who: Who; target
         <Send className="size-3.5" /> Share
       </Button>
       {open && can && (
-        <span role="group" aria-label={`Share ${name}`} className="absolute top-full right-0 z-20 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-line bg-surface p-1.5 shadow-lg">
+        <span role="group" aria-label={`Share ${name}`} className="absolute top-full right-0 z-20 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-line bg-panel p-1.5 shadow-[var(--lift-2)]">
           <Button variant="ghost" size="sm" className="justify-start" onClick={copy}>
             <Copy className="size-3.5" /> Copy code
           </Button>
           <Button variant="ghost" size="sm" className="justify-start" onClick={file}>
             <Download className="size-3.5" /> Download file
           </Button>
-          {msg && <span role="status" className={cn('px-2 pb-1 text-[11.5px] leading-snug', msg.ok ? 'text-ok' : 'text-warn')}>{msg.text}</span>}
+          {msg && <span role="status" className={cn('px-2 pb-1 text-[12.5px] leading-snug', msg.ok ? 'text-ok' : 'text-warn')}>{msg.text}</span>}
         </span>
       )}
     </span>
@@ -139,9 +139,9 @@ export function ImportOutfit({
       </Button>
     );
   return (
-    <section aria-labelledby="osh-h" className="flex flex-col gap-3 rounded-xl border border-line bg-tint/[0.02] p-3.5">
+    <section aria-labelledby="osh-h" className="flex flex-col gap-3 rounded-2xl border border-line bg-subtle/60 p-5">
       <div className="flex items-center justify-between gap-2">
-        <h5 id="osh-h" className="text-[13.5px] font-semibold">Import a shared outfit</h5>
+        <h5 id="osh-h" className="text-[15px] font-semibold tracking-[-0.01em]">Import a shared outfit</h5>
         <Button variant="ghost" size="sm" onClick={() => setOpen(false)} aria-label="Close">
           <X className="size-3.5" />
         </Button>
@@ -157,13 +157,13 @@ export function ImportOutfit({
         placeholder="SG1-L-…"
         spellCheck={false}
         autoComplete="off"
-        className="w-full rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] text-foreground"
+        className="w-full rounded-xl border border-line-strong bg-panel px-3 py-2.5 font-mono text-[13px] text-foreground outline-none focus:border-primary/60 focus:ring-4 focus:ring-select-soft"
       />
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => read('code', text)} disabled={busy}>
+        <Button variant="secondary" size="sm" onClick={() => read('code', text)} disabled={busy}>
           <Search className="size-3.5" /> Read the code
         </Button>
-        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 text-[12.5px] hover:border-line-strong">
+        <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-panel px-3.5 text-[13px] font-medium hover:bg-subtle">
           <FileUp className="size-3.5" /> Open outfit file
           <input
             type="file"
@@ -189,7 +189,7 @@ export function ImportOutfit({
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span>
             {SHARE_ERR[err.code] ?? 'Couldn’t read that outfit.'}
-            {err.detail && <span className="ml-1 font-mono text-[11px] opacity-70">({err.code} {err.detail})</span>}
+            {err.detail && <span className="ml-1 text-[12px] opacity-70">({err.code} {err.detail})</span>}
           </span>
         </p>
       )}
@@ -214,7 +214,7 @@ export function ImportOutfit({
 
       {o && o.character === who && fitted && (
         <div className="flex flex-col gap-2.5">
-          <h6 className="text-[13px] font-medium">
+          <h6 className="text-[14px] font-semibold">
             Preview: {o.name || labelName(fitted[0].label)} <span className="font-normal text-muted-foreground">· {o.kits.length} piece{o.kits.length === 1 ? '' : 's'}</span>
           </h6>
           <ul className="grid gap-1.5 sm:grid-cols-2">
@@ -223,7 +223,7 @@ export function ImportOutfit({
                 <Thumb src={thumbs?.url(who, id)} alt="" className="size-10 shrink-0 rounded-md" fallback={<Shirt className="size-4 text-white/60" strokeWidth={1.5} />} />
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-[12.5px]">{pieceName(id)}</span>
-                  {o.pieces?.[id] && o.pieces[id] !== pieceName(id) && <span className="truncate text-[11px] text-muted-foreground">Shared as “{o.pieces[id]}”</span>}
+                  {o.pieces?.[id] && o.pieces[id] !== pieceName(id) && <span className="truncate text-[12px] text-muted-foreground">Shared as “{o.pieces[id]}”</span>}
                 </span>
               </li>
             ))}
@@ -248,6 +248,7 @@ export function ImportOutfit({
               </select>
             </label>
             <Button
+              variant="secondary"
               size="sm"
               disabled={!slot}
               onClick={() => {

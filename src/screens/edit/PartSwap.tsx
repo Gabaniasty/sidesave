@@ -75,24 +75,24 @@ export function PartSwap({
   const nPicked = Object.keys(picked).length;
 
   return (
-    <section className="flex flex-col gap-2.5 rounded-xl border border-line bg-tint/[0.02] p-3">
-      <h5 className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
+    <section className="flex flex-col gap-3 rounded-xl border border-line bg-panel p-4">
+      <h5 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
         <Shuffle className="size-4 text-muted-foreground" /> Parts from other cars
         <ExperimentalTag label="Experimental, not tested on a PS5" />
       </h5>
-      <p className="text-[12px] leading-relaxed text-muted-foreground">
+      <p className="text-[13px] leading-relaxed text-muted-foreground">
         Put a bumper, spoiler, hood, rims or another part of a different model on the {label}. Whether the game shows and keeps a part from another model isn’t
         known yet, so keep a backup of the save. The 3D view shows the car without them.
       </p>
-      {err && <p className="text-[12px] text-warn">{err}</p>}
+      {err && <p className="text-[13px] text-warn">{err}</p>}
       {!info ? (
-        !err && <p className="text-[12.5px] text-muted-foreground">Looking up the parts…</p>
+        !err && <p className="text-[13px] text-muted-foreground">Looking up the parts…</p>
       ) : !donors.length ? (
-        <p className="text-[12.5px] text-muted-foreground">No other model has a part that fits this car.</p>
+        <p className="text-[13px] text-muted-foreground">No other model has a part that fits this car.</p>
       ) : (
-        <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+        <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
           Take parts from
-          <select value={donor} onChange={(e) => setDonor(e.target.value)} className="rounded-md border border-line bg-surface px-2 py-1.5 text-[13px] text-foreground">
+          <select value={donor} onChange={(e) => setDonor(e.target.value)} className="h-9 max-w-[24rem] rounded-lg border border-line-strong bg-panel px-2.5 text-[13.5px] font-normal text-foreground outline-none focus:border-primary/60 focus:ring-4 focus:ring-select-soft">
             <option value="">Choose a car ({donors.length})</option>
             {donors.map((d) => (
               <option key={d.model} value={d.model}>
@@ -102,10 +102,10 @@ export function PartSwap({
           </select>
         </label>
       )}
-      {donor && !parts && <p className="text-[12.5px] text-muted-foreground">Looking up its parts…</p>}
+      {donor && !parts && <p className="text-[13px] text-muted-foreground">Looking up its parts…</p>}
       {bySlot.map(([sl, ps]) => (
-        <div key={sl} className="flex flex-col gap-1">
-          <span className="text-[12.5px] font-medium">{slotLabel(sl)}</span>
+        <div key={sl} className="flex flex-col gap-1.5">
+          <span className="text-[13.5px] font-medium">{slotLabel(sl)}</span>
           <ul className="flex flex-wrap gap-1.5">
             {ps.map((p, k) => {
               const on = picked[sl] === p.part;
@@ -119,12 +119,12 @@ export function PartSwap({
                     title={GRADE[p.grade]}
                     onClick={() => onPick(sl, slotLabel(sl), on ? null : p.part, `${name} (from the ${donorLabel})`)}
                     className={cn(
-                      'flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] transition-colors disabled:cursor-not-allowed disabled:opacity-45',
-                      on ? 'border-primary bg-select-soft text-foreground' : 'border-line hover:border-line-strong',
+                      'flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-45',
+                      on ? 'border-transparent bg-select-soft font-medium text-select' : 'border-line hover:border-line-strong',
                       p.grade === 'mayNotShow' && !on && 'border-warn/50',
                     )}
                   >
-                    {on && <Check className="size-3.5 text-primary" />}
+                    {on && <Check className="size-3.5" strokeWidth={2.5} />}
                     {name}
                     {p.grade === 'mayNotShow' && <span className="text-warn">· may not show</span>}
                   </button>
@@ -135,11 +135,11 @@ export function PartSwap({
         </div>
       ))}
       {nPicked > 0 && (
-        <div className="flex flex-col gap-1">
-          <span className="text-[12px] text-muted-foreground">Fitted from other cars</span>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] text-muted-foreground">Fitted from other cars</span>
           <ul className="flex flex-wrap gap-1.5">
             {Object.entries(picked).map(([sl, p]) => (
-              <li key={sl} className="flex items-center gap-1 rounded-lg border border-primary/40 bg-select-soft py-0.5 pr-0.5 pl-2 text-[12px]">
+              <li key={sl} className="flex items-center gap-1 rounded-full bg-select-soft py-0.5 pr-0.5 pl-3 text-[13px] text-select">
                 {slotLabel(sl)}
                 <Button variant="ghost" size="sm" aria-label={`Take the part off ${slotLabel(sl)}`} onClick={() => onPick(sl, slotLabel(sl), null, p)}>
                   <X className="size-3" />

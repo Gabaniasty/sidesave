@@ -2,7 +2,7 @@
 // its own frameless window,
 // and stops the engine when the window closes. The engine serves the app and its API on 127.0.0.1 only,
 // on a random port, and only answers requests that carry this session's token.
-const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net: electronNet, Notification, screen, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, net: electronNet, Notification, screen, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -56,23 +56,16 @@ if (MAC) {
   );
 }
 
-// Light or dark: the player's choice (sent by the page, kept in theme.json), else Windows' own setting.
-const THEME_FILE = path.join(app.getPath('userData'), 'theme.json');
+// 0.5.0: the app is white only. (theme.json from older versions is ignored.)
 function savedTheme() {
-  try {
-    const t = JSON.parse(fs.readFileSync(THEME_FILE, 'utf8')).theme;
-    if (t === 'light' || t === 'dark') return t;
-  } catch {
-    /* no choice yet */
-  }
-  return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+  return 'light';
 }
 // The window's ground in each theme (behind the page while it loads), and the window's own minimise / maximise /
 // close buttons, drawn by Windows over the app's top bar. Their background is see-through, so they sit on whatever
 // the app shows there (the bar, or the intro's full-window artwork); only the symbols follow the theme.
 const CHROME = {
-  dark: { color: '#120d26', symbolColor: '#fff3ea' },
-  light: { color: '#fff4ec', symbolColor: '#1a0f2e' },
+  dark: { color: '#0c111d', symbolColor: '#f5f5f6' },
+  light: { color: '#f2f4f7', symbolColor: '#101828' },
 };
 const overlay = (symbols) => ({ color: '#00000000', symbolColor: CHROME[symbols].symbolColor, height: 44 });
 function setOverlay(symbols) {
@@ -88,17 +81,10 @@ ipcMain.on('app:overlay', (_e, symbols) => {
   if (symbols === 'light') setOverlay('dark');
   else if (symbols === 'theme') setOverlay(savedTheme());
 });
-ipcMain.on('app:theme', (_e, t) => {
-  if (t !== 'light' && t !== 'dark') return;
-  try {
-    fs.mkdirSync(path.dirname(THEME_FILE), { recursive: true });
-    fs.writeFileSync(THEME_FILE, JSON.stringify({ theme: t }));
-  } catch {
-    /* not remembered for the splash */
-  }
+ipcMain.on('app:theme', () => {
   if (win && !win.isDestroyed()) {
-    setOverlay(t);
-    win.setBackgroundColor(CHROME[t].color);
+    setOverlay('light');
+    win.setBackgroundColor(CHROME.light.color);
   }
 });
 
@@ -202,6 +188,8 @@ function savesDir() {
   return path.join(base, 'SaveGarage');
 }
 ipcMain.handle('saves:folder', () => savesDir());
+// The profile in the top bar shows this computer's name.
+ipcMain.handle('app:host', () => os.hostname());
 ipcMain.on('saves:open', () => {
   const dir = savesDir();
   const consoles = path.join(dir, 'consoles');
@@ -505,8 +493,8 @@ try {
 function loadingPage(theme) {
   const d = theme === 'dark';
   const [bg, fg, mute, glow, track] = d
-    ? ['#120d26', '#fff3ea', '#b9aed6', 'rgba(255,107,154,.2)', 'rgba(255,243,234,.09)']
-    : ['#fff4ec', '#1a0f2e', '#5e5475', 'rgba(255,150,110,.22)', 'rgba(26,15,46,.08)'];
+    ? ['#0c111d', '#f5f5f6', '#94969c', 'rgba(82,139,255,.16)', 'rgba(255,255,255,.06)']
+    : ['#f2f4f7', '#101828', '#475467', 'rgba(21,94,239,.08)', 'rgba(16,24,40,.08)'];
   const accent = d ? '#ff6b9a' : '#d42a62';
   const sun = d ? '#ffb088' : '#e2763f';
   const letters = [...'GTA 6 UNLOCKS']

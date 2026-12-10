@@ -1,12 +1,17 @@
-import { Check, Info, Trophy as TrophyIcon } from 'lucide-react';
+import { Award, Check, Gamepad2, ShieldAlert, Trophy as TrophyIcon, Undo2 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useState } from 'react';
-import { Button, Spinner, Tag } from '../../components/ui';
+import { Button, Tag } from '../../components/ui';
+import { Callout } from '../../kit/Page';
+import { Ring } from '../../kit/Loader';
+import { rise, stagger } from '../../kit/motion';
 import { cn } from '../../lib/cn';
 import type { Draft, LevelKey, StatEdit, Who } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { api, errorText, q } from '../../lib/sg';
 import { COVER, EXP_CHOICE, EXP_LABEL, PARTS, type Comp } from './Completion';
-import { Loading, PickRow, Section, Unavailable, type TabProps } from './common';
+import { ExperimentalTag, Group, List, ListRow, Loading, MoreOptions, NowAfter, QuickCard, QuickPicks, Unavailable, type TabProps } from './common';
+import { PickListRow, SubHead } from './CompletionStory';
 
 type Trophy = {
   id: string;
@@ -169,135 +174,171 @@ export function Trophies({ slot, draft, setDraft, safe }: TabProps) {
   const A = T.data.awards;
   const awardsOn = !!draft.completion.awards;
 
+  const showAwards = !!A && !A.problem && A.of > 0;
+  const moreGroups = (showAwards ? 1 : 0) + (notSettable.length ? 1 : 0) + 1;
+
+  const allSet = open.length > 0 && pickedCount > 0 && todo.length === 0;
+
   return (
-    <div className="flex flex-col gap-10">
-      <div className="flex flex-wrap items-end gap-10">
-        <div className="flex flex-col gap-1">
-          <span className="text-[13px] text-muted-foreground">Trophy progress done in this save</span>
-          <span className="tabular font-heading text-[40px] leading-none font-semibold tracking-[-0.03em]">
-            {doneNow} <span className="text-[22px] text-muted-foreground">of {list.length}</span>
-          </span>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[13px] text-muted-foreground">Can be set here</span>
-          <span className="tabular font-heading text-[40px] leading-none font-semibold tracking-[-0.03em] text-primary">{settable.length}</span>
-        </div>
-        {pickedCount > 0 && (
-          <div className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted-foreground">Marked, waiting for Save</span>
-            <span className="tabular font-heading text-[40px] leading-none font-semibold tracking-[-0.03em] text-ok">{pickedCount}</span>
-          </div>
-        )}
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-3">
-        {[
-          ['Not the trophy itself', 'Trophies are kept on your PS5 and PSN, not in the save. This sets the save progress behind them; the game awards them the next time it checks (usually when you play the related activity).'],
-          ['Cheats switch trophies off', 'Using a cheat in the game turns trophies off for that session. Load the save without using cheats to earn them.'],
-          ['Trophy sites can flag it', 'Sites like PSNProfiles may flag trophy lists earned with a save editor.'],
-        ].map(([h, p]) => (
-          <div key={h} className="flex gap-3 rounded-xl border border-line bg-tint/[0.03] p-4">
-            <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <span className="flex flex-col gap-1">
-              <span className="text-[14px] font-medium">{h}</span>
-              <span className="text-[13px] leading-relaxed text-muted-foreground">{p}</span>
-            </span>
-          </div>
-        ))}
-      </div>
-
-      <Section
-        title="Trophies you can set here"
-        note="Setting one puts its progress at the game’s own total in your save: the checklist lines behind it, every stunt jump, the whole map, or the top level. The game decides the trophy when you next play."
-        action={
-          open.length === 0 ? (
-            <Tag tone="ok">All done</Tag>
-          ) : todo.length > 0 ? (
-            <Button onClick={() => void apply(todo, true)} disabled={busy}>
-              {busy ? <Spinner className="size-4" /> : <TrophyIcon className="size-4" />}
-              Set progress for {todo.length} {todo.length === 1 ? 'trophy' : 'trophies'}
-            </Button>
-          ) : pickedCount > 0 ? (
-            <Tag tone="ok">All {pickedCount} marked. Press Save</Tag>
-          ) : (
-            <Tag>Nothing left to set</Tag>
-          )
-        }
-      >
-        {err && <p className="rounded-xl bg-bad-soft px-4 py-3 text-[14px] text-bad">{err}</p>}
-        {done > 0 && !err && (
-          <p className="flex items-center gap-2 rounded-xl bg-ok-soft px-4 py-3 text-[14px] text-ok">
-            <Check className="size-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
-            Marked {done} {done === 1 ? 'trophy' : 'trophies'}. The picks are under Changes; press Save to write them into your spare save.
+    <motion.div variants={stagger(0.06)} initial="initial" animate="enter" className="flex max-w-[880px] flex-col gap-8">
+      <motion.section variants={rise} className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <span className="text-[14px] text-muted-foreground">Trophy progress done in this save</span>
+          <NowAfter
+            now={`${doneNow} of ${list.length}`}
+            after={pickedCount > 0 ? `${doneNow + pickedCount} of ${list.length}` : undefined}
+            className="gap-x-4 text-[44px] leading-none font-semibold tracking-[-0.035em] [&>span:first-child]:decoration-2"
+          />
+          <p className="max-w-[68ch] text-[14px] leading-relaxed text-muted-foreground">
+            {settable.length} can be set here. Trophies themselves are kept on your PS5 and PSN, not in the save: this sets the save progress behind them, and the game
+            awards them the next time it checks (usually when you play the related activity).
           </p>
-        )}
-        {expOnly.length > 0 && (
-          <p className="text-[13px] leading-relaxed text-muted-foreground">
-            {expOnly.length} more ({expOnly.map((t) => t.name).join(', ')}) need Experimental features. Turn it on at the top to set {expOnly.length === 1 ? 'it' : 'them'}.
-          </p>
-        )}
-        <ul className="grid gap-2 md:grid-cols-2">
-          {settable.map((t) => (
-            <TrophyRow
-              key={t.id}
-              t={t}
-              picked={picked(t)}
-              ready={ready(t)}
-              why={needsExp(t) && safe ? 'Needs Experimental features' : 'This part of the save can’t be read'}
-              busy={busy}
-              onToggle={() => void apply([t], !picked(t))}
-            />
-          ))}
-        </ul>
-      </Section>
-
-      {A && !A.problem && A.of > 0 && (
-        <Section title="Profile awards" note="">
-          <PickRow
-            title={`Mark all ${A.of} profile awards done`}
-            tag={<Tag tone="warn">Experimental</Tag>}
-            note={`Your save holds ${A.of} profile-wide awards (one per trophy except the Platinum); ${A.done} are done. A 100% save has all of them. Whether the game then awards the trophies hasn’t been tested.`}
-            on={awardsOn}
-            disabled={A.done >= A.of || safe}
-            onToggle={() =>
-              setDraft((d) => {
-                const completion = { ...d.completion };
-                const completionLabels = { ...d.completionLabels };
-                if (completion.awards) delete completion.awards;
-                else {
-                  completion.awards = { awards: 'all' };
-                  completionLabels.awards = 'All profile awards';
-                }
-                return { ...d, completion, completionLabels };
-              })
+        </div>
+        <QuickPicks className="sm:grid-cols-1">
+          <QuickCard
+            icon={TrophyIcon}
+            title={open.length === 0 ? 'Every trophy you can set is done' : allSet ? `Progress set for ${pickedCount} ${pickedCount === 1 ? 'trophy' : 'trophies'}` : `Set progress for ${todo.length} ${todo.length === 1 ? 'trophy' : 'trophies'}`}
+            tag={busy ? <Ring className="size-4 text-select" /> : undefined}
+            now={`${doneNow} of ${list.length} done`}
+            after={`${doneNow + pickedCount} of ${list.length}`}
+            note={
+              allSet
+                ? 'Press Review and send to write them into your save. Pick again to take them back.'
+                : 'Their checklist lines, every stunt jump, the whole map or the top level, at the game’s own totals.'
+            }
+            on={allSet}
+            onToggle={() => void (allSet ? apply(open.filter((t) => picked(t)), false) : apply(todo, true))}
+            disabled={busy || (!allSet && todo.length === 0)}
+            why={
+              open.length === 0
+                ? 'Every trophy this save can set is done already.'
+                : expOnly.length
+                  ? 'The rest need Experimental features: turn it on at the top.'
+                  : 'Nothing left to set here.'
             }
           />
-          {safe && A.done < A.of && <p className="text-[13px] text-muted-foreground">Turn on Experimental features at the top to use this.</p>}
-        </Section>
+        </QuickPicks>
+      </motion.section>
+
+      {(err || (done > 0 && !err)) && (
+        <motion.div variants={rise}>
+          {err ? (
+            <Callout tone="bad" title="Couldn’t set that">
+              {err}
+            </Callout>
+          ) : (
+            <Callout tone="ok" icon={Check} title={`Marked ${done} ${done === 1 ? 'trophy' : 'trophies'}`}>
+              They’re under Your changes. Press Review and send to write them into your save.
+            </Callout>
+          )}
+        </motion.div>
       )}
 
-      <Section title="Play these in the game" note="These can’t be set from a save. Here’s why, and what to do.">
-        <div className="flex flex-col gap-5">
-          {Object.keys(REASON).map((kind) => {
-            const rows = notSettable.filter((t) => t.reason === kind);
-            if (!rows.length) return null;
-            return (
-              <div key={kind} className="flex flex-col gap-2">
-                <p className="text-[13px] leading-relaxed text-muted-foreground">{REASON[kind]}</p>
-                <ul className="grid gap-2 md:grid-cols-2">
-                  {rows.map((t) => (
-                    <TrophyRow key={t.id} t={t} />
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-      </Section>
-    </div>
+      <motion.div variants={rise}>
+        <Group
+          title="Trophies you can set here"
+          count={settable.length}
+          note="Setting one puts its progress at the game’s own total in your save. The game decides the trophy when you next play."
+        >
+          {expOnly.length > 0 && (
+            <p className="text-[13.5px] leading-relaxed text-muted-foreground">
+              {expOnly.length} more ({expOnly.map((t) => t.name).join(', ')}) need Experimental features. Turn it on at the top to set {expOnly.length === 1 ? 'it' : 'them'}.
+            </p>
+          )}
+          <List>
+            {settable.map((t) => (
+              <TrophyRow
+                key={t.id}
+                t={t}
+                picked={picked(t)}
+                ready={ready(t)}
+                why={needsExp(t) && safe ? 'Needs Experimental features' : 'This part of the save can’t be read'}
+                busy={busy}
+                onToggle={() => void apply([t], !picked(t))}
+              />
+            ))}
+          </List>
+        </Group>
+      </motion.div>
+
+      <motion.div variants={rise}>
+        <MoreOptions id="trophies" count={moreGroups} picked={awardsOn ? 1 : 0}>
+          <div className="flex flex-col gap-10">
+            {showAwards && (
+              <Group title="Profile awards">
+                <List>
+                  <PickListRow
+                    icon={Award}
+                    title={`Mark all ${A!.of} profile awards done`}
+                    tag={<ExperimentalTag />}
+                    note={`Your save holds ${A!.of} profile-wide awards (one per trophy except the Platinum); ${A!.done} are done. A 100% save has all of them. Whether the game then awards the trophies hasn’t been tested.`}
+                    on={awardsOn}
+                    disabled={A!.done >= A!.of || safe}
+                    why={safe && A!.done < A!.of ? 'Turn on Experimental features at the top to use this.' : undefined}
+                    onToggle={() =>
+                      setDraft((d) => {
+                        const completion = { ...d.completion };
+                        const completionLabels = { ...d.completionLabels };
+                        if (completion.awards) delete completion.awards;
+                        else {
+                          completion.awards = { awards: 'all' };
+                          completionLabels.awards = 'All profile awards';
+                        }
+                        return { ...d, completion, completionLabels };
+                      })
+                    }
+                  />
+                </List>
+              </Group>
+            )}
+
+            {notSettable.length > 0 && (
+              <Group title="Play these in the game" count={notSettable.length} note="These can’t be set from a save. Here’s why, and what to do.">
+                <div className="flex flex-col gap-7">
+                  {Object.keys(REASON).map((kind) => {
+                    const rows = notSettable.filter((t) => t.reason === kind);
+                    if (!rows.length) return null;
+                    return (
+                      <div key={kind} className="flex flex-col gap-3">
+                        <SubHead title={REASON_TITLE[kind] ?? 'Play it'}>{REASON[kind]}</SubHead>
+                        <List>
+                          {rows.map((t) => (
+                            <TrophyRow key={t.id} t={t} />
+                          ))}
+                        </List>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Group>
+            )}
+
+            <Group title="Good to know">
+              <List>
+                <ListRow icon={Gamepad2} title="Cheats switch trophies off" note="Using a cheat in the game turns trophies off for that session. Load the save without using cheats to earn them." />
+                <ListRow icon={ShieldAlert} title="Trophy sites can flag it" note="Sites like PSNProfiles may flag trophy lists earned with a save editor." />
+              </List>
+            </Group>
+          </div>
+        </MoreOptions>
+      </motion.div>
+    </motion.div>
   );
 }
 
+/** A plain heading for each group of trophies that can't be set. */
+const REASON_TITLE: Record<string, string> = {
+  story: 'Story missions',
+  hundred: 'The true 100%',
+  oneoff: 'One-off moments',
+  money: 'Spending and buying',
+  waink: 'WAiNK spots',
+  gangs: 'Gang clears',
+  mirror: 'The Criminal Profile',
+  platinum: 'The Platinum',
+};
+
+/** One trophy in a List: its grade as a coloured medal, its name and what it asks, the progress now → after, Set done. */
 function TrophyRow({
   t,
   picked,
@@ -314,49 +355,39 @@ function TrophyRow({
   onToggle?: () => void;
 }) {
   const [label, color] = GRADE[t.grade];
-  const now = t.detail && t.detail.of ? Math.min(100, Math.round((t.detail.value / t.detail.of) * 100)) : t.state === 'done' ? 100 : 0;
-  const pct = picked ? 100 : now;
+  const open = t.settable && t.state !== 'done';
+  const now = t.detail && t.detail.of ? `${Math.round(t.detail.value).toLocaleString('en-US')} of ${t.detail.of.toLocaleString('en-US')}` : null;
+  const after = picked && t.detail && t.detail.of ? `${t.detail.of.toLocaleString('en-US')} of ${t.detail.of.toLocaleString('en-US')}` : picked ? 'Done' : undefined;
   return (
-    <li
-      className={cn(
-        'flex flex-col gap-2 rounded-xl border px-4 py-3',
-        t.state === 'done' ? 'border-ok/30 bg-ok-soft/40' : picked ? 'border-primary/50 bg-select-soft' : 'border-line bg-tint/[0.03]',
-      )}
-    >
-      <span className="flex items-center gap-2">
-        <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{t.name}</span>
-        <span className="text-[11.5px] text-muted-foreground">{label}</span>
-        {t.hidden && <Tag>Hidden</Tag>}
-        {t.state === 'done' && <Tag tone="ok">Done in save</Tag>}
-        {t.state !== 'done' && picked && <Tag tone="ok">Marked</Tag>}
+    <div className={cn('flex items-center gap-4 border-b border-line px-5 py-4 transition-colors duration-300 last:border-b-0', picked && open && 'bg-select-soft/50')}>
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-black/5" style={{ background: color }} title={label}>
+        <Award className="size-[18px] text-black/60" strokeWidth={1.75} aria-hidden="true" />
       </span>
-      <span className="text-[12.5px] leading-relaxed text-muted-foreground">{t.req}</span>
-      {t.settable && t.state !== 'done' && (
-        <span className="flex items-center gap-2">
-          <span className="h-1 flex-1 overflow-hidden rounded-full bg-tint/[0.07]">
-            <span className={cn('block h-full rounded-full transition-[width]', picked ? 'bg-ok' : 'bg-primary/80')} style={{ width: `${pct}%` }} />
-          </span>
-          {t.detail && (
-            <span className="tabular text-[11.5px] text-muted-foreground">
-              {picked ? t.detail.of : Math.round(t.detail.value)} / {t.detail.of}
-            </span>
-          )}
-          {!t.tested && <Tag tone="warn">Not tested</Tag>}
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-2 text-[15px] font-medium tracking-[-0.005em]">
+          {t.name}
+          {t.hidden && <Tag>Hidden</Tag>}
+          {open && !t.tested && <Tag tone="warn">Not tested</Tag>}
         </span>
-      )}
-      {t.settable && t.state !== 'done' && onToggle && (
-        <span className="flex items-center gap-3">
-          {ready || picked ? (
-            <Button size="sm" variant={picked ? 'secondary' : 'primary'} onClick={onToggle} disabled={busy}>
-              {picked ? 'Undo' : 'Set done'}
-            </Button>
-          ) : (
-            <span className="text-[12px] text-muted-foreground">{why}</span>
-          )}
-          {picked && <span className="text-[12px] text-muted-foreground">Save to apply it.</span>}
+        <span className="text-[13px] leading-relaxed text-muted-foreground">
+          {label} · {t.req}
         </span>
+        {open && onToggle && !(ready || picked) && <span className="text-[13px] text-warn">{why}</span>}
+        {open && picked && <span className="text-[13px] text-select">Set. Press Review and send to write it into your save.</span>}
+      </span>
+      {open && (now || after) && <NowAfter now={now ?? 'Not done'} after={after} className="shrink-0 justify-end text-right" />}
+      {t.state === 'done' ? (
+        <Tag tone="ok">Done in save</Tag>
+      ) : (
+        open &&
+        onToggle &&
+        (ready || picked) && (
+          <Button variant={picked ? 'ghost' : 'secondary'} size="sm" onClick={onToggle} disabled={busy}>
+            {picked ? <Undo2 className="size-3.5" /> : <Check className="size-3.5" />}
+            {picked ? 'Undo' : 'Set done'}
+          </Button>
+        )
       )}
-    </li>
+    </div>
   );
 }

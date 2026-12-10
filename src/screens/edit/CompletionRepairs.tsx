@@ -1,6 +1,8 @@
-import { Tag } from '../../components/ui';
+import { Shell, Watch } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { Draft } from '../../lib/draft';
-import { PickRow, Section, Why } from './common';
+import { ExperimentalTag, Group, List, Why } from './common';
+import { PickListRow } from './CompletionStory';
 
 type Team = { team: string; name: string; status: 'ready' | 'open' | 'counted' | 'stuck'; player: string | null; cards: string[]; keys: string[]; pockets: { lucia?: boolean; jason?: boolean } };
 type HwLoc = {
@@ -80,29 +82,25 @@ export function CompletionRepairs({ data, draft, setDraft, safe }: { data: Repai
       else delete completion.hideoutWatches;
       return { ...d, completion, completionLabels: { ...d.completionLabels, hideoutWatches: 'Gang hideout watches, out of the wardrobe (experimental)' } };
     });
-  const exp = <Tag tone="warn">Experimental</Tag>;
+  const exp = <ExperimentalTag />;
   const off = safe ? 'Turn on Experimental at the top to use this repair.' : undefined;
 
   return (
-    <Section
+    <Group
       title="Repairs for bulk-edited saves"
       note="An older bulk edit that marked collectibles found can stop the game counting them when you really pick them up. These put things back so a real pickup counts. Experimental: none is tested on a PS5 yet. Keep a copy of your save."
     >
-      <div className="flex flex-col">
+      <List>
         {ready.length > 0 && (
-          <div className="flex flex-col gap-2 border-b border-line py-4 last:border-b-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[15px] font-medium">Put one card per set back on the map</span>
-              {exp}
-            </div>
-            <p className="max-w-[72ch] text-[13px] leading-relaxed text-muted-foreground">
+          <Block title="Put one card per set back on the map" tag={exp}>
+            <p className="max-w-[72ch] text-[13.5px] leading-relaxed text-muted-foreground">
               If an older edit marked every card found, each card you pick up completes a set that was complete already, and Don’t Touch My Deck stays at 0 of 3. For each
               set you tick, one player’s card is marked never found and taken out of the pocket if it’s there, so the card should be back on the map and the set incomplete
               again. Then pick that card up in the game. The trophy needs three sets. In Am Hero, Eduni, JOH, N1N and Ratface every player comes in three or more colours,
               so all of that player’s cards go back: pick up each of them.
             </p>
             {typeof cards?.setsCompleted === 'number' && (
-              <p className="text-[12.5px] text-muted-foreground">
+              <p className="text-[13.5px] text-muted-foreground">
                 The game counts {cards.setsCompleted} card {cards.setsCompleted === 1 ? 'set' : 'sets'} as completed in this save.
               </p>
             )}
@@ -112,23 +110,23 @@ export function CompletionRepairs({ data, draft, setDraft, safe }: { data: Repai
               <Why tone="warn">{off}</Why>
             ) : (
               <>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className="text-[12.5px] text-primary hover:underline" onClick={() => setRep((x) => [[...x.filter((y) => y !== 'cards_back'), 'cards_back'], ready.map((t) => t.team)])}>
+                <div className="flex flex-wrap gap-4">
+                  <button type="button" className="text-[13.5px] font-medium text-select hover:underline" onClick={() => setRep((x) => [[...x.filter((y) => y !== 'cards_back'), 'cards_back'], ready.map((t) => t.team)])}>
                     Tick all {ready.length}
                   </button>
                   {sets.size > 0 && (
-                    <button type="button" className="text-[12.5px] text-muted-foreground hover:underline" onClick={() => setRep((x) => [x.filter((y) => y !== 'cards_back'), []])}>
+                    <button type="button" className="text-[13.5px] text-muted-foreground hover:underline" onClick={() => setRep((x) => [x.filter((y) => y !== 'cards_back'), []])}>
                       Untick all
                     </button>
                   )}
                 </div>
-                <ul className="grid gap-1.5 sm:grid-cols-2">
+                <ul className="flex flex-col gap-2.5">
                   {ready.map((t) => {
                     const pk = [t.pockets.lucia && 'Lucia', t.pockets.jason && 'Jason'].filter(Boolean).join(' and ');
                     return (
                       <li key={t.team}>
-                        <label className="flex items-start gap-2 text-[13px]">
-                          <input type="checkbox" checked={sets.has(t.team)} onChange={() => tickSet(t.team)} className="mt-0.5 size-4 accent-[var(--color-primary)]" />
+                        <label className="flex cursor-pointer items-start gap-3 text-[14px] leading-relaxed">
+                          <input type="checkbox" checked={sets.has(t.team)} onChange={() => tickSet(t.team)} className="mt-1 size-4 accent-[var(--color-primary)]" />
                           <span>
                             <span className="font-medium">{t.name}</span>: {t.cards.join(', ')}
                             {pk && <span className="text-muted-foreground"> · comes out of {pk}’s pocket</span>}
@@ -141,21 +139,22 @@ export function CompletionRepairs({ data, draft, setDraft, safe }: { data: Repai
               </>
             )}
             {open.length > 0 && (
-              <details className="text-[12.5px] text-muted-foreground">
+              <details className="text-[13px] text-muted-foreground">
                 <summary className="cursor-pointer">Sets already incomplete ({open.length})</summary>
                 <p className="mt-1">Nothing to put back: each of these still has cards to find in the game. {open.map((t) => `${t.name}: ${t.cards.join(', ')}`).join('; ')}.</p>
               </details>
             )}
             {counted.length > 0 && (
-              <details className="text-[12.5px] text-muted-foreground">
+              <details className="text-[13px] text-muted-foreground">
                 <summary className="cursor-pointer">Sets completed in play ({counted.length})</summary>
                 <p className="mt-1">Every player of these sets has a card you picked up yourself, so the game counted them already: {counted.map((t) => t.name).join(', ')}.</p>
               </details>
             )}
-          </div>
+          </Block>
         )}
         {stuck.length > 0 && (
-          <PickRow
+          <PickListRow
+            icon={Watch}
             title="Gang hideout watches marked found by a bulk edit"
             tag={exp}
             note={`These hideouts’ luxury watches are marked found with a bulk edit’s timestamp, but you haven’t picked them up there: ${stuck.map((x) => x.name).join(', ')}. A watch already marked found doesn’t register when you pick it up, so the hideout never counts as cleared. This marks them not found again and lowers the collectibles count and Discovered styles by as many. Then pick each watch up in the game.`}
@@ -166,7 +165,8 @@ export function CompletionRepairs({ data, draft, setDraft, safe }: { data: Repai
           />
         )}
         {swept.length > 0 && (
-          <PickRow
+          <PickListRow
+            icon={Shell}
             title="Undo a sweep of Wyman’s shells"
             tag={exp}
             note={`Wyman’s Classic Car Collection counts the car shells you find. A bulk edit that marked them all found makes Wyman call a car complete after one real scan, and its wrecks go. ${swept.length === 1 ? '1 of the 15 shells is' : `${swept.length} of the 15 shells are`} marked found with a bulk edit’s timestamp: this puts them back to not found. Shells you scanned yourself stay. If Wyman’s texts have moved on to the next car, he may not count them again.`}
@@ -177,12 +177,8 @@ export function CompletionRepairs({ data, draft, setDraft, safe }: { data: Repai
           />
         )}
         {hw.length > 0 && (
-          <div className="flex flex-col gap-3 py-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[15px] font-medium">Gang hideout watches already in the wardrobe</span>
-              {exp}
-            </div>
-            <p className="max-w-[72ch] text-[13px] leading-relaxed text-muted-foreground">
+          <Block title="Gang hideout watches already in the wardrobe" tag={exp}>
+            <p className="max-w-[72ch] text-[13.5px] leading-relaxed text-muted-foreground">
               For a hideout that keeps saying its key items aren’t all collected when only a luxury watch is left. The pickup seems not to count when the character already
               owns that watch, usually from Add everything in an older Wardrobe. This takes the watch out of the wardrobe, so picking it up in the hideout can give it again.
             </p>
@@ -190,22 +186,22 @@ export function CompletionRepairs({ data, draft, setDraft, safe }: { data: Repai
               const on = !!hwP.locations?.includes(x.owner);
               const mine = new Set(hwP.watches?.[x.owner] ?? []);
               return (
-                <div key={x.owner} className="flex flex-col gap-1.5 rounded-xl border border-line px-3 py-2.5">
-                  <span className="text-[13.5px] font-medium">
+                <div key={x.owner} className="flex flex-col gap-2 rounded-xl border border-line bg-subtle/60 px-4 py-3">
+                  <span className="text-[14.5px] font-medium">
                     {x.label} <span className="font-normal text-muted-foreground">· the {x.item} here isn’t picked up</span>
                   </span>
                   {!x.canRepair ? (
-                    <p className="text-[12.5px] text-muted-foreground">{HW_WHY[x.why ?? ''] ?? HW_WHY.not_owned}</p>
+                    <p className="text-[13px] text-muted-foreground">{HW_WHY[x.why ?? ''] ?? HW_WHY.not_owned}</p>
                   ) : safe ? (
                     <Why tone="warn">{off}</Why>
                   ) : x.basis === 'bulk' ? (
                     <>
-                      <p className="text-[12.5px] text-muted-foreground">
+                      <p className="text-[13px] text-muted-foreground">
                         Which watch this hideout gives isn’t known yet. These {x.garments.length} {x.item.replace(/ Watch$/, '')} watches came from a bulk add and one of them is
                         probably it. Tick the ones to remove: none is removed unless you tick it.
                       </p>
                       {x.garments.map((g) => (
-                        <label key={g.id} className="flex items-center gap-2 text-[13px]">
+                        <label key={g.id} className="flex cursor-pointer items-center gap-3 text-[14px]">
                           <input
                             type="checkbox"
                             checked={mine.has(g.id)}
@@ -224,7 +220,7 @@ export function CompletionRepairs({ data, draft, setDraft, safe }: { data: Repai
                       ))}
                     </>
                   ) : (
-                    <label className="flex items-center gap-2 text-[13px]">
+                    <label className="flex cursor-pointer items-center gap-3 text-[14px]">
                       <input
                         type="checkbox"
                         checked={on}
@@ -234,13 +230,26 @@ export function CompletionRepairs({ data, draft, setDraft, safe }: { data: Repai
                       Take out {x.garments.map((g) => `${who(g.who)}’s ${g.label ?? g.name}`).join(', ')}
                     </label>
                   )}
-                  {(on || mine.size > 0) && <p className="text-[12px] text-primary">Then go back to this hideout in the game and pick the watch up again.</p>}
+                  {(on || mine.size > 0) && <p className="text-[13px] text-select">Then go back to this hideout in the game and pick the watch up again.</p>}
                 </div>
               );
             })}
-          </div>
+          </Block>
         )}
+      </List>
+    </Group>
+  );
+}
+
+/** A row of the repairs List that holds more than a switch: a title, then its own content. */
+function Block({ title, tag, children }: { title: ReactNode; tag?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[15px] font-medium tracking-[-0.005em]">{title}</span>
+        {tag}
       </div>
-    </Section>
+      {children}
+    </div>
   );
 }

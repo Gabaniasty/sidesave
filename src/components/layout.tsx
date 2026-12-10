@@ -135,5 +135,5 @@ export function PathChips({ parts }: { parts: string[] }) {
 }
 
 export function ErrorNote({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl border border-bad/25 bg-bad-soft px-4 py-3 text-[14px] leading-relaxed text-bad">{children}</p>;
+  return <p className="rounded-xl border border-bad/25 bg-bad-soft px-4 py-3 text-[13.5px] leading-relaxed text-bad">{children}</p>;
 }

@@ -53,12 +53,13 @@ export function GarlicPill({ className }: { className?: string }) {
           type="button"
           onClick={() => void checkGarlic()}
           aria-label={`${g.title}. Click to check again.`}
-          className={cn('no-drag flex items-center gap-2 rounded-full bg-tint/[0.06] py-1.5 pr-3 pl-1.5 transition-colors hover:bg-tint/[0.1] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none', className)}
+          className={cn('no-drag flex h-8 items-center gap-2 rounded-full border border-line bg-panel px-3 transition-colors duration-300 hover:border-line-strong focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none', className)}
         >
-          <span className="relative grid size-6 place-items-center rounded-full bg-tint/[0.07]">
-            <Icon className={cn('size-3.5', TEXT[g.level])} strokeWidth={2} />
-            <span className={cn('absolute -right-0.5 -bottom-0.5 size-[7px] rounded-full ring-2 ring-[var(--panel)]', DOT[g.level], g.checking && 'animate-pulse')} />
+          <span className="relative flex size-2">
+            {g.level === 'ok' && !g.checking && <span className={cn('absolute inset-0 animate-ping rounded-full opacity-40 [animation-duration:2.4s]', DOT[g.level])} />}
+            <span className={cn('relative size-2 rounded-full', DOT[g.level], g.checking && 'animate-pulse')} />
           </span>
+          <Icon className="hidden" aria-hidden="true" />
           <span className="hidden text-[12px] text-muted-foreground lg:inline">
             GarlicSaves <span className={cn('font-medium', TEXT[g.level])}>{g.word}</span>
           </span>
@@ -172,9 +173,9 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 export function WaitingLineCard({ line, status, onNow, onLeave, children }: { line: Line; status: GarlicStatus; onNow: () => void; onLeave: () => void; children?: ReactNode }) {
   const waited = Math.max(0, Math.round((Date.now() - line.since) / 60_000));
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-sun/35 bg-sun-soft/40 px-4 py-4">
+    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-subtle px-4 py-4">
       <div className="flex items-start gap-3">
-        <span className="soft-pulse grid size-9 shrink-0 place-items-center rounded-full bg-sun-soft text-sun">
+        <span className="soft-pulse grid size-9 shrink-0 place-items-center rounded-full bg-select-soft text-select">
           <Hourglass className="size-[18px]" strokeWidth={2} />
         </span>
         <div className="flex min-w-0 flex-col gap-1">
@@ -188,14 +189,14 @@ export function WaitingLineCard({ line, status, onNow, onLeave, children }: { li
       <div className="flex items-center gap-2 rounded-xl bg-tint/[0.04] px-3 py-2 text-[13px]">
         {line.phase === 'waiting' ? (
           <>
-            <Timer className="size-4 text-sun" />
+            <Timer className="size-4 text-select" />
             <span className="flex-1">
               Next check in <span className="tabular font-medium">{clock(line.wait)}</span>
             </span>
           </>
         ) : (
           <>
-            <RotateCw className="size-4 animate-spin text-sun [animation-duration:1.6s]" />
+            <RotateCw className="size-4 animate-spin text-select [animation-duration:1.6s]" />
             <span className="flex-1">Checking GarlicSaves…</span>
           </>
         )}

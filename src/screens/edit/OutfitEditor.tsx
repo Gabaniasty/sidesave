@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Copy, Eraser, Loader2, Lock, Minus, Plus, RotateCcw, Shirt, Undo2, X } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Eraser, Lock, Minus, Plus, RotateCcw, Scissors, Shirt, Undo2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Outfit3D } from '../../components/Outfit3D';
 import { Thumb } from '../../components/Thumb';
@@ -8,7 +8,8 @@ import { whoName, type Draft, type OETarget, type Who } from '../../lib/draft';
 import { useLoad } from '../../lib/engine';
 import { api, q } from '../../lib/sg';
 import type { Thumbs } from '../../lib/thumbs';
-import { ExperimentalTag, SearchBox, Section, Unavailable } from './common';
+import { RowsSkeleton, Ring } from '../../kit/Loader';
+import { ExperimentalTag, Group, SearchBox, Unavailable } from './common';
 import { ImportOutfit, ShareOutfit, type ShareSlot } from './OutfitShare';
 
 /** One garment of an outfit record as the engine reads it (outfiteditor.read). */
@@ -134,13 +135,23 @@ export function OutfitEditor({
   const states = useMemo(() => new Map((c?.states ?? []).map((s) => [s.hash, s.name ? s.name.replace(/_/g, ' ') : `0x${s.hash.toUpperCase()}`])), [c]);
   const owned = useMemo(() => new Set(c?.owned ?? []), [c]);
 
-  if (oe.loading) return <Section title="Outfit editor"><p className="text-[13px] text-muted-foreground">Reading the outfits…</p></Section>;
-  if (oe.error || !oe.data || !c) return <Section title="Outfit editor"><Unavailable why={oe.error} /></Section>;
+  if (oe.loading)
+    return (
+      <Group title="Outfit editor">
+        <RowsSkeleton rows={2} />
+      </Group>
+    );
+  if (oe.error || !oe.data || !c)
+    return (
+      <Group title="Outfit editor">
+        <Unavailable why={oe.error} />
+      </Group>
+    );
   if (c.problem)
     return (
-      <Section title="Outfit editor">
+      <Group title="Outfit editor">
         <Unavailable why={`${whoName(who)}’s outfits aren’t laid out the way the editor expects, so they’re left alone.${c.problemDetail ? ` (${c.problemDetail})` : ''}`} />
-      </Section>
+      </Group>
     );
 
   const generic = oe.data.generic;
@@ -239,17 +250,23 @@ export function OutfitEditor({
     : [];
 
   return (
-    <Section
-      title="Outfit editor"
+    <Group
+      title={
+        <>
+          <Scissors className="size-[18px] text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+          Outfit editor
+        </>
+      }
       note={`Make or change one of ${whoName(who)}’s saved outfits piece by piece, and see it in 3D. The engine checks each change and says what would stop it being saved.`}
       action={<ExperimentalTag label="Experimental" />}
     >
-      <p className="rounded-xl bg-warn-soft px-4 py-3 text-[13px] leading-relaxed text-warn">
+      <div className="flex flex-col gap-5 rounded-2xl border border-line bg-panel p-5 shadow-[var(--glass-shadow)]">
+      <p className="rounded-xl border border-warn/25 bg-warn-soft px-4 py-3 text-[13px] leading-relaxed text-warn">
         Experimental. Outfits the editor writes have shown up and could be worn on a PS5, but not every piece and way of wearing it is tested. Keep a backup of the save.
       </p>
       <div className="flex flex-col gap-1.5">
-        <h4 className="text-[13px] font-medium text-muted-foreground">Pick an outfit slot to edit</h4>
-        <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-4">
+        <h4 className="text-[15px] font-semibold tracking-[-0.01em]">Pick an outfit slot to edit</h4>
+        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
           {c.current && (
             <li>
               <button
@@ -260,14 +277,14 @@ export function OutfitEditor({
                   setLit(null);
                 }}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[12.5px] transition-colors',
+                  'flex min-h-14 w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[13.5px] transition-colors',
                   sel === CURRENT ? 'border-primary/60 bg-select-soft' : offIds.length ? 'border-primary/30 bg-tint/[0.04]' : 'border-line bg-tint/[0.02] hover:border-line-strong',
                 )}
               >
                 <Shirt className="size-4 shrink-0 text-primary" />
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate font-medium">Wearing now</span>
-                  <span className="truncate text-[11px] text-muted-foreground">
+                  <span className="truncate text-[12px] text-muted-foreground">
                     {offIds.length ? `${offIds.length} coming off` : `${c.current.kits.length + (c.current.wornElsewhere?.length ?? 0)} pieces`}
                   </span>
                 </span>
@@ -291,14 +308,14 @@ export function OutfitEditor({
                   }}
                   title={lock ?? undefined}
                   className={cn(
-                    'flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[12.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-55',
+                    'flex min-h-14 w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[13.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-55',
                     on ? 'border-primary/60 bg-select-soft' : s.slot in edit ? 'border-primary/30 bg-tint/[0.04]' : 'border-line bg-tint/[0.02] hover:border-line-strong',
                   )}
                 >
                   <span className="tabular w-5 shrink-0 text-muted-foreground">{i + 1}</span>
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-medium">{t ? labelName(t.label) : 'Empty'}</span>
-                    <span className="truncate text-[11px] text-muted-foreground">
+                    <span className="truncate text-[12px] text-muted-foreground">
                       {lock ?? (s.slot in edit ? 'Edited' : t ? `${t.kits.length} piece${t.kits.length === 1 ? '' : 's'}` : 'Make a new outfit here')}
                     </span>
                   </span>
@@ -355,7 +372,7 @@ export function OutfitEditor({
           <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="flex min-w-0 flex-col gap-4">
               <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-[15px] font-medium">Slot {slotN(slot.slot)}</h4>
+                <h4 className="text-[16px] font-semibold tracking-[-0.01em]">Slot {slotN(slot.slot)}</h4>
                 <label className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                   Name
                   <select
@@ -414,7 +431,7 @@ export function OutfitEditor({
               {allowedNotes.length > 0 && <p className="text-[12px] text-muted-foreground">{allowedNotes.map(say).join(' ')}</p>}
 
               <div className="flex flex-col gap-2">
-                <h5 className="text-[13.5px] font-semibold">What you’re wearing {kits.length > 0 && <span className="font-normal text-muted-foreground">· {kits.length} of {oe.data.maxKits} pieces</span>}</h5>
+                <h5 className="text-[15px] font-semibold tracking-[-0.01em]">What you’re wearing {kits.length > 0 && <span className="font-normal text-muted-foreground">· {kits.length} of {oe.data.maxKits} pieces</span>}</h5>
                 {kits.length === 0 ? (
                   <p className="text-[13px] text-muted-foreground">Nothing yet. Search the wardrobe below and try pieces on.</p>
                 ) : (
@@ -431,7 +448,7 @@ export function OutfitEditor({
                         >
                           <Thumb src={thumbs?.url(who, id)} alt="" className="size-14 shrink-0 rounded-lg" fallback={<Shirt className="size-5 text-white/60" strokeWidth={1.5} />} />
                           <div className="flex min-w-0 flex-1 flex-col gap-1">
-                            <span className="truncate text-[13px] font-medium" title={k.name}>{k.name}</span>
+                            <span className="truncate text-[14px] font-medium" title={k.name}>{k.name}</span>
                             <select
                               aria-label={`How ${k.name} is worn`}
                               value={st}
@@ -450,7 +467,7 @@ export function OutfitEditor({
                               </optgroup>
                             </select>
                             {codes.map((cd) => (
-                              <span key={cd} className="flex items-start gap-1 text-[11.5px] leading-snug text-warn">
+                              <span key={cd} className="flex items-start gap-1 text-[12.5px] leading-snug text-warn">
                                 <AlertTriangle className="mt-0.5 size-3 shrink-0" /> {say(cd)}
                               </span>
                             ))}
@@ -483,7 +500,7 @@ export function OutfitEditor({
 
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h5 className="text-[13.5px] font-semibold">Try on pieces from {whoName(who)}’s wardrobe</h5>
+                  <h5 className="text-[15px] font-semibold tracking-[-0.01em]">Try on pieces from {whoName(who)}’s wardrobe</h5>
                   <SearchBox value={find} onChange={setFind} placeholder="Search: jacket, sneakers, cap…" />
                 </div>
                 <p className="text-[12px] text-muted-foreground">
@@ -502,8 +519,8 @@ export function OutfitEditor({
                         >
                           <Thumb src={thumbs?.url(who, g.id)} alt="" className="size-11 shrink-0 rounded-lg" fallback={<Shirt className="size-4 text-white/60" strokeWidth={1.5} />} />
                           <span className="flex min-w-0 flex-col">
-                            <span className="line-clamp-2 text-[12px] leading-tight">{g.name}</span>
-                            <span className="flex items-center gap-1 text-[11px] text-primary">
+                            <span className="line-clamp-2 text-[13px] leading-tight">{g.name}</span>
+                            <span className="flex items-center gap-1 text-[12px] text-primary">
                               <Plus className="size-3" /> Try on
                             </span>
                           </span>
@@ -520,7 +537,8 @@ export function OutfitEditor({
           </div>
         </div>
       )}
-    </Section>
+      </div>
+    </Group>
   );
 }
 
@@ -547,7 +565,7 @@ function CheckLine({
   if (busy)
     return (
       <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground" role="status">
-        <Loader2 className="size-3.5 animate-spin" /> Checking the outfit…
+        <Ring className="size-3.5" /> Checking the outfit…
       </p>
     );
   if (err) return <p className="rounded-xl bg-warn-soft px-3 py-2 text-[12.5px] text-warn" role="alert">The engine’s check didn’t run: {err}</p>;
@@ -651,9 +669,9 @@ function WearingNow({
     <li key={id} onMouseEnter={() => setLit(id)} className={cn('flex items-center gap-3 rounded-xl border border-line bg-tint/[0.02] p-2', lit === id && 'ring-1 ring-primary/50', offIds.includes(id) && 'border-dashed opacity-70')}>
       <Thumb src={thumbs?.url(who, id)} alt="" className="size-12 shrink-0 rounded-lg" fallback={<Shirt className="size-5 text-white/60" strokeWidth={1.5} />} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cn('truncate text-[13px] font-medium', offIds.includes(id) && 'line-through')} title={name(id)}>{name(id)}</span>
-        <span className="text-[11.5px] text-muted-foreground">{sub}</span>
-        {err[id] && <span className="text-[11.5px] leading-snug text-warn">{err[id]}</span>}
+        <span className={cn('truncate text-[14px] font-medium', offIds.includes(id) && 'line-through')} title={name(id)}>{name(id)}</span>
+        <span className="text-[12.5px] text-muted-foreground">{sub}</span>
+        {err[id] && <span className="text-[12.5px] leading-snug text-warn">{err[id]}</span>}
       </span>
       {act}
     </li>
@@ -662,7 +680,7 @@ function WearingNow({
     <div className="@container">
       <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-3">
-          <h4 className="text-[15px] font-medium">Wearing now</h4>
+          <h4 className="text-[16px] font-semibold tracking-[-0.01em]">Wearing now</h4>
           <p className="text-[12.5px] leading-relaxed text-muted-foreground">
             What the game has on {whoName(who)}. The outfit itself stays as it is; to change clothes, edit one of the outfit slots. Pieces worn on top of it can come off.
           </p>
@@ -673,14 +691,14 @@ function WearingNow({
               return (
                 row(
                   h,
-                  isOff ? 'Comes off when you save' : 'Worn on top of the outfit',
+                  isOff ? 'Comes off when you send the save' : 'Worn on top of the outfit',
                     isOff ? (
                       <Button variant="secondary" size="sm" onClick={() => keep(h)} aria-label={`Keep on: ${name(h)}`}>
                         <RotateCcw className="size-3.5" /> Keep on
                       </Button>
                     ) : takeable.has(h) ? (
                       <Button variant="ghost" size="sm" disabled={full || busy === h} onClick={() => off(h)} aria-label={`Take off: ${name(h)}`}>
-                        {busy === h ? <Loader2 className="size-3.5 animate-spin" /> : <Minus className="size-3.5" />} Take off
+                        {busy === h ? <Ring className="size-3.5" /> : <Minus className="size-3.5" />} Take off
                       </Button>
                     ) : undefined,
                 )
@@ -694,9 +712,9 @@ function WearingNow({
               Take off clears the piece’s worn mark in the wardrobe. On a PS5, Lucia’s glasses came off with it and stayed off after the game saved and loaded again. A hat isn’t tested yet.
             </p>
           )}
-          {full && takeable.size > offIds.length && <p className="text-[12px] text-muted-foreground">At most {MAX_OFF} pieces come off in one save. Save these first, then take off the rest.</p>}
+          {full && takeable.size > offIds.length && <p className="text-[12px] text-muted-foreground">At most {MAX_OFF} pieces come off in one save. Send these first, then take off the rest.</p>}
           <div className="flex flex-wrap items-center gap-3">
-            <Button size="sm" disabled={!copyTo || !cur.kits.length} onClick={onCopy}>
+            <Button variant="secondary" size="sm" disabled={!copyTo || !cur.kits.length} onClick={onCopy}>
               <Copy className="size-3.5" /> Copy into a new outfit
             </Button>
             <span className="text-[12px] text-muted-foreground">

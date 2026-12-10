@@ -231,12 +231,12 @@ export function HelpCenter({ open, onClose, onLogs }: { open: boolean; onClose: 
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="no-drag m-auto max-h-[min(860px,calc(100vh-40px))] w-[min(760px,calc(100vw-32px))] overflow-hidden rounded-[28px] bg-panel p-0 text-foreground shadow-[var(--lift-2)] backdrop:bg-[rgb(10_6_24/0.6)] backdrop:backdrop-blur-sm"
+      className="no-drag m-auto max-h-[min(860px,calc(100vh-40px))] w-[min(760px,calc(100vw-32px))] overflow-hidden rounded-[20px] border border-line bg-panel p-0 text-foreground shadow-[var(--lift-2)] backdrop:bg-[rgb(16_24_40/0.45)] backdrop:backdrop-blur-sm"
     >
       <div className="flex max-h-[inherit] flex-col">
         <header className="flex items-start justify-between gap-4 px-7 pt-7 pb-4">
           <div className="flex flex-col gap-1.5">
-            <span className="eyebrow text-sun">Help</span>
+            <span className="eyebrow text-muted-foreground">Help</span>
             <h2 className="text-[26px] leading-tight">Is everything fine?</h2>
             <p className="text-[14px] text-muted-foreground">The app checks GarlicSaves, IPv6 and the firewall, fixes what it can, and keeps a log of everything.</p>
           </div>

@@ -1,4 +1,7 @@
 import { Siren, Undo2 } from 'lucide-react';
+import { Button } from '../../components/ui';
+import { Chip } from '../../kit/Page';
+import { cn } from '../../lib/cn';
 import type { Draft } from '../../lib/draft';
 import { ExperimentalTag } from './common';
 
@@ -94,30 +97,32 @@ export function PoliceCar({
       return { ...d, garageSpecs: all };
     });
 
-  const sel = 'min-w-0 flex-1 rounded-md border border-line bg-surface px-1.5 py-1 text-[12.5px] text-foreground';
-  const note = 'text-[11.5px] leading-snug text-muted-foreground';
-  const row = 'flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground';
+  const sel = 'h-9 w-full max-w-[22rem] rounded-lg border border-line-strong bg-panel px-2.5 text-[13.5px] text-foreground outline-none focus:border-primary/60 focus:ring-4 focus:ring-select-soft';
+  const note = 'text-[13px] leading-relaxed text-muted-foreground';
+  const field = 'flex flex-col gap-1.5';
+  const lab = 'text-[13.5px] font-medium text-foreground';
   if (!sirenOn && !v.specEdit) return null;
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-line bg-tint/[0.02] px-3 py-2.5">
+    <div className="flex flex-col gap-4">
       {sirenOn && (
-        <>
+        <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <Siren className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="text-[13px] font-medium">Lights and siren</span>
+            <span className="text-[14px] font-medium">Lights and siren</span>
             <ExperimentalTag label="Experimental, not tested on a PS5" />
             {st && (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-auto"
                 onClick={() => setDraft((d) => { const all = { ...d.garageSirens }; delete all[key]; return { ...d, garageSirens: all }; })}
-                className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px] text-muted-foreground hover:bg-tint/[0.06] hover:text-foreground"
               >
                 <Undo2 className="size-3.5" /> Reset
-              </button>
+              </Button>
             )}
           </div>
-          <label className={row}>
-            Light bar
+          <label className={field}>
+            <span className={lab}>Light bar</span>
             <select value={barNow} onChange={(e) => put('bar', e.target.value || null, e.target.value ? `Light bar: ${barName(opts.find((o) => o.hash === e.target.value)?.name ?? '')}` : 'Light bar: none (bare roof)')} className={sel}>
               <option value="">None (bare roof)</option>
               {opts.map((o) => (
@@ -127,63 +132,59 @@ export function PoliceCar({
                 </option>
               ))}
             </select>
+            <span className={note}>Swaps the roof light bar for another one the game’s police cars use. On a car whose own police versions use another bar, the game may show it oddly.</span>
           </label>
-          <p className={note}>Swaps the roof light bar for another one the game’s police cars use. On a car whose own police versions use another bar, the game may show it oddly.</p>
           {showLivery && (
-            <>
-              <label className={row}>
-                Livery
-                <select value={livNow} onChange={(e) => e.target.value && put('livery', e.target.value, `Livery: ${liveryName(liveries.find((o) => o.hash === e.target.value)!)}`)} className={sel}>
-                  {!liveries.some((o) => o.hash === livNow) && <option value="">{livNow ? 'As it is now' : 'None'}</option>}
-                  {liveries.map((o) => (
-                    <option key={o.hash} value={o.hash}>
-                      {liveryName(o)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className={note}>Puts the livery of another police department on the car: the ones the game’s own police cars of this model wear.</p>
-            </>
+            <label className={field}>
+              <span className={lab}>Livery</span>
+              <select value={livNow} onChange={(e) => e.target.value && put('livery', e.target.value, `Livery: ${liveryName(liveries.find((o) => o.hash === e.target.value)!)}`)} className={sel}>
+                {!liveries.some((o) => o.hash === livNow) && <option value="">{livNow ? 'As it is now' : 'None'}</option>}
+                {liveries.map((o) => (
+                  <option key={o.hash} value={o.hash}>
+                    {liveryName(o)}
+                  </option>
+                ))}
+              </select>
+              <span className={note}>Puts the livery of another police department on the car: the ones the game’s own police cars of this model wear.</span>
+            </label>
           )}
           {kit.lights.length > 1 && (
-            <>
-              <label className={row}>
-                Light pattern
-                <select value={lightsNow} onChange={(e) => e.target.value && put('lights', e.target.value, `Light pattern: ${lightsName(kit.lights.find((o) => o.hash === e.target.value)!)}`)} className={sel}>
-                  {!kit.lights.some((o) => o.hash === lightsNow) && <option value="">{lightsNow ? 'As it is now' : 'None'}</option>}
-                  {kit.lights.map((o) => (
-                    <option key={o.hash} value={o.hash}>
-                      {lightsName(o)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className={note}>The flashing patterns of its lights, from the sets the game gives this model’s police cars. Blue only is the Highway Patrol’s.</p>
-            </>
+            <label className={field}>
+              <span className={lab}>Light pattern</span>
+              <select value={lightsNow} onChange={(e) => e.target.value && put('lights', e.target.value, `Light pattern: ${lightsName(kit.lights.find((o) => o.hash === e.target.value)!)}`)} className={sel}>
+                {!kit.lights.some((o) => o.hash === lightsNow) && <option value="">{lightsNow ? 'As it is now' : 'None'}</option>}
+                {kit.lights.map((o) => (
+                  <option key={o.hash} value={o.hash}>
+                    {lightsName(o)}
+                  </option>
+                ))}
+              </select>
+              <span className={note}>The flashing patterns of its lights, from the sets the game gives this model’s police cars. Blue only is the Highway Patrol’s.</span>
+            </label>
           )}
           {kit.sound && !now?.sound && (
-            <>
-              <label className="flex items-center gap-2 text-[12.5px]">
+            <div className={field}>
+              <label className="flex items-center gap-2.5 text-[13.5px] font-medium">
                 <input type="checkbox" checked={!!st?.sound} onChange={(e) => put('sound', e.target.checked ? true : undefined, 'Siren sound part')} className="size-4 accent-[var(--color-primary)]" />
                 Siren sound part
               </label>
-              <p className={note}>This car’s parts have no siren sound part. Adds the one the game’s police cars of this model carry.</p>
-            </>
+              <span className={note}>This car’s parts have no siren sound part. Adds the one the game’s police cars of this model carry.</span>
+            </div>
           )}
           <p className={note}>
             No siren sound in the game? In the game’s data the siren sound comes with the police spec: every police spec has it, no normal spec does.
             {v.specEdit ? ' The Police spec switch below puts this car on it.' : ''}
           </p>
-        </>
+        </div>
       )}
       {v.specEdit && (
-        <div className="flex flex-col gap-1">
+        <div className={cn('flex flex-col gap-1.5', sirenOn && 'border-t border-line pt-4')}>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2 text-[13px] font-medium">
+            <label className="flex items-center gap-2.5 text-[14px] font-medium">
               <input type="checkbox" checked={specWant} disabled={specHeld} onChange={(e) => setSpec(e.target.checked)} className="size-4 accent-[var(--color-primary)]" />
               Police spec
             </label>
-            {v.specTested ? <span className="text-[11.5px] text-good">Tested on a PS5 for this model</span> : <ExperimentalTag label="Experimental, not tested on a PS5" />}
+            {v.specTested ? <Chip tone="ok">Tested on a PS5 for this model</Chip> : <ExperimentalTag label="Experimental, not tested on a PS5" />}
           </div>
           <p className={note}>{SPEC_NOTE}</p>
           {specHeld && <p className={note}>Turn on Experimental at the top to put it on the police spec.</p>}
@@ -191,4 +192,9 @@ export function PoliceCar({
       )}
     </div>
   );
+}
+
+/** Whether PoliceCar has anything to show for a car: its lights and siren (Experimental on), or the police spec switch. */
+export function policeShown(v: PoliceCarInfo, data: SirenData | null | undefined, safe: boolean) {
+  return !!v.key && ((!safe && !!v.sirenEdit && !!v.siren && (data?.options?.length ?? 0) > 0) || !!v.specEdit);
 }

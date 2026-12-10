@@ -1,11 +1,12 @@
-import { Box, Check, Plus, X } from 'lucide-react';
+import { Box, Plus, Star, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Car3D } from '../../components/Car3D';
 import { Button } from '../../components/ui';
+import { Callout } from '../../kit/Page';
 import { vehiclePic, type ArtMap } from '../../lib/art';
 import { cn } from '../../lib/cn';
 import { pickedSpots, type Draft } from '../../lib/draft';
-import { Chips, ExperimentalTag, Explain, SearchBox, Section } from './common';
+import { Chips, ExperimentalTag, Explain, Group, List, ListRow, SearchBox } from './common';
 
 /** One entry of GET /api/garage `standouts` (engine garage.py STANDOUT VEHICLES, GAME CONFIGURATION LOOKS, GAME VARIANTS). */
 export type Standout = {
@@ -133,65 +134,66 @@ export function Standouts({
   const drop = (spotId: string) => setDraft((d) => ({ ...d, garageStandouts: (d.garageStandouts ?? []).filter((p) => p.spot !== spotId) }));
 
   return (
-    <Section
+    <Group
       title="Standout vehicles"
-      note="Whole cars as the game builds them: standout looks, configuration looks and mission versions. Each one goes into a free spot inside a standard garage you already own."
       action={<SearchBox value={find} onChange={setFind} placeholder="Search standouts" />}
+      note="Whole cars as the game builds them: standout looks, configuration looks and mission versions. Each one goes into a free spot inside a standard garage you already own."
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-start gap-2.5">
         <ExperimentalTag />
-        <span className="text-[13px] text-muted-foreground">
+        <span className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-muted-foreground">
           A PS5 loaded all 55 standout looks from an earlier version of this writer (DKSus17, 4 Dec 2026). The form written now isn’t tested on a PS5 yet. Keep a backup of the save.
         </span>
       </div>
-      {safe && <p className="rounded-xl bg-warn-soft px-4 py-3 text-[14px] leading-relaxed text-warn">Turn on Experimental features at the top to add a standout. You can still look through them and view them in 3D.</p>}
+      {safe && <Callout tone="warn">Turn on Experimental features at the top to add a standout. You can still look through them and view them in 3D.</Callout>}
 
-      {!safe && (
-        <div className="flex flex-wrap items-center gap-3">
-          {open.length ? (
-            <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
-              Goes into
-              <select
-                value={spot?.id ?? ''}
-                onChange={(e) => setSpotPick(e.target.value)}
-                className="rounded-lg border border-line bg-tint/[0.04] px-2 py-1 text-[13px] text-foreground"
-              >
-                {open.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {spotText(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <p className="rounded-xl bg-warn-soft px-4 py-3 text-[14px] leading-relaxed text-warn">{why}</p>
-          )}
-        </div>
-      )}
+      {!safe &&
+        (open.length ? (
+          <label className="flex flex-wrap items-center gap-2.5 text-[13.5px] text-muted-foreground">
+            Goes into
+            <select
+              value={spot?.id ?? ''}
+              onChange={(e) => setSpotPick(e.target.value)}
+              className="h-9 rounded-lg border border-line-strong bg-panel px-2.5 text-[13.5px] text-foreground outline-none focus:border-primary/60 focus:ring-4 focus:ring-select-soft"
+            >
+              {open.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {spotText(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <Callout tone="warn">{why}</Callout>
+        ))}
 
       {picks.length > 0 && (
-        <ul className="flex flex-col gap-1.5">
+        <List>
           {picks.map((p) => (
-            <li key={p.spot} className="flex flex-wrap items-center gap-2 rounded-xl bg-select-soft px-3 py-2 text-[13.5px]">
-              <Check className="size-4 text-primary" strokeWidth={2.5} aria-hidden="true" />
-              <span className="font-medium">{p.label}</span>
-              <span className="text-muted-foreground">→ {p.spotLabel}</span>
-              <button type="button" onClick={() => drop(p.spot)} className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[12px] text-muted-foreground hover:text-foreground">
-                <X className="size-3.5" aria-hidden="true" />
-                Remove
-              </button>
-            </li>
+            <ListRow
+              key={p.spot}
+              picked
+              icon={Star}
+              title={p.label}
+              note={`Into ${p.spotLabel}`}
+              right={
+                <Button variant="secondary" size="sm" onClick={() => drop(p.spot)}>
+                  <X className="size-3.5" aria-hidden="true" />
+                  Remove
+                </Button>
+              }
+            />
           ))}
-        </ul>
+        </List>
       )}
 
       <Chips label="Kind" value={kind} onChange={(k) => setKind(k)} options={KINDS.filter((k) => counts[k.value]).map((k) => ({ value: k.value, label: k.label, count: counts[k.value] }))} />
-      <p className="text-[13px] leading-relaxed text-muted-foreground">{KINDS.find((k) => k.value === kind)?.note}</p>
+      <p className="text-[13.5px] leading-relaxed text-muted-foreground">{KINDS.find((k) => k.value === kind)?.note}</p>
 
       {viewing && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-line bg-tint/[0.03] p-3">
+        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-panel p-4 shadow-[var(--glass-shadow)]">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-heading text-[15px] font-semibold">{viewing.name}</span>
+            <span className="text-[16px] font-semibold tracking-[-0.01em]">{viewing.name}</span>
             <Button variant="secondary" size="sm" onClick={() => setView(null)}>
               Close 3D
             </Button>
@@ -204,12 +206,12 @@ export function Standouts({
             onCfg={setCfg}
             className="h-[360px]"
           />
-          {viewing.config == null && <p className="text-[12.5px] text-muted-foreground">The 3D view shows the base model; the standout’s own parts aren’t drawn.</p>}
+          {viewing.config == null && <p className="text-[13px] text-muted-foreground">The 3D view shows the base model; the standout’s own parts aren’t drawn.</p>}
         </div>
       )}
 
-      <p className="text-[12.5px] text-muted-foreground">{shown.length === 1 ? '1 vehicle' : `${shown.length} vehicles`}</p>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <p className="text-[13.5px] text-muted-foreground">{shown.length === 1 ? '1 vehicle' : `${shown.length.toLocaleString('en-US')} vehicles`}</p>
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((v) => {
           const id = v.model + ':' + v.preset;
           const m = byModel.get(v.model);
@@ -217,25 +219,39 @@ export function Standouts({
           const photo = kind === 'standout' && photoOf(v) ? `art/standouts/${photoOf(v)}` : m ? vehiclePic(art, m.name, m.model, m.label) : null;
           const note = v.oversized ? OVERSIZED : v.mission && v.dropped ? (v.dropped === 1 ? 'One of its parts is left out: only the mission version’s own model has it.' : `${v.dropped} of its parts are left out: only the mission version’s own model has them.`) : kind === 'standout' ? v.note : null;
           return (
-            <li key={id} className={cn('flex flex-col gap-2 rounded-2xl border p-3', n ? 'border-primary/60 bg-select-soft' : 'border-line bg-tint/[0.03]')}>
-              <div className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-xl bg-[radial-gradient(ellipse_at_center,rgb(255_255_255/0.08),transparent_70%)]">
-                {photo ? <img src={photo} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <span className="text-[12px] text-muted-foreground">No picture yet</span>}
-                {n > 0 && <span className="absolute top-2 left-2 rounded-full bg-primary px-2 py-0.5 text-[11.5px] font-medium text-primary-foreground">{n} picked</span>}
+            <li
+              key={id}
+              className={cn(
+                'flex flex-col gap-3 rounded-2xl border bg-panel p-3 transition-[border-color,box-shadow] duration-300',
+                n ? 'border-primary ring-4 ring-select-soft' : 'border-line shadow-[var(--glass-shadow)]',
+              )}
+            >
+              <div className="relative grid aspect-[16/9] w-full place-items-center overflow-hidden rounded-xl bg-subtle">
+                {photo ? <img src={photo} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <span className="text-[13px] text-muted-foreground">No picture yet</span>}
+                {n > 0 && <span className="absolute top-2 left-2 rounded-full bg-primary px-2.5 py-0.5 text-[12px] font-medium text-primary-foreground">{n} picked</span>}
               </div>
-              <span className="font-heading text-[14.5px] font-semibold leading-snug">{v.name}</span>
-              <span className="text-[12.5px] text-muted-foreground">
-                Base model: {m?.label ?? v.model}
-                {m?.class ? ` · ${m.class}` : ''}
-              </span>
-              <span className="flex flex-wrap gap-1.5">
+              <div className="flex flex-col gap-0.5 px-1">
+                <span className="text-[15px] leading-snug font-medium">{v.name}</span>
+                <span className="text-[13px] text-muted-foreground">
+                  Base model: {m?.label ?? v.model}
+                  {m?.class ? ` · ${m.class}` : ''}
+                </span>
+              </div>
+              <span className="flex flex-wrap gap-1.5 px-1">
                 <ExperimentalTag />
                 {kind === 'standout' && !photoOf(v) && <ExperimentalTag label="No photo yet" />}
                 {kind !== 'standout' && <ExperimentalTag label="Not tested on a PS5" />}
               </span>
-              {note && <p className="rounded-lg bg-warn-soft px-3 py-2 text-[12.5px] leading-relaxed text-warn">{note}</p>}
-              <span className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+              {note && <p className="rounded-xl border border-warn/25 bg-warn-soft px-3 py-2.5 text-[13px] leading-relaxed text-warn">{note}</p>}
+              <span className="mt-auto flex flex-wrap items-center gap-2 px-1 pt-1 pb-0.5">
+                <Explain why={can ? undefined : why}>
+                  <Button variant="secondary" size="sm" disabled={!can} onClick={() => add(v)} aria-label={`Add: ${v.name}`}>
+                    <Plus className="size-4" aria-hidden="true" />
+                    Add
+                  </Button>
+                </Explain>
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   size="sm"
                   aria-pressed={view === id}
                   onClick={() => {
@@ -246,18 +262,12 @@ export function Standouts({
                   <Box className="size-4" aria-hidden="true" />
                   View in 3D
                 </Button>
-                <Explain why={can ? undefined : why}>
-                  <Button size="sm" disabled={!can} onClick={() => add(v)} aria-label={`Add: ${v.name}`}>
-                    <Plus className="size-4" aria-hidden="true" />
-                    Add
-                  </Button>
-                </Explain>
               </span>
             </li>
           );
         })}
       </ul>
-      {shown.length === 0 && <p className="text-[13px] text-muted-foreground">No vehicles match. Clear the search.</p>}
-    </Section>
+      {shown.length === 0 && <p className="text-[13.5px] text-muted-foreground">No vehicles match. Clear the search.</p>}
+    </Group>
   );
 }

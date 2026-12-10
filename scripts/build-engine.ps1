@@ -27,9 +27,9 @@ $hiddenArgs = ($hidden + $mods | Sort-Object -Unique) | ForEach-Object { '--hidd
 # A windowed (--noconsole) build shows an invisible error box and hangs when a helper fails, instead of reporting it.
 & $py -m PyInstaller (Join-Path $eng 'main.py') --name SidesaveEngine --console --onedir --noconfirm --clean `
   --distpath $out --workpath (Join-Path $root 'build\work') --specpath (Join-Path $root 'build') `
-  --paths $eng --paths (Join-Path $eng 'workers') --paths (Join-Path $sg 'vendor') `
+  --paths $eng --paths (Join-Path $eng 'workers') --paths (Join-Path $root 'build\sg\vendor') `
   --runtime-hook (Join-Path $PSScriptRoot 'pyi_mimefix.py') `
-  --add-data "$(Join-Path $sg 'vendor');vendor" --add-data "$dist;ui" --add-data "$(Join-Path $eng 'workers');engine\workers" `
+  --add-data "$(Join-Path $root 'build\sg\vendor');vendor" --add-data "$dist;ui" --add-data "$(Join-Path $eng 'workers');engine\workers" `
   --add-data "$(Join-Path $root 'LICENSE');." --add-data "$(Join-Path $root 'NOTICE-SaveGarage');." --add-data "$(Join-Path $sg 'CREDITS.md');." `
   @hiddenArgs --collect-all cryptography --collect-all psutil
 if ($LASTEXITCODE) { throw 'PyInstaller failed.' }

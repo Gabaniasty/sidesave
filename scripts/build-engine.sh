@@ -107,9 +107,9 @@ fi
 # (curl, xdg-open) on Linux.
 "${VPY[@]}" -m PyInstaller "$ENG/main.py" --name SidesaveEngine --console --onedir --noconfirm --clean \
   --distpath "$OUT" --workpath "$WORK" --specpath "$SPEC" \
-  --paths "$ENG" --paths "$ENG/workers" --paths "$SG/vendor" \
+  --paths "$ENG" --paths "$ENG/workers" --paths "$ROOT/build/sg/vendor" \
   --runtime-hook "$ROOT/scripts/pyi_mimefix.py" --runtime-hook "$ROOT/scripts/pyi_posixenv.py" \
-  --add-data "$SG/vendor:vendor" --add-data "$DIST:ui" --add-data "$ENG/workers:engine/workers" \
+  --add-data "$ROOT/build/sg/vendor:vendor" --add-data "$DIST:ui" --add-data "$ENG/workers:engine/workers" \
   --add-data "$ROOT/LICENSE:." --add-data "$ROOT/NOTICE-SaveGarage:." --add-data "$SG/CREDITS.md:." \
   ${EXTRA[@]+"${EXTRA[@]}"} "${HIDDEN_ARGS[@]}" --collect-all cryptography --collect-all psutil
 

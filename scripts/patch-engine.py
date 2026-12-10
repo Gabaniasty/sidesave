@@ -13,6 +13,7 @@ engine update that moves the code stops the build instead of shipping a half-pat
    - by itself, up to RESUME_TRIES times, when a try fails after the power prompt was accepted and before any file came;
    - on request, with {"resume": true} on /api/download, for a PS5 left waiting by an earlier copy.
 2. Lift the bank's extra-stack cap (see the edit at the end).
+6. GarlicTransfer 0.4.25's Data Transfer fixes, in a copy of the vendor folder (see the edit at the end).
 """
 import shutil
 import sys
@@ -254,5 +255,55 @@ aedit("            if path == '/api/upload':\n                to = body.get('to'
                 to = body.get('to')""")
 aedit("NEEDS_SIGNIN = ('/api/pair',", "NEEDS_SIGNIN = ('/api/prepare-send', '/api/pair',")
 app.write_text(app_text, encoding='utf-8')
+
+# 6. GarlicTransfer 0.4.25 (earthonion/GarlicTransfer, released 10 Dec 2026), in a copy of Save Garage's vendor folder
+#    (the PS5 Data Transfer code it takes from GarlicTransfer). The build packs build/sg/vendor instead of the original.
+#    - No 310 s socket timeout on the PS5's Data Transfer connections (GarlicTransfer #85): a slow send-back is no
+#      longer cut off when the PS5 goes quiet for 310 s (for example while the player reads the Start Transfer screen).
+#      The engine's own stall watchdog (UPLOAD_STALL: 15 min, 30 min once files stream) still ends one that truly stops.
+#    - A save file name the PS5 sends that Windows can't create ("bad?name", a trailing dot) stops the copy with a clear
+#      message before anything is written, the same on every system.
+vend = out / 'vendor'
+if vend.exists():
+    shutil.rmtree(vend)
+shutil.copytree(src / 'vendor', vend, ignore=shutil.ignore_patterns('__pycache__'))
+
+
+def file_edit(path, old, new):
+    t = path.read_text(encoding='utf-8')
+    if t.count(old) != 1:
+        raise SystemExit('patch-engine: expected one match, found %d in %s, for:\n%s' % (t.count(old), path.name, old))
+    path.write_text(t.replace(old, new), encoding='utf-8')
+
+
+NO_CUTOFF = '  # GTA 6 Unlocks: GarlicTransfer 0.4.25, no 310 s cut-off'
+source = vend / 'poc' / 'dt_source.py'
+file_edit(source, "def serve_data(client, oracle_host, oracle_port):\n    client.settimeout(310)",
+          "def serve_data(client, oracle_host, oracle_port):\n    client.settimeout(None)" + NO_CUTOFF)
+file_edit(source, "        with client:\n            client.settimeout(310)",
+          "        with client:\n            client.settimeout(None)" + NO_CUTOFF)
+
+download = vend / 'poc' / 'dt_download.py'
+NAME_CHECK = (
+    '        if keep and not _safe_save_name(name):\n'
+    '            # GTA 6 Unlocks: GarlicTransfer 0.4.25. Windows cannot even create such a file ("bad?name"): stop with\n'
+    '            # the same message on every system, before writing anything.\n'
+    '            shown = "".join("?" if ord(char) < 32 else char for char in name)[:80]\n'
+    '            title = next((part for part in source_path.split("/") if len(part) == 9 and part[:4] in ("PPSA", "CUSA")'
+    ' and part[4:].isdigit()), "")\n'
+    '            raise ValueError(f"The download contains an unsupported encrypted save filename: {shown!r}'
+    '{f\' ({title})\' if title else \'\'}.")\n'
+)
+KEEP = '        keep = not package_only or source_path.lower().endswith(".pkg")\n'
+file_edit(download, KEEP, KEEP + NAME_CHECK)
+SAFE_NAME = (
+    '\n\ndef _safe_save_name(name):\n'
+    '    # GTA 6 Unlocks (GarlicTransfer 0.4.25, safe_save_name): a file name every system can write. No folder\n'
+    '    # separators, control or Windows-reserved characters, not made of dots, no trailing dot or space, <= 200 chars.\n'
+    '    import re\n'
+    '    return (isinstance(name, str) and 0 < len(name) <= 200 and name not in (".", "..")\n'
+    '            and not re.search(r\'[\\\\/:*?"<>|\\x00-\\x1f]\', name) and not re.search(r"[. ]$", name))\n'
+)
+file_edit(download, '\nimport struct\n', '\nimport struct\n' + SAFE_NAME)
 
 print('patch-engine: engine copied and patched at', eng)
